@@ -31,7 +31,6 @@ object WidgetRefresher {
         runCatching { CycleWidget().updateAll(appContext) }
         runCatching { CalendarWidget().updateAll(appContext) }
         runCatching { WishWidget().updateAll(appContext) }
-        runCatching { DiaryWidget().updateAll(appContext) }
     }
 
     /** Неблокирующий вариант для UI-кода и ресиверов. */

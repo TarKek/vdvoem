@@ -27,7 +27,7 @@
     <string name="store_countdown_title">Отсчёты</string>
     <string name="store_countdown_description">До встречи, отпуска и важных дат</string>
     <string name="store_notes_title">Заметки</string>
-    <string name="store_notes_description">Общий дневник пары</string>
+    <string name="store_notes_description">Личные заметки, которые хранятся только на этом телефоне</string>
     <string name="store_tasks_title">Общие дела</string>
     <string name="store_tasks_description">Чек-листы и планы на выходные</string>
     <string name="store_mood_title">Настроение</string>

@@ -1,6 +1,8 @@
 package app.vdvoem
 
 import android.app.Application
+import android.app.NotificationManager
+import androidx.work.WorkManager
 import app.vdvoem.core.data.di.dataModule
 import app.vdvoem.core.domain.repository.CycleRepository
 import app.vdvoem.core.sync.SyncController
@@ -22,9 +24,6 @@ import app.vdvoem.feature.cycle.cycleFeatureModule
 import app.vdvoem.feature.dates.datesFeatureModule
 import app.vdvoem.feature.voice.voiceFeatureModule
 import app.vdvoem.feature.tasks.tasksFeatureModule
-import app.vdvoem.feature.diary.DiaryReminderObserver
-import app.vdvoem.feature.diary.DiaryReminderWorker
-import app.vdvoem.feature.diary.diaryFeatureModule
 import app.vdvoem.feature.wishes.wishesFeatureModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -46,6 +45,16 @@ class VdvoemApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // Удаляем старые задачи напоминаний до инициализации остальных компонентов приложения.
+        runCatching { WorkManager.getInstance(this).cancelAllWorkByTag("diary_reminder") }
+        runCatching {
+            val notifications = getSystemService(NotificationManager::class.java)
+            notifications.activeNotifications
+                .filter { it.notification.channelId == "diary_reminders" }
+                .forEach { notifications.cancel(it.tag, it.id) }
+            notifications.deleteNotificationChannel("diary_reminders")
+        }
+
         startKoin {
             androidLogger(if (BuildConfig.DEBUG) Level.ERROR else Level.NONE)
             androidContext(this@VdvoemApplication)
@@ -63,20 +72,16 @@ class VdvoemApplication : Application() {
                 cycleFeatureModule,
                 datesFeatureModule,
                 voiceFeatureModule,
-tasksFeatureModule,
-                diaryFeatureModule,
+                tasksFeatureModule,
                 storeFeatureModule
             )
         }
 
         // Канал сердечек создаём заранее: уведомление может прийти из фонового воркера.
         runCatching { PokeNotifier.ensureChannel(this) }
-        // Канал напоминаний дневника: воркер сработает и без открытого экрана.
-        runCatching { DiaryReminderWorker.ensureChannel(this) }
 
         val koin = GlobalContext.get()
         koin.get<CalendarReminderObserver>().start()
-        koin.get<DiaryReminderObserver>().start()
         applicationScope.launch {
             val cycle = koin.get<CycleRepository>()
             merge(cycle.observeDays(), cycle.observeSettings()).collect {

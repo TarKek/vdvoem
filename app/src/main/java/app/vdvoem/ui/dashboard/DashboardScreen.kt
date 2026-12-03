@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,9 +78,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.vdvoem.R
 import app.vdvoem.core.domain.model.CalendarEvent
-import app.vdvoem.core.domain.model.DiaryEntry
-import app.vdvoem.core.domain.model.DiaryMood
-import app.vdvoem.core.domain.model.DiaryReminder
 import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.Poke
@@ -101,9 +100,6 @@ import app.vdvoem.data.HomeWidget
 import kotlin.math.absoluteValue
 import app.vdvoem.ui.presents.PresentsModule
 import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -128,13 +124,11 @@ fun DashboardScreen(
     today: LocalDate,
     /** Уроки сегодняшнего дня — для шторки «Сегодня». */
     todayLessons: List<Lesson> = emptyList(),
-    /** Напоминания дневника на сегодня. */
-    todayReminders: List<DiaryReminder> = emptyList(),
-    /** Запись дневника за сегодня — показываем её в шторке «Сегодня». */
-    todayEntry: DiaryEntry? = null,
-    /** Актуальные общие дела для шторки «Сегодня». */
+    /** Общие дела со сроком сегодня, просроченные и без срока — для шторки «Сегодня». */
     todayTasks: List<SharedTask> = emptyList(),
-    /** Несколько последних личных заметок для шторки «Сегодня». */
+    /** Все актуальные общие дела — для плитки на главной. */
+    activeTasks: List<SharedTask> = emptyList(),
+    /** Несколько последних личных заметок для плитки и шторки «Сегодня». */
     todayNotes: List<Note> = emptyList(),
     taskError: Int? = null,
     todayTasksLoadFailed: Boolean = false,
@@ -155,7 +149,6 @@ fun DashboardScreen(
     onOpenProductivity: () -> Unit = {},
     onOpenPairEditor: () -> Unit,
     onOpenCalendar: () -> Unit,
-    onReminderDone: (String) -> Unit = {},
     onTaskToggle: (SharedTask) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -168,7 +161,6 @@ fun DashboardScreen(
     // Блоки шторки повторяют навигацию: нет модуля — нет и раздела, а не «уроков нет».
     val lessonsAvailable = "timetable" in enabledRoutes
     val eventsAvailable = "calendar" in enabledRoutes
-    val remindersAvailable = "diary" in enabledRoutes
     val productivityAvailable = "productivity" in enabledRoutes
     val todayLessonsVisible = remember(todayLessons, lessonsAvailable) {
         if (lessonsAvailable) todayLessons else emptyList()
@@ -176,10 +168,6 @@ fun DashboardScreen(
     val visibleEvents = remember(upcomingEvents, eventsAvailable) {
         if (eventsAvailable) upcomingEvents else emptyList()
     }
-    val visibleReminders = remember(todayReminders, remindersAvailable) {
-        if (remindersAvailable) todayReminders else emptyList()
-    }
-    val visibleDiaryEntry = if (remindersAvailable) todayEntry else null
     val visibleWidgets = remember(widgets, enabledRoutes) {
         widgets.filter { widgetAvailable(it.type, enabledRoutes) }
     }
@@ -249,20 +237,18 @@ fun DashboardScreen(
                 giftCount = giftCount,
                 enabledModules = modules.size,
                 cycleStats = cycleStats,
-                todayEntry = visibleDiaryEntry,
-                todayReminders = visibleReminders,
+                activeTasks = activeTasks,
+                notes = todayNotes,
+                tasksLoadFailed = todayTasksLoadFailed,
+                notesLoadFailed = todayNotesLoadFailed,
                 onOpenCycle = onOpenCycle,
                 onOpenPair = onOpenPairEditor,
                 onOpenCalendar = onOpenCalendar,
                 onOpenWishes = onOpenWishes,
                 onOpenGifts = onOpenGifts,
                 onOpenQuizzes = onOpenQuizzes,
-                onOpenModule = { module -> onOpenModule(module) },
                 onOpenStore = onOpenStore,
-                onOpenDiary = {
-                    modules.firstOrNull { it.route == "diary" }?.let(onOpenModule)
-                    showToday = false
-                },
+                onOpenProductivity = onOpenProductivity,
                 onAddWidget = { showWidgetPicker = true },
                 onConfigure = { id -> configWidgetId = id }
             )
@@ -333,9 +319,6 @@ fun DashboardScreen(
             lessonsAvailable = lessonsAvailable,
             events = visibleEvents,
             eventsAvailable = eventsAvailable,
-            diaryEntry = visibleDiaryEntry,
-            reminders = visibleReminders,
-            remindersAvailable = remindersAvailable,
             tasks = todayTasks,
             notes = todayNotes,
             taskError = taskError,
@@ -348,12 +331,6 @@ fun DashboardScreen(
                 showToday = false
             },
             onTaskToggle = onTaskToggle,
-            onReminderDone = onReminderDone,
-            onOpenDiary = {
-                // Дневник открываем как обычную вкладку: шторка просто закрывается.
-                modules.firstOrNull { it.route == "diary" }?.let(onOpenModule)
-                showToday = false
-            },
             onDismiss = { showToday = false }
         )
     }
@@ -579,7 +556,7 @@ private fun TodayButton(
     }
 }
 
-/** Шторка «Сегодня»: уроки, события, задачи, заметки и напоминания дневника. */
+/** Шторка «Сегодня»: уроки, события, общие дела и личные заметки. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TodaySheet(
@@ -588,16 +565,11 @@ private fun TodaySheet(
     lessonsAvailable: Boolean,
     events: List<TodayEvent>,
     eventsAvailable: Boolean,
-    diaryEntry: DiaryEntry?,
-    reminders: List<DiaryReminder>,
-    remindersAvailable: Boolean,
     tasks: List<SharedTask>,
     notes: List<Note>,
     productivityAvailable: Boolean,
     onOpenProductivity: () -> Unit,
     onTaskToggle: (SharedTask) -> Unit,
-    onReminderDone: (String) -> Unit,
-    onOpenDiary: () -> Unit,
     onDismiss: () -> Unit,
     taskError: Int? = null,
     tasksLoadFailed: Boolean = false,
@@ -724,50 +696,6 @@ private fun TodaySheet(
                 TextButton(onClick = onOpenProductivity) {
                     Text(stringResource(R.string.dashboard_today_productivity_open))
                 }
-                hasSection = true
-            }
-
-            if (remindersAvailable) {
-                if (hasSection) HorizontalDivider()
-                Text(
-                    text = stringResource(R.string.dashboard_today_diary),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                if (diaryEntry == null) {
-                    Text(
-                        text = stringResource(R.string.dashboard_today_diary_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    TodayDiaryEntry(diaryEntry)
-                }
-                TextButton(onClick = onOpenDiary) {
-                    Text(stringResource(R.string.dashboard_today_diary_open))
-                }
-                hasSection = true
-            }
-
-            if (remindersAvailable) {
-                if (hasSection) HorizontalDivider()
-                Text(
-                    text = stringResource(R.string.dashboard_today_reminders),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                if (reminders.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.dashboard_today_reminders_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    reminders.forEach { reminder ->
-                        TodayReminderRow(
-                            reminder = reminder,
-                            onDone = { onReminderDone(reminder.id) }
-                        )
-                    }
-                }
             }
 
             TextButton(
@@ -776,39 +704,6 @@ private fun TodaySheet(
             ) {
                 Text(stringResource(R.string.connect_done))
             }
-        }
-    }
-}
-
-/** Сегодняшняя запись дневника: заголовок и несколько строк текста. */
-@Composable
-private fun TodayDiaryEntry(entry: DiaryEntry) {
-    val title = entry.title.trim().ifBlank {
-        entry.body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-    }
-    val rest = entry.body.trim()
-        .takeIf { it.isNotEmpty() && it != title }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = VdvoemSpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
-    ) {
-        if (title.isNotEmpty()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-        rest?.let { body ->
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -913,9 +808,6 @@ private fun TodayNotesAndTasksPreview() {
             lessonsAvailable = false,
             events = emptyList(),
             eventsAvailable = false,
-            diaryEntry = null,
-            reminders = emptyList(),
-            remindersAvailable = false,
             tasks = listOf(
                 SharedTask(
                     id = "preview",
@@ -930,8 +822,6 @@ private fun TodayNotesAndTasksPreview() {
             productivityAvailable = true,
             onOpenProductivity = {},
             onTaskToggle = {},
-            onReminderDone = {},
-            onOpenDiary = {},
             onDismiss = {}
         )
     }
@@ -1020,50 +910,6 @@ private fun TodayLessonRow(lesson: Lesson) {
     }
 }
 
-/** Время напоминания в шторке: только часы и минуты, день и так сегодняшний. */
-private val reminderClockFormat: DateTimeFormatter
-    get() = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-
-/** Одна строка напоминания: время, текст и кнопка «выполнено». */
-@Composable
-private fun TodayReminderRow(
-    reminder: DiaryReminder,
-    onDone: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = VdvoemSpacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-    ) {
-        Text(
-            text = Instant.ofEpochMilli(reminder.remindAt)
-                .atZone(ZoneId.systemDefault())
-                .format(reminderClockFormat),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.widthIn(min = VdvoemSizes.timeColumn)
-        )
-        Text(
-            text = reminder.text,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(onClick = onDone) {
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = stringResource(R.string.dashboard_today_reminder_done),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(VdvoemSizes.iconMd)
-            )
-        }
-    }
-}
-
 @Composable
 private fun QuickCard(
     icon: ImageVector,
@@ -1110,17 +956,18 @@ private fun WidgetGrid(
     giftCount: Int,
     enabledModules: Int,
     cycleStats: CycleStats?,
-    todayEntry: DiaryEntry?,
-    todayReminders: List<DiaryReminder>,
+    activeTasks: List<SharedTask>,
+    notes: List<Note>,
+    tasksLoadFailed: Boolean,
+    notesLoadFailed: Boolean,
     onOpenCycle: () -> Unit,
     onOpenPair: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenWishes: () -> Unit,
     onOpenGifts: () -> Unit,
     onOpenQuizzes: () -> Unit,
-    onOpenModule: (AppModule) -> Unit,
     onOpenStore: () -> Unit,
-    onOpenDiary: () -> Unit,
+    onOpenProductivity: () -> Unit,
     onAddWidget: () -> Unit,
     onConfigure: (String) -> Unit
 ) {
@@ -1281,29 +1128,14 @@ private fun WidgetGrid(
                             onClick = onOpenStore,
                             modifier = Modifier.weight(1f)
                         )
-                        HomePreferences.WIDGET_DIARY -> {
-                            val entryTitle = todayEntry?.title?.takeIf { it.isNotBlank() }
-                                ?: todayEntry?.body?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
-                                ?: stringResource(R.string.widget_diary_empty)
-                            val moodIcon = when (todayEntry?.mood) {
-                                DiaryMood.JOY -> Icons.Filled.Favorite
-                                DiaryMood.SAD, DiaryMood.TIRED -> Icons.Filled.Star
-                                else -> Icons.Filled.DateRange
-                            }
-                            WidgetCard(
-                                icon = moodIcon,
-                                title = stringResource(R.string.widget_diary_label),
-                                value = entryTitle,
-                                onClick = onOpenDiary,
-                                caption = todayReminders.firstOrNull()?.let { r ->
-                                    val time = Instant.ofEpochMilli(r.remindAt)
-                                        .atZone(ZoneId.systemDefault())
-                                        .format(reminderClockFormat)
-                                    stringResource(R.string.widget_diary_reminder, time, r.text)
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        HomePreferences.WIDGET_PRODUCTIVITY -> ProductivityWidgetCard(
+                            tasks = activeTasks,
+                            notes = notes,
+                            tasksLoadFailed = tasksLoadFailed,
+                            notesLoadFailed = notesLoadFailed,
+                            onClick = onOpenProductivity,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
                 if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
@@ -1320,6 +1152,159 @@ private fun WidgetGrid(
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Одна ближайшая задача и последняя изменённая заметка; вся плитка открывает продуктивность. */
+@Composable
+private fun ProductivityWidgetCard(
+    tasks: List<SharedTask>,
+    notes: List<Note>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tasksLoadFailed: Boolean = false,
+    notesLoadFailed: Boolean = false
+) {
+    val task = remember(tasks) {
+        tasks.asSequence()
+            .filter { !it.isCompleted && it.deletedAt == null }
+            .minWithOrNull(
+                compareBy<SharedTask> { it.dueAt ?: Long.MAX_VALUE }
+                    .thenByDescending { it.updatedAt }
+            )
+    }
+    val note = remember(notes) { notes.maxByOrNull { it.updatedAt } }
+    val taskPreview = when {
+        tasksLoadFailed -> stringResource(R.string.dashboard_today_tasks_load_error)
+        task == null -> stringResource(R.string.widget_productivity_tasks_empty)
+        else -> task.title
+    }
+    val notePreview = when {
+        notesLoadFailed -> stringResource(R.string.dashboard_today_notes_load_error)
+        note == null -> stringResource(R.string.widget_productivity_notes_empty)
+        else -> listOf(note.title.trim(), note.preview)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" · ")
+            .ifBlank { stringResource(R.string.dashboard_today_note_untitled) }
+    }
+    val openLabel = stringResource(R.string.dashboard_today_productivity_open)
+
+    VdvoemCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier
+            .widthIn(min = VdvoemSizes.touchTarget)
+            .heightIn(min = maxOf(VdvoemSizes.widgetHeight, VdvoemSizes.touchTarget))
+            .semantics(mergeDescendants = true) {}
+            .clickable(
+                role = Role.Button,
+                onClickLabel = openLabel,
+                onClick = onClick
+            )
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            Text(
+                text = stringResource(R.string.widget_productivity_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(VdvoemSizes.iconSm)
+            )
+        }
+        Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = stringResource(R.string.widget_productivity_tasks),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(VdvoemSizes.iconSm)
+            )
+            Text(
+                text = taskPreview,
+                style = MaterialTheme.typography.bodyMedium,
+                color = when {
+                    tasksLoadFailed -> MaterialTheme.colorScheme.error
+                    task == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Edit,
+                contentDescription = stringResource(R.string.widget_productivity_notes),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(VdvoemSizes.iconSm)
+            )
+            Text(
+                text = notePreview,
+                style = MaterialTheme.typography.bodyMedium,
+                color = when {
+                    notesLoadFailed -> MaterialTheme.colorScheme.error
+                    note == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru", widthDp = 400)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 1.5f)
+@Composable
+private fun ProductivityWidgetCardPreview() {
+    VdvoemTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Row(
+                modifier = Modifier.padding(VdvoemSpacing.screenHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+            ) {
+                ProductivityWidgetCard(
+                    tasks = listOf(SharedTask(id = "preview", title = "Купить продукты")),
+                    notes = listOf(
+                        Note(
+                            id = "preview",
+                            title = "Планы",
+                            body = "Выбрать место для прогулки",
+                            createdAt = 0,
+                            updatedAt = 0
+                        )
+                    ),
+                    onClick = {},
+                    modifier = Modifier.weight(1f)
+                )
+                ProductivityWidgetCard(
+                    tasks = emptyList(),
+                    notes = emptyList(),
+                    onClick = {},
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -1411,7 +1396,7 @@ private fun widgetAvailable(type: String, enabledRoutes: Set<String>): Boolean =
         PresentsModule.ROUTE in enabledRoutes
     HomePreferences.WIDGET_TESTS -> "quizzes" in enabledRoutes
     HomePreferences.WIDGET_CYCLE -> "cycle" in enabledRoutes
-    HomePreferences.WIDGET_DIARY -> "diary" in enabledRoutes
+    HomePreferences.WIDGET_PRODUCTIVITY -> "productivity" in enabledRoutes
     else -> true
 }
 
@@ -1466,10 +1451,10 @@ private val widgetCatalog = listOf(
         Icons.Filled.Star
     ),
     WidgetEntry(
-        HomePreferences.WIDGET_DIARY,
-        R.string.widget_diary_label,
-        R.string.widget_diary_description,
-        Icons.Filled.DateRange
+        HomePreferences.WIDGET_PRODUCTIVITY,
+        R.string.widget_productivity_title,
+        R.string.widget_productivity_description,
+        Icons.Filled.CheckCircle
     ),
     WidgetEntry(
         HomePreferences.WIDGET_TOGETHER,

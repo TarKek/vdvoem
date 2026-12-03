@@ -3,6 +3,7 @@ package app.vdvoem.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -11,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import java.io.IOException
 import java.util.UUID
 
@@ -23,6 +25,7 @@ private val Context.homeDataStore: DataStore<Preferences> by preferencesDataStor
 class HomePreferences(private val context: Context) {
 
     private val widgetsKey = stringPreferencesKey("widgets_json")
+    private val productivityWidgetMigratedKey = booleanPreferencesKey("productivity_widget_migrated")
     private val legacyWidgetIdsKey = stringSetPreferencesKey("widget_ids")
     private val lastPokeKey = stringPreferencesKey("last_poke")
     private val sentPokeIdsKey = stringSetPreferencesKey("sent_poke_ids")
@@ -30,6 +33,7 @@ class HomePreferences(private val context: Context) {
 
     /** Если пользователь ещё ничего не настраивал — показываем набор по умолчанию. */
     val widgets: Flow<List<HomeWidget>> = context.homeDataStore.data
+        .onStart { migrateProductivityWidget() }
         .catch { e ->
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
@@ -58,6 +62,21 @@ class HomePreferences(private val context: Context) {
     suspend fun setWidgets(widgets: List<HomeWidget>) {
         context.homeDataStore.edit { prefs ->
             prefs[widgetsKey] = HomeWidgetCodec.encode(widgets.filter { it.type in ALL_WIDGETS })
+        }
+    }
+
+    /** Однократно добавляет виджет продуктивности в сохранённую конфигурацию главной. */
+    suspend fun migrateProductivityWidget() {
+        context.homeDataStore.edit { prefs ->
+            if (prefs[productivityWidgetMigratedKey] == true) return@edit
+
+            val migratedWidgets = migrateProductivityWidgets(
+                storedWidgets = prefs[widgetsKey]?.let { HomeWidgetCodec.decode(it) },
+                legacyWidgetIds = prefs[legacyWidgetIdsKey]
+            )
+
+            prefs[widgetsKey] = HomeWidgetCodec.encode(migratedWidgets)
+            prefs[productivityWidgetMigratedKey] = true
         }
     }
 
@@ -164,7 +183,7 @@ class HomePreferences(private val context: Context) {
         const val WIDGET_MODULES = "modules"
         const val WIDGET_CYCLE = "cycle"
         const val WIDGET_TOGETHER = "together"
-        const val WIDGET_DIARY = "diary"
+        const val WIDGET_PRODUCTIVITY = "productivity"
 
         val ALL_WIDGETS = listOf(
             WIDGET_COUNTDOWN,
@@ -175,14 +194,36 @@ class HomePreferences(private val context: Context) {
             WIDGET_MODULES,
             WIDGET_CYCLE,
             WIDGET_TOGETHER,
-            WIDGET_DIARY
+            WIDGET_PRODUCTIVITY
         )
 
         val DEFAULT_WIDGETS = listOf(
             HomeWidget(id = WIDGET_COUNTDOWN, type = WIDGET_COUNTDOWN),
             HomeWidget(id = WIDGET_EVENT, type = WIDGET_EVENT),
             HomeWidget(id = WIDGET_WISHES, type = WIDGET_WISHES),
-            HomeWidget(id = WIDGET_GIFTS, type = WIDGET_GIFTS)
+            HomeWidget(id = WIDGET_GIFTS, type = WIDGET_GIFTS),
+            HomeWidget(id = WIDGET_PRODUCTIVITY, type = WIDGET_PRODUCTIVITY)
         )
+
+        /**
+         * Сохраняет порядок и настройки поддерживаемых плиток, добавляя продуктивность.
+         * Набор по умолчанию используется только при отсутствии или пустоте исходных настроек.
+         */
+        internal fun migrateProductivityWidgets(
+            storedWidgets: List<HomeWidget>?,
+            legacyWidgetIds: Set<String>? = null
+        ): List<HomeWidget> {
+            val widgets = when {
+                storedWidgets != null -> storedWidgets.ifEmpty { DEFAULT_WIDGETS }
+                legacyWidgetIds.isNullOrEmpty() -> DEFAULT_WIDGETS
+                else -> HomeWidgetCodec.fromTypes(legacyWidgetIds, ALL_WIDGETS)
+            }.filter { it.type in ALL_WIDGETS }
+
+            return if (widgets.any { it.type == WIDGET_PRODUCTIVITY }) {
+                widgets
+            } else {
+                widgets + HomeWidget(id = WIDGET_PRODUCTIVITY, type = WIDGET_PRODUCTIVITY)
+            }
+        }
     }
 }

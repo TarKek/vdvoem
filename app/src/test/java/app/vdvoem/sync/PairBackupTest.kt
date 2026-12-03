@@ -3,6 +3,8 @@ package app.vdvoem.sync
 import app.vdvoem.core.domain.model.CalendarEvent
 import app.vdvoem.core.domain.model.CycleDay
 import app.vdvoem.core.domain.model.CycleSettings
+import app.vdvoem.core.domain.model.DiaryEntry
+import app.vdvoem.core.domain.model.DiaryMood
 import app.vdvoem.core.domain.model.DiaryReminder
 import app.vdvoem.core.domain.model.Flow
 import app.vdvoem.core.domain.model.Gift
@@ -35,6 +37,7 @@ class PairBackupTest {
         lessons: List<Lesson> = emptyList(),
         tasks: List<SharedTask> = emptyList(),
         cycleDays: List<CycleDay> = emptyList(),
+        diaryEntries: List<DiaryEntry> = emptyList(),
         diaryReminders: List<DiaryReminder> = emptyList(),
         cycleSettings: CycleSettings? = null
     ) = PairBackup.Snapshot(
@@ -47,6 +50,7 @@ class PairBackupTest {
         lessons = lessons,
         tasks = tasks,
         cycleDays = cycleDays,
+        diaryEntries = diaryEntries,
         diaryReminders = diaryReminders,
         cycleSettings = cycleSettings
     )
@@ -474,6 +478,35 @@ class PairBackupTest {
         assertEquals(1_762_000_000_200L, restored?.cycleDays?.last()?.deletedAt)
         assertEquals(30, restored?.cycleSettings?.cycleLength)
         assertEquals(6, restored?.cycleSettings?.periodLength)
+    }
+
+    @Test
+    fun `legacy diary entries keep their content and deletion markers in backups`() {
+        val original = snapshot(
+            diaryEntries = listOf(
+                DiaryEntry(
+                    id = "entry-1",
+                    pairId = "pair",
+                    dateMillis = 1_762_000_000_000L,
+                    mood = DiaryMood.JOY,
+                    title = "Поездка вдвоём",
+                    body = "Встретили рассвет\nИ погуляли у моря",
+                    updatedAt = 1_762_000_000_100L
+                ),
+                DiaryEntry(
+                    id = "entry-2",
+                    pairId = "pair",
+                    dateMillis = 1_762_086_400_000L,
+                    updatedAt = 1_762_100_000_000L,
+                    deletedAt = 1_762_100_000_000L
+                )
+            )
+        )
+
+        val restored = PairBackup.parse(PairBackup.export(original))
+
+        assertEquals(original, restored)
+        assertEquals(2, restored?.total)
     }
 
     @Test

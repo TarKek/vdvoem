@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vdvoem.R
 import app.vdvoem.core.domain.model.CalendarEvent
-import app.vdvoem.core.domain.model.DiaryEntry
-import app.vdvoem.core.domain.model.DiaryReminder
 import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.Poke
@@ -16,8 +14,6 @@ import app.vdvoem.core.domain.cycle.CycleStats
 import app.vdvoem.core.domain.cycle.buildForecast
 import app.vdvoem.core.domain.repository.CalendarRepository
 import app.vdvoem.core.domain.repository.CycleRepository
-import app.vdvoem.core.domain.repository.DiaryReminderRepository
-import app.vdvoem.core.domain.repository.DiaryRepository
 import app.vdvoem.core.domain.repository.GiftRepository
 import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.TaskRepository
@@ -43,7 +39,6 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -82,15 +77,14 @@ data class DashboardUiState(
     val today: LocalDate = Dates.today(),
     /** Уроки сегодняшнего дня недели — для кнопки «Сегодня» на карточке пары. */
     val todayLessons: List<Lesson> = emptyList(),
-    /** Напоминания дневника на сегодня — по времени, от ближайшего. */
-    val todayReminders: List<DiaryReminder> = emptyList(),
-    /** Запись дневника за сегодня; null, если её ещё нет. */
-    val todayEntry: DiaryEntry? = null,
+    /** Все незавершённые и не удалённые дела для плитки продуктивности. */
+    val activeTasks: List<SharedTask> = emptyList(),
     /** Активные дела без срока, с сегодняшним сроком или просроченные. */
     val todayTasks: List<SharedTask> = emptyList(),
     /** Три последние изменённые личные заметки для шторки «Сегодня». */
     val todayNotes: List<Note> = emptyList(),
     val taskError: Int? = null,
+    /** Ошибка общей загрузки activeTasks и todayTasks. */
     val todayTasksLoadFailed: Boolean = false,
     val todayNotesLoadFailed: Boolean = false,
     /** Ближайшие события в пределах срока напоминаний (0 — сегодня). */
@@ -105,8 +99,6 @@ class DashboardViewModel(
     private val pokeRepository: PokeRepository,
     private val cycleRepository: CycleRepository,
     private val lessonRepository: LessonRepository,
-    private val diaryReminderRepository: DiaryReminderRepository,
-    private val diaryRepository: DiaryRepository,
     private val taskRepository: TaskRepository,
     private val notesRepository: NotesRepository,
     private val reminderLeadSettings: ReminderLeadSettings,
@@ -142,45 +134,19 @@ class DashboardViewModel(
         today to lessons
     }
 
-    /**
-     * Напоминания дневника на сегодня.
-     *
-     * `remindAt` — точный момент, поэтому день считается в поясе устройства, а не в UTC,
-     * как у дат без времени: иначе напоминание в 01:00 могло бы попасть во «вчера».
-     */
-    private val todayRemindersFlow = combine(
-        diaryReminderRepository.observeReminders(),
-        todayFlow
-    ) { reminders, today ->
-        reminders
-            .filter { reminder ->
-                reminder.isActive &&
-                    Instant.ofEpochMilli(reminder.remindAt)
-                        .atZone(ZoneId.systemDefault())
-                        .toLocalDate() == today
-            }
-            .sortedBy { it.remindAt }
-    }
+    /** Все активные дела, в том числе с будущим сроком, для плитки продуктивности. */
+    private val activeTasksFlow = taskRepository.observe()
+        .retryTodayItems()
+        .map { tasks ->
+            tasks.copy(items = tasks.items.filter { !it.isCompleted && it.deletedAt == null })
+        }
 
-    /**
-     * Запись дневника за сегодня: одна на день, поэтому берём первую не удалённую.
-     *
-     * Дата записи хранится UTC-полночью, как у событий, — сравниваем через [Dates.startOfDay].
-     */
-    private val todayEntryFlow = combine(
-        diaryRepository.observeEntries(),
-        todayFlow
-    ) { entries, today ->
-        val dayStart = Dates.startOfDay(today)
-        entries.firstOrNull { entry -> entry.deletedAt == null && entry.dateMillis == dayStart }
-    }
-
-    /** Дела, которые актуальны сейчас: без срока, на сегодня или с уже прошедшим сроком. */
-    private val todayTasksFlow = combine(
-        taskRepository.observe().retryTodayItems(),
+    /** Общий список и дела на сегодня обновляются из одного потока репозитория. */
+    private val tasksStateFlow = combine(
+        activeTasksFlow,
         todayFlow
     ) { tasks, today ->
-        tasks.copy(items = tasksForToday(tasks.items, today))
+        tasks to tasks.copy(items = tasksForToday(tasks.items, today))
     }
 
     /** У заметок нет срока — показываем несколько последних, не приписывая им дату «сегодня». */
@@ -244,12 +210,12 @@ class DashboardViewModel(
         dashboard.copy(cycleStats = cycle)
     }.combine(todayStateFlow) { dashboard, (today, lessons) ->
         dashboard.copy(today = today, todayLessons = lessons)
-    }.combine(todayRemindersFlow) { dashboard, reminders ->
-        dashboard.copy(todayReminders = reminders)
-    }.combine(todayEntryFlow) { dashboard, entry ->
-        dashboard.copy(todayEntry = entry)
-    }.combine(todayTasksFlow) { dashboard, tasks ->
-        dashboard.copy(todayTasks = tasks.items, todayTasksLoadFailed = tasks.loadFailed)
+    }.combine(tasksStateFlow) { dashboard, (activeTasks, todayTasks) ->
+        dashboard.copy(
+            activeTasks = activeTasks.items,
+            todayTasks = todayTasks.items,
+            todayTasksLoadFailed = activeTasks.loadFailed
+        )
     }.combine(todayNotesFlow) { dashboard, notes ->
         dashboard.copy(todayNotes = notes.items, todayNotesLoadFailed = notes.loadFailed)
     }.combine(taskError) { dashboard, error ->
@@ -282,11 +248,6 @@ class DashboardViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = DashboardUiState()
     )
-
-    /** Отметить напоминание выполненным прямо из шторки «Сегодня». */
-    fun setReminderDone(id: String) {
-        viewModelScope.launch { diaryReminderRepository.setDone(id, true) }
-    }
 
     /** Отметить общее дело выполненным или вернуть его в активные прямо из шторки. */
     fun toggleTask(task: SharedTask) {
