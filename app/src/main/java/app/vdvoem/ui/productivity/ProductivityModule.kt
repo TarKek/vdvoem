@@ -13,8 +13,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +64,11 @@ class ProductivityModule : AppModule {
 
     @Composable
     override fun Screen(modifier: Modifier) {
+        Screen(modifier, initialTab = ProductivityTab.TASKS)
+    }
+
+    @Composable
+    internal fun Screen(modifier: Modifier, initialTab: ProductivityTab) {
         val notesViewModel: NotesViewModel = koinViewModel()
         val notesState by notesViewModel.state.collectAsStateWithLifecycle()
         val tasksViewModel: TasksViewModel = koinViewModel()
@@ -89,7 +95,8 @@ class ProductivityModule : AppModule {
             onDeleteTaskConfirm = tasksViewModel::confirmDelete,
             onDeleteTaskCancel = tasksViewModel::cancelDelete,
             onDismissTaskError = tasksViewModel::dismissError,
-            modifier = modifier
+            modifier = modifier,
+            initialTab = initialTab
         )
     }
 
@@ -101,6 +108,17 @@ class ProductivityModule : AppModule {
         const val LEGACY_NOTES_ID = "core.notes"
         const val LEGACY_TASKS_ID = "core.tasks"
     }
+}
+
+internal enum class ProductivityTab { TASKS, NOTES }
+
+internal fun productivityTabForRoute(route: String): ProductivityTab =
+    if (route == ProductivityModule.LEGACY_NOTES_ROUTE) ProductivityTab.NOTES else ProductivityTab.TASKS
+
+internal fun canonicalProductivityRoute(route: String): String = when (route) {
+    ProductivityModule.LEGACY_NOTES_ROUTE,
+    ProductivityModule.LEGACY_TASKS_ROUTE -> ProductivityModule.ROUTE
+    else -> route
 }
 
 /** Старые вкладки заметок и дел теперь ведут в объединённый раздел. */
@@ -169,9 +187,10 @@ private fun ProductivityScreen(
     onDeleteTaskCancel: () -> Unit,
     onDismissTaskError: () -> Unit,
     modifier: Modifier = Modifier,
-    initialTab: Int = TAB_TASKS
+    initialTab: ProductivityTab = ProductivityTab.TASKS
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
+    val tabStateHolder = rememberSaveableStateHolder()
 
     Column(modifier = modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(
@@ -188,8 +207,8 @@ private fun ProductivityScreen(
             )
             titles.forEachIndexed { index, title ->
                 SegmentedButton(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
+                    selected = selectedTab.ordinal == index,
+                    onClick = { selectedTab = ProductivityTab.entries[index] },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = titles.size),
                     icon = {}
                 ) {
@@ -198,40 +217,39 @@ private fun ProductivityScreen(
             }
         }
 
-        when (selectedTab) {
-            TAB_NOTES -> NotesScreen(
-                state = notesState,
-                onAdd = onAddNote,
-                onEdit = onEditNote,
-                onDismiss = onDismissNote,
-                onUpdate = onUpdateNote,
-                onSave = onSaveNote,
-                onDeleteRequest = onDeleteNoteRequest,
-                onDeleteConfirm = onDeleteNoteConfirm,
-                onDeleteCancel = onDeleteNoteCancel,
-                modifier = Modifier.weight(1f)
-            )
+        tabStateHolder.SaveableStateProvider(selectedTab.name) {
+            when (selectedTab) {
+                ProductivityTab.NOTES -> NotesScreen(
+                    state = notesState,
+                    onAdd = onAddNote,
+                    onEdit = onEditNote,
+                    onDismiss = onDismissNote,
+                    onUpdate = onUpdateNote,
+                    onSave = onSaveNote,
+                    onDeleteRequest = onDeleteNoteRequest,
+                    onDeleteConfirm = onDeleteNoteConfirm,
+                    onDeleteCancel = onDeleteNoteCancel,
+                    modifier = Modifier.weight(1f)
+                )
 
-            else -> TasksScreen(
-                state = tasksState,
-                onAdd = onAddTask,
-                onEdit = onEditTask,
-                onToggle = onToggleTask,
-                onDismiss = onDismissTask,
-                onUpdate = onUpdateTask,
-                onSave = onSaveTask,
-                onDeleteRequest = onDeleteTaskRequest,
-                onDeleteConfirm = onDeleteTaskConfirm,
-                onDeleteCancel = onDeleteTaskCancel,
-                onDismissError = onDismissTaskError,
-                modifier = Modifier.weight(1f)
-            )
+                ProductivityTab.TASKS -> TasksScreen(
+                    state = tasksState,
+                    onAdd = onAddTask,
+                    onEdit = onEditTask,
+                    onToggle = onToggleTask,
+                    onDismiss = onDismissTask,
+                    onUpdate = onUpdateTask,
+                    onSave = onSaveTask,
+                    onDeleteRequest = onDeleteTaskRequest,
+                    onDeleteConfirm = onDeleteTaskConfirm,
+                    onDeleteCancel = onDeleteTaskCancel,
+                    onDismissError = onDismissTaskError,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
-
-private const val TAB_TASKS = 0
-private const val TAB_NOTES = 1
 
 @Preview(showBackground = true)
 @Composable
@@ -301,7 +319,7 @@ private fun ProductivityNotesPreview() {
             onDeleteTaskConfirm = {},
             onDeleteTaskCancel = {},
             onDismissTaskError = {},
-            initialTab = TAB_NOTES
+            initialTab = ProductivityTab.NOTES
         )
     }
 }

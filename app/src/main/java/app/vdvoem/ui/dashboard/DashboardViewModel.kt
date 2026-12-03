@@ -32,12 +32,14 @@ import app.vdvoem.core.domain.settings.ReminderLeadSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -46,6 +48,17 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
+
+internal data class TodayItems<T>(val items: List<T>, val loadFailed: Boolean = false)
+
+/** Ошибка чтения не маскируется пустым списком; после паузы подписка восстанавливается. */
+internal fun <T> Flow<List<T>>.retryTodayItems(): Flow<TodayItems<T>> =
+    map { TodayItems(it) }.retryWhen { cause, _ ->
+        if (cause is CancellationException) throw cause
+        emit(TodayItems(emptyList(), loadFailed = true))
+        delay(5_000L)
+        true
+    }
 
 /** Ближайшее событие календаря или день рождения пары и сколько дней до него: 0 — сегодня. */
 data class TodayEvent(
@@ -78,6 +91,8 @@ data class DashboardUiState(
     /** Три последние изменённые личные заметки для шторки «Сегодня». */
     val todayNotes: List<Note> = emptyList(),
     val taskError: Int? = null,
+    val todayTasksLoadFailed: Boolean = false,
+    val todayNotesLoadFailed: Boolean = false,
     /** Ближайшие события в пределах срока напоминаний (0 — сегодня). */
     val upcomingEvents: List<TodayEvent> = emptyList()
 )
@@ -162,16 +177,16 @@ class DashboardViewModel(
 
     /** Дела, которые актуальны сейчас: без срока, на сегодня или с уже прошедшим сроком. */
     private val todayTasksFlow = combine(
-        taskRepository.observe().catch { emit(emptyList()) },
+        taskRepository.observe().retryTodayItems(),
         todayFlow
     ) { tasks, today ->
-        tasksForToday(tasks, today)
+        tasks.copy(items = tasksForToday(tasks.items, today))
     }
 
     /** У заметок нет срока — показываем несколько последних, не приписывая им дату «сегодня». */
     private val todayNotesFlow = notesRepository.observeAll()
-        .catch { emit(emptyList()) }
-        .map(::latestNotesForToday)
+        .retryTodayItems()
+        .map { notes -> notes.copy(items = latestNotesForToday(notes.items)) }
 
     /** Срок напоминаний: за сколько дней до события показывать его на «Главной». */
     private val reminderLeadDaysFlow = reminderLeadSettings.leadDays
@@ -234,9 +249,9 @@ class DashboardViewModel(
     }.combine(todayEntryFlow) { dashboard, entry ->
         dashboard.copy(todayEntry = entry)
     }.combine(todayTasksFlow) { dashboard, tasks ->
-        dashboard.copy(todayTasks = tasks)
+        dashboard.copy(todayTasks = tasks.items, todayTasksLoadFailed = tasks.loadFailed)
     }.combine(todayNotesFlow) { dashboard, notes ->
-        dashboard.copy(todayNotes = notes)
+        dashboard.copy(todayNotes = notes.items, todayNotesLoadFailed = notes.loadFailed)
     }.combine(taskError) { dashboard, error ->
         dashboard.copy(taskError = error)
     }.combine(reminderLeadDaysFlow) { dashboard, leadDays ->

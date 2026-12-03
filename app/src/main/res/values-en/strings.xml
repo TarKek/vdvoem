@@ -305,4 +305,6 @@
     <string name="widget_diary_empty">Write how the day went</string>
     <string name="widget_diary_reminder">%1$s · %2$s</string>
     <string name="more_sync_now">Send changes now</string>
+    <string name="dashboard_today_tasks_load_error">Could not load tasks. Retrying…</string>
+    <string name="dashboard_today_notes_load_error">Could not load notes. Retrying…</string>
 </resources>

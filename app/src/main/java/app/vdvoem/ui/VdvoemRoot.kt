@@ -80,7 +80,9 @@ import app.vdvoem.ui.pair.ConnectPairViewModel
 import app.vdvoem.ui.presents.PresentsModule
 import app.vdvoem.ui.presents.PresentsTabController
 import app.vdvoem.ui.productivity.ProductivityModule
+import app.vdvoem.ui.productivity.canonicalProductivityRoute
 import app.vdvoem.ui.productivity.canonicalizeProductivityRoutes
+import app.vdvoem.ui.productivity.productivityTabForRoute
 import app.vdvoem.ui.sync.BackupViewModel
 import app.vdvoem.ui.sync.ImportResult
 import kotlinx.coroutines.launch
@@ -113,6 +115,7 @@ fun VdvoemRoot(
     val pokeRepository: PokeRepository = koinInject()
     val syncController: SyncController = koinInject()
     val presentsTabController: PresentsTabController = koinInject()
+    val productivityModule: ProductivityModule = koinInject()
     val widgets by homePreferences.widgets
         .collectAsStateWithLifecycle(initialValue = HomePreferences.DEFAULT_WIDGETS)
     val lastPoke = dashboardState.lastPoke?.text
@@ -166,13 +169,6 @@ fun VdvoemRoot(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var pairDialogOpen by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(dashboardState.taskError) {
-        dashboardState.taskError?.let { message ->
-            snackbarHostState.showSnackbar(context.getString(message))
-            dashboardViewModel.dismissTaskError()
-        }
-    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -268,14 +264,10 @@ fun VdvoemRoot(
      * Модуль скрыт — ведём в магазин дополнений, чтобы его можно было вернуть.
      */
     fun openTab(route: String) {
-        val canonicalRoute = when (route) {
-            ProductivityModule.LEGACY_NOTES_ROUTE,
-            ProductivityModule.LEGACY_TASKS_ROUTE -> ProductivityModule.ROUTE
-            else -> route
-        }
+        val canonicalRoute = canonicalProductivityRoute(route)
         val target = when {
             canonicalRoute == Routes.HOME || canonicalRoute == Routes.MORE || canonicalRoute == Routes.STORE -> canonicalRoute
-            canonicalRoute in visibleRoutes -> canonicalRoute
+            canonicalRoute in visibleRoutes -> route
             else -> Routes.STORE
         }
         navController.navigate(target) {
@@ -286,15 +278,13 @@ fun VdvoemRoot(
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+    val currentRoute = backStackEntry?.destination?.route?.let(::canonicalProductivityRoute)
 
     val title = when (currentRoute) {
         Routes.STORE -> stringResource(R.string.title_store)
         Routes.MORE -> stringResource(R.string.more_title)
         Routes.CONNECT -> stringResource(R.string.connect_title)
         Routes.HOME, null -> stringResource(R.string.title_home)
-        ProductivityModule.LEGACY_NOTES_ROUTE,
-        ProductivityModule.LEGACY_TASKS_ROUTE -> stringResource(R.string.productivity_title)
         else -> registry.byRoute(currentRoute)
             ?.let { stringResource(it.manifest.titleRes) }
             ?: stringResource(R.string.app_name)
@@ -452,6 +442,10 @@ fun VdvoemRoot(
                     todayEntry = dashboardState.todayEntry,
                     todayTasks = dashboardState.todayTasks,
                     todayNotes = dashboardState.todayNotes,
+                    taskError = dashboardState.taskError,
+                    todayTasksLoadFailed = dashboardState.todayTasksLoadFailed,
+                    todayNotesLoadFailed = dashboardState.todayNotesLoadFailed,
+                    onDismissTaskError = dashboardViewModel::dismissTaskError,
                     upcomingEvents = dashboardState.upcomingEvents,
                     refreshing = syncing,
                     syncReady = syncReady,
@@ -575,10 +569,16 @@ fun VdvoemRoot(
             }
             // Совместимость со старым back stack, где открыты прежние маршруты модулей.
             composable(ProductivityModule.LEGACY_NOTES_ROUTE) {
-                registry.byRoute(ProductivityModule.ROUTE)?.Screen(Modifier.fillMaxSize())
+                productivityModule.Screen(
+                    Modifier.fillMaxSize(),
+                    initialTab = productivityTabForRoute(ProductivityModule.LEGACY_NOTES_ROUTE)
+                )
             }
             composable(ProductivityModule.LEGACY_TASKS_ROUTE) {
-                registry.byRoute(ProductivityModule.ROUTE)?.Screen(Modifier.fillMaxSize())
+                productivityModule.Screen(
+                    Modifier.fillMaxSize(),
+                    initialTab = productivityTabForRoute(ProductivityModule.LEGACY_TASKS_ROUTE)
+                )
             }
             // Скрытые модули тоже объявлены в графе — их экран просто никогда не показывается
             // в навигации, а открытый скрытый маршрут уводит на «Главную» (см. LaunchedEffect).

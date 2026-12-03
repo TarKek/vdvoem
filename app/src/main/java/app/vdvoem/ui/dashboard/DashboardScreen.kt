@@ -136,6 +136,10 @@ fun DashboardScreen(
     todayTasks: List<SharedTask> = emptyList(),
     /** Несколько последних личных заметок для шторки «Сегодня». */
     todayNotes: List<Note> = emptyList(),
+    taskError: Int? = null,
+    todayTasksLoadFailed: Boolean = false,
+    todayNotesLoadFailed: Boolean = false,
+    onDismissTaskError: () -> Unit = {},
     /** Ближайшие события в пределах срока напоминаний. */
     upcomingEvents: List<TodayEvent> = emptyList(),
     onRefresh: () -> Unit = {},
@@ -334,6 +338,10 @@ fun DashboardScreen(
             remindersAvailable = remindersAvailable,
             tasks = todayTasks,
             notes = todayNotes,
+            taskError = taskError,
+            tasksLoadFailed = todayTasksLoadFailed,
+            notesLoadFailed = todayNotesLoadFailed,
+            onDismissTaskError = onDismissTaskError,
             productivityAvailable = productivityAvailable,
             onOpenProductivity = {
                 onOpenProductivity()
@@ -590,7 +598,11 @@ private fun TodaySheet(
     onTaskToggle: (SharedTask) -> Unit,
     onReminderDone: (String) -> Unit,
     onOpenDiary: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    taskError: Int? = null,
+    tasksLoadFailed: Boolean = false,
+    notesLoadFailed: Boolean = false,
+    onDismissTaskError: () -> Unit = {}
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -662,7 +674,25 @@ private fun TodaySheet(
                     text = stringResource(R.string.dashboard_today_tasks),
                     style = MaterialTheme.typography.titleSmall
                 )
-                if (tasks.isEmpty()) {
+                taskError?.let { message ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(message),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onDismissTaskError) {
+                            Text(stringResource(android.R.string.ok))
+                        }
+                    }
+                }
+                if (tasksLoadFailed) {
+                    Text(
+                        text = stringResource(R.string.dashboard_today_tasks_load_error),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else if (tasks.isEmpty()) {
                     Text(
                         text = stringResource(R.string.dashboard_today_tasks_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -676,7 +706,13 @@ private fun TodaySheet(
                     text = stringResource(R.string.dashboard_today_notes),
                     style = MaterialTheme.typography.titleSmall
                 )
-                if (notes.isEmpty()) {
+                if (notesLoadFailed) {
+                    Text(
+                        text = stringResource(R.string.dashboard_today_notes_load_error),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else if (notes.isEmpty()) {
                     Text(
                         text = stringResource(R.string.dashboard_today_notes_empty),
                         style = MaterialTheme.typography.bodyMedium,

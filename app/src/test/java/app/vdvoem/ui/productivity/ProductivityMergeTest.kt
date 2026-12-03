@@ -15,6 +15,16 @@ class ProductivityMergeTest {
     private val today = LocalDate.of(2026, 12, 3)
 
     @Test
+    fun `legacy routes open the corresponding tab in the unified section`() {
+        assertEquals(ProductivityTab.NOTES, productivityTabForRoute("notes"))
+        assertEquals(ProductivityTab.TASKS, productivityTabForRoute("tasks"))
+        assertEquals(ProductivityTab.TASKS, productivityTabForRoute(ProductivityModule.ROUTE))
+        assertEquals(ProductivityModule.ROUTE, canonicalProductivityRoute("notes"))
+        assertEquals(ProductivityModule.ROUTE, canonicalProductivityRoute("tasks"))
+        assertEquals("calendar", canonicalProductivityRoute("calendar"))
+    }
+
+    @Test
     fun `today list contains active due today overdue and undated tasks`() {
         val tasks = listOf(
             task("future", dueAt = today.plusDays(1)),

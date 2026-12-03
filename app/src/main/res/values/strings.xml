@@ -323,4 +323,6 @@
     <string name="widget_diary_empty">Запишите, как прошёл день</string>
     <string name="widget_diary_reminder">%1$s · %2$s</string>
     <string name="more_sync_now">Отправить изменения сейчас</string>
+    <string name="dashboard_today_tasks_load_error">Не удалось загрузить дела. Повторяем попытку…</string>
+    <string name="dashboard_today_notes_load_error">Не удалось загрузить заметки. Повторяем попытку…</string>
 </resources>
