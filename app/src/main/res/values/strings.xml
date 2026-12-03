@@ -64,10 +64,13 @@
     <string name="presents_description">Общий список желаний и идей для подарков</string>
     <string name="presents_tab_wishes">Желания</string>
     <string name="presents_tab_gifts">Подарки</string>
+    <string name="productivity_title">Заметки и дела</string>
+    <string name="productivity_description">Общие дела пары и личные заметки на одном экране</string>
+    <string name="productivity_tab_tasks">Общие дела</string>
+    <string name="productivity_tab_notes">Заметки</string>
     <string name="dashboard_widget_add">Добавить виджет</string>
     <string name="dashboard_widget_empty">Пусто</string>
     <string name="dashboard_today">Сегодня</string>
-    <string name="dashboard_today_cd_lessons">Сегодня, уроков: %1$d</string>
     <string name="dashboard_today_cd_events">есть события</string>
     <string name="dashboard_today_lessons">Уроки</string>
     <string name="dashboard_today_lessons_empty">На сегодня уроков нет</string>
@@ -90,6 +93,17 @@
     </plurals>
     <string name="dashboard_today_room">каб. %1$s</string>
     <string name="dashboard_today_textbook">учебник: %1$s</string>
+    <string name="dashboard_today_productivity">Заметки и дела</string>
+    <string name="dashboard_today_tasks">Общие дела</string>
+    <string name="dashboard_today_tasks_empty">Нет активных дел на сегодня</string>
+    <string name="dashboard_today_task_mark_done">Отметить дело «%1$s» выполненным</string>
+    <string name="dashboard_today_task_due">Срок: %1$s</string>
+    <string name="dashboard_today_task_overdue">Просрочено: %1$s</string>
+    <string name="dashboard_today_task_error">Не удалось сохранить дело. Попробуй ещё раз.</string>
+    <string name="dashboard_today_notes">Последние личные заметки</string>
+    <string name="dashboard_today_notes_empty">Заметок пока нет</string>
+    <string name="dashboard_today_note_untitled">Без названия</string>
+    <string name="dashboard_today_productivity_open">Открыть заметки и дела</string>
     <string name="dashboard_passed">Уже прошло</string>
     <string name="dashboard_poke">Отправить сердечко</string>
 
@@ -309,4 +323,6 @@
     <string name="widget_diary_empty">Запишите, как прошёл день</string>
     <string name="widget_diary_reminder">%1$s · %2$s</string>
     <string name="more_sync_now">Отправить изменения сейчас</string>
+    <string name="dashboard_today_tasks_load_error">Не удалось загрузить дела. Повторяем попытку…</string>
+    <string name="dashboard_today_notes_load_error">Не удалось загрузить заметки. Повторяем попытку…</string>
 </resources>

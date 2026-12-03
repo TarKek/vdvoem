@@ -10,8 +10,6 @@ import app.vdvoem.feature.settings.SettingsModule
 import app.vdvoem.feature.settings.SettingsViewModel
 import app.vdvoem.feature.store.StoreModule
 import app.vdvoem.feature.timetable.TimetableModule
-import app.vdvoem.feature.tasks.TasksModule
-import app.vdvoem.feature.notes.NotesModule
 import app.vdvoem.feature.cycle.CycleModule
 import app.vdvoem.feature.dates.DatesModule
 import app.vdvoem.feature.voice.VoiceModule
@@ -23,6 +21,7 @@ import app.vdvoem.ui.ModulesViewModel
 import app.vdvoem.ui.dashboard.DashboardViewModel
 import app.vdvoem.ui.presents.PresentsModule
 import app.vdvoem.ui.presents.PresentsTabController
+import app.vdvoem.ui.productivity.ProductivityModule
 import app.vdvoem.ui.pair.ConnectPairViewModel
 import app.vdvoem.ui.sync.BackupViewModel
 import org.koin.core.module.dsl.viewModel
@@ -36,6 +35,7 @@ import org.koin.android.ext.koin.androidContext
 val appKoinModule = module {
     single { PresentsModule() }
     single { PresentsTabController() }
+    single { ProductivityModule() }
     single {
         ModuleRegistry(
             modules = listOf(
@@ -44,8 +44,7 @@ val appKoinModule = module {
                 get<SettingsModule>(),
                 get<QuizzesModule>(),
                 get<TimetableModule>(),
-                get<TasksModule>(),
-                get<NotesModule>(),
+                get<ProductivityModule>(),
                 get<CycleModule>(),
                 get<DatesModule>(),
                 get<DiaryModule>(),
@@ -66,6 +65,8 @@ val appKoinModule = module {
             lessonRepository = get(),
             diaryReminderRepository = get(),
             diaryRepository = get(),
+            taskRepository = get(),
+            notesRepository = get(),
             reminderLeadSettings = get(),
             deviceIdentity = get()
         )

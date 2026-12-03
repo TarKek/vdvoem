@@ -362,11 +362,13 @@ private fun ModuleIcon(icon: ImageVector, muted: Boolean = false) {
 private fun ModuleScope.titleRes(): Int = when (this) {
     ModuleScope.SHARED -> R.string.store_scope_shared
     ModuleScope.LOCAL -> R.string.store_scope_local
+    ModuleScope.MIXED -> R.string.store_scope_mixed
 }
 
 private fun ModuleScope.hintRes(): Int = when (this) {
     ModuleScope.SHARED -> R.string.store_scope_shared_hint
     ModuleScope.LOCAL -> R.string.store_scope_local_hint
+    ModuleScope.MIXED -> R.string.store_scope_mixed_hint
 }
 
 /** Прозрачность стрелки, когда двигать некуда. */

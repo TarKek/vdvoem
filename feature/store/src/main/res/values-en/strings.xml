@@ -14,6 +14,8 @@
     <string name="store_scope_shared_hint">The data is shared with your partner and synced.</string>
     <string name="store_scope_local">Only on your phone</string>
     <string name="store_scope_local_hint">Lives only on this phone and is never sent anywhere.</string>
+    <string name="store_scope_mixed">Shared and personal data</string>
+    <string name="store_scope_mixed_hint">Shared tasks sync with your partner; personal notes stay on this phone.</string>
     <string name="store_soon_title">Coming soon to the app</string>
     <string name="store_soon_badge">in progress</string>
     <string name="store_footer">Features will arrive as they\'re ready. Hiding a module doesn\'t delete its data.</string>

@@ -14,6 +14,8 @@
     <string name="store_scope_shared_hint">Данные общие с партнёром — синхронизируются.</string>
     <string name="store_scope_local">Только у тебя</string>
     <string name="store_scope_local_hint">Живут только на этом телефоне и никуда не отправляются.</string>
+    <string name="store_scope_mixed">Общие и личные данные</string>
+    <string name="store_scope_mixed_hint">Общие дела синхронизируются с партнёром, личные заметки остаются только на этом телефоне.</string>
     <string name="store_soon_title">Скоро в приложении</string>
     <string name="store_soon_badge">в разработке</string>
     <string name="store_footer">Возможности появятся по мере готовности. Скрытие не удаляет данные.</string>
