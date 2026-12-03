@@ -1241,7 +1241,9 @@ private fun ProductivityWidgetCard(
                     task == null -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 2,
+                // Не обрезаем короткие пустые состояния и сообщения об ошибке при крупном шрифте.
+                // Длинное название задачи остаётся компактным превью; полный текст доступен по нажатию.
+                maxLines = if (task == null || tasksLoadFailed) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -1265,7 +1267,8 @@ private fun ProductivityWidgetCard(
                     note == null -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 2,
+                // Аналогично задачам: состояния «пока нет» и ошибки показываются целиком.
+                maxLines = if (note == null || notesLoadFailed) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
