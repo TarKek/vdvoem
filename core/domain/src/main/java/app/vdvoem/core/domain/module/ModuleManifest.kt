@@ -23,7 +23,9 @@ enum class ModuleCategory {
  */
 enum class ModuleScope {
     SHARED,
-    LOCAL
+    LOCAL,
+    /** Единый экран с данными, у которых разные правила приватности и синхронизации. */
+    MIXED
 }
 
 /**
@@ -51,7 +53,8 @@ data class ModuleManifest(
     @StringRes val shortTitleRes: Int = 0,
     /**
      * Область данных модуля: [ModuleScope.SHARED] — синхронизируется с партнёром,
-     * [ModuleScope.LOCAL] — живёт только на этом устройстве. По умолчанию — общая.
+     * [ModuleScope.LOCAL] — живёт только на этом устройстве, [ModuleScope.MIXED] — экран
+     * объединяет функции с разными областями данных. По умолчанию — общая.
      */
     val scope: ModuleScope = ModuleScope.SHARED
 )

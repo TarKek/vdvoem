@@ -2,12 +2,14 @@ package app.vdvoem.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.vdvoem.R
 import app.vdvoem.core.domain.model.CalendarEvent
 import app.vdvoem.core.domain.model.DiaryEntry
 import app.vdvoem.core.domain.model.DiaryReminder
 import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.Poke
+import app.vdvoem.core.domain.model.SharedTask
 import app.vdvoem.core.domain.model.birthdays
 import app.vdvoem.core.domain.model.upcomingDate
 import app.vdvoem.core.domain.cycle.CycleStats
@@ -18,18 +20,24 @@ import app.vdvoem.core.domain.repository.DiaryReminderRepository
 import app.vdvoem.core.domain.repository.DiaryRepository
 import app.vdvoem.core.domain.repository.GiftRepository
 import app.vdvoem.core.domain.repository.LessonRepository
+import app.vdvoem.core.domain.repository.TaskRepository
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.repository.PokeRepository
 import app.vdvoem.core.domain.device.DeviceIdentity
 import app.vdvoem.core.domain.repository.WishRepository
 import app.vdvoem.core.domain.time.Dates
+import app.vdvoem.feature.notes.data.Note
+import app.vdvoem.feature.notes.data.NotesRepository
 import app.vdvoem.core.domain.settings.ReminderLeadSettings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -65,6 +73,11 @@ data class DashboardUiState(
     val todayReminders: List<DiaryReminder> = emptyList(),
     /** Запись дневника за сегодня; null, если её ещё нет. */
     val todayEntry: DiaryEntry? = null,
+    /** Активные дела без срока, с сегодняшним сроком или просроченные. */
+    val todayTasks: List<SharedTask> = emptyList(),
+    /** Три последние изменённые личные заметки для шторки «Сегодня». */
+    val todayNotes: List<Note> = emptyList(),
+    val taskError: Int? = null,
     /** Ближайшие события в пределах срока напоминаний (0 — сегодня). */
     val upcomingEvents: List<TodayEvent> = emptyList()
 )
@@ -79,9 +92,13 @@ class DashboardViewModel(
     private val lessonRepository: LessonRepository,
     private val diaryReminderRepository: DiaryReminderRepository,
     private val diaryRepository: DiaryRepository,
+    private val taskRepository: TaskRepository,
+    private val notesRepository: NotesRepository,
     private val reminderLeadSettings: ReminderLeadSettings,
     private val deviceIdentity: DeviceIdentity
 ) : ViewModel() {
+
+    private val taskError = MutableStateFlow<Int?>(null)
 
     /**
      * Текущая дата отдельным потоком: приложение может висеть открытым через полночь,
@@ -143,6 +160,19 @@ class DashboardViewModel(
         entries.firstOrNull { entry -> entry.deletedAt == null && entry.dateMillis == dayStart }
     }
 
+    /** Дела, которые актуальны сейчас: без срока, на сегодня или с уже прошедшим сроком. */
+    private val todayTasksFlow = combine(
+        taskRepository.observe().catch { emit(emptyList()) },
+        todayFlow
+    ) { tasks, today ->
+        tasksForToday(tasks, today)
+    }
+
+    /** У заметок нет срока — показываем несколько последних, не приписывая им дату «сегодня». */
+    private val todayNotesFlow = notesRepository.observeAll()
+        .catch { emit(emptyList()) }
+        .map(::latestNotesForToday)
+
     /** Срок напоминаний: за сколько дней до события показывать его на «Главной». */
     private val reminderLeadDaysFlow = reminderLeadSettings.leadDays
         .catch { emit(ReminderLeadSettings.DEFAULT_LEAD_DAYS) }
@@ -203,6 +233,12 @@ class DashboardViewModel(
         dashboard.copy(todayReminders = reminders)
     }.combine(todayEntryFlow) { dashboard, entry ->
         dashboard.copy(todayEntry = entry)
+    }.combine(todayTasksFlow) { dashboard, tasks ->
+        dashboard.copy(todayTasks = tasks)
+    }.combine(todayNotesFlow) { dashboard, notes ->
+        dashboard.copy(todayNotes = notes)
+    }.combine(taskError) { dashboard, error ->
+        dashboard.copy(taskError = error)
     }.combine(reminderLeadDaysFlow) { dashboard, leadDays ->
         // Срок берём из настроек напоминаний календаря: за столько дней до события
         // показываем его на «Главной» и зажигаем точку на кнопке «Сегодня».
@@ -237,6 +273,23 @@ class DashboardViewModel(
         viewModelScope.launch { diaryReminderRepository.setDone(id, true) }
     }
 
+    /** Отметить общее дело выполненным или вернуть его в активные прямо из шторки. */
+    fun toggleTask(task: SharedTask) {
+        viewModelScope.launch {
+            try {
+                taskRepository.save(task.withCompletion(!task.isCompleted, System.currentTimeMillis()))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                taskError.value = R.string.dashboard_today_task_error
+            }
+        }
+    }
+
+    fun dismissTaskError() {
+        taskError.value = null
+    }
+
     fun savePair(
         nameA: String,
         nameB: String,
@@ -261,3 +314,20 @@ class DashboardViewModel(
         }
     }
 }
+
+internal fun tasksForToday(tasks: List<SharedTask>, today: LocalDate): List<SharedTask> =
+    tasks.asSequence()
+        .filter { task ->
+            !task.isCompleted && task.deletedAt == null &&
+                (task.dueAt?.let { Dates.toLocalDate(it) <= today } ?: true)
+        }
+        .sortedWith(
+            compareBy<SharedTask> { task -> task.dueAt?.let(Dates::toLocalDate) ?: LocalDate.MAX }
+                .thenBy { it.createdAt }
+        )
+        .toList()
+
+internal fun latestNotesForToday(notes: List<Note>): List<Note> =
+    notes.sortedByDescending { it.updatedAt }.take(TODAY_NOTES_LIMIT)
+
+private const val TODAY_NOTES_LIMIT = 3

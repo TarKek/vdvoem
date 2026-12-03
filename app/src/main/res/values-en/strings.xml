@@ -58,10 +58,13 @@
     <string name="presents_description">A shared list of wishes and gift ideas</string>
     <string name="presents_tab_wishes">Wishes</string>
     <string name="presents_tab_gifts">Gifts</string>
+    <string name="productivity_title">Notes and tasks</string>
+    <string name="productivity_description">Shared tasks and personal notes in one place</string>
+    <string name="productivity_tab_tasks">Shared tasks</string>
+    <string name="productivity_tab_notes">Notes</string>
     <string name="dashboard_widget_add">Add widget</string>
     <string name="dashboard_widget_empty">Empty</string>
     <string name="dashboard_today">Today</string>
-    <string name="dashboard_today_cd_lessons">Today, lessons: %1$d</string>
     <string name="dashboard_today_cd_events">there are events</string>
     <string name="dashboard_today_lessons">Lessons</string>
     <string name="dashboard_today_lessons_empty">No lessons today</string>
@@ -82,6 +85,17 @@
     </plurals>
     <string name="dashboard_today_room">room %1$s</string>
     <string name="dashboard_today_textbook">textbook: %1$s</string>
+    <string name="dashboard_today_productivity">Notes and tasks</string>
+    <string name="dashboard_today_tasks">Shared tasks</string>
+    <string name="dashboard_today_tasks_empty">No active tasks for today</string>
+    <string name="dashboard_today_task_mark_done">Mark “%1$s” as complete</string>
+    <string name="dashboard_today_task_due">Due: %1$s</string>
+    <string name="dashboard_today_task_overdue">Overdue: %1$s</string>
+    <string name="dashboard_today_task_error">Couldn\'t save the task. Please try again.</string>
+    <string name="dashboard_today_notes">Recent personal notes</string>
+    <string name="dashboard_today_notes_empty">No notes yet</string>
+    <string name="dashboard_today_note_untitled">Untitled</string>
+    <string name="dashboard_today_productivity_open">Open notes and tasks</string>
     <string name="dashboard_passed">Already passed</string>
     <string name="dashboard_poke">Send a heart</string>
 
