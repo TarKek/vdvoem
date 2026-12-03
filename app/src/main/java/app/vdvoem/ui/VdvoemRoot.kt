@@ -79,6 +79,8 @@ import app.vdvoem.ui.pair.ConnectPairScreen
 import app.vdvoem.ui.pair.ConnectPairViewModel
 import app.vdvoem.ui.presents.PresentsModule
 import app.vdvoem.ui.presents.PresentsTabController
+import app.vdvoem.ui.productivity.ProductivityModule
+import app.vdvoem.ui.productivity.canonicalizeProductivityRoutes
 import app.vdvoem.ui.sync.BackupViewModel
 import app.vdvoem.ui.sync.ImportResult
 import kotlinx.coroutines.launch
@@ -165,6 +167,13 @@ fun VdvoemRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     var pairDialogOpen by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(dashboardState.taskError) {
+        dashboardState.taskError?.let { message ->
+            snackbarHostState.showSnackbar(context.getString(message))
+            dashboardViewModel.dismissTaskError()
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -245,7 +254,7 @@ fun VdvoemRoot(
         val position = visibleModules.withIndex().associate { (index, module) -> module.route to index }
         // Какие вкладки выбраны — решает navRoutes, а их порядок берём из магазина.
         // Скрытая вкладка просто выпадает из нижней панели, а не роняет навигацию.
-        navRoutes.mapNotNull { byRoute[it] }
+        canonicalizeProductivityRoutes(navRoutes).mapNotNull { byRoute[it] }
             .sortedBy { position[it.route] ?: Int.MAX_VALUE }
             .take(HomePreferences.NAV_SLOTS)
     }
@@ -259,9 +268,14 @@ fun VdvoemRoot(
      * Модуль скрыт — ведём в магазин дополнений, чтобы его можно было вернуть.
      */
     fun openTab(route: String) {
+        val canonicalRoute = when (route) {
+            ProductivityModule.LEGACY_NOTES_ROUTE,
+            ProductivityModule.LEGACY_TASKS_ROUTE -> ProductivityModule.ROUTE
+            else -> route
+        }
         val target = when {
-            route == Routes.HOME || route == Routes.MORE || route == Routes.STORE -> route
-            route in visibleRoutes -> route
+            canonicalRoute == Routes.HOME || canonicalRoute == Routes.MORE || canonicalRoute == Routes.STORE -> canonicalRoute
+            canonicalRoute in visibleRoutes -> canonicalRoute
             else -> Routes.STORE
         }
         navController.navigate(target) {
@@ -279,6 +293,8 @@ fun VdvoemRoot(
         Routes.MORE -> stringResource(R.string.more_title)
         Routes.CONNECT -> stringResource(R.string.connect_title)
         Routes.HOME, null -> stringResource(R.string.title_home)
+        ProductivityModule.LEGACY_NOTES_ROUTE,
+        ProductivityModule.LEGACY_TASKS_ROUTE -> stringResource(R.string.productivity_title)
         else -> registry.byRoute(currentRoute)
             ?.let { stringResource(it.manifest.titleRes) }
             ?: stringResource(R.string.app_name)
@@ -288,7 +304,12 @@ fun VdvoemRoot(
     LaunchedEffect(hiddenIds) {
         val route = navController.currentBackStackEntry?.destination?.route
         val module = registry.byRoute(route)
-        if (module != null && module.manifest.id in hiddenIds) {
+        val productivityRoute = route == ProductivityModule.ROUTE ||
+            route == ProductivityModule.LEGACY_NOTES_ROUTE ||
+            route == ProductivityModule.LEGACY_TASKS_ROUTE
+        if ((module != null && module.manifest.id in hiddenIds) ||
+            (productivityRoute && ProductivityModule.ID in hiddenIds)
+        ) {
             navController.navigate(Routes.HOME) {
                 popUpTo(Routes.HOME) { inclusive = true }
                 launchSingleTop = true
@@ -429,6 +450,8 @@ fun VdvoemRoot(
                     todayLessons = dashboardState.todayLessons,
                     todayReminders = dashboardState.todayReminders,
                     todayEntry = dashboardState.todayEntry,
+                    todayTasks = dashboardState.todayTasks,
+                    todayNotes = dashboardState.todayNotes,
                     upcomingEvents = dashboardState.upcomingEvents,
                     refreshing = syncing,
                     syncReady = syncReady,
@@ -456,7 +479,9 @@ fun VdvoemRoot(
                         }
                     },
                     onOpenCalendar = { openTab("calendar") },
-                    onReminderDone = dashboardViewModel::setReminderDone
+                    onOpenProductivity = { openTab(ProductivityModule.ROUTE) },
+                    onReminderDone = dashboardViewModel::setReminderDone,
+                    onTaskToggle = dashboardViewModel::toggleTask
                 )
             }
             composable(Routes.STORE) {
@@ -547,6 +572,13 @@ fun VdvoemRoot(
                     onCancel = { navController.popBackStack() },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+            // Совместимость со старым back stack, где открыты прежние маршруты модулей.
+            composable(ProductivityModule.LEGACY_NOTES_ROUTE) {
+                registry.byRoute(ProductivityModule.ROUTE)?.Screen(Modifier.fillMaxSize())
+            }
+            composable(ProductivityModule.LEGACY_TASKS_ROUTE) {
+                registry.byRoute(ProductivityModule.ROUTE)?.Screen(Modifier.fillMaxSize())
             }
             // Скрытые модули тоже объявлены в графе — их экран просто никогда не показывается
             // в навигации, а открытый скрытый маршрут уводит на «Главную» (см. LaunchedEffect).

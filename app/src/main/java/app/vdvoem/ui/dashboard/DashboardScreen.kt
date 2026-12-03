@@ -1,5 +1,6 @@
 package app.vdvoem.ui.dashboard
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +35,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,10 +67,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.vdvoem.R
 import app.vdvoem.core.domain.model.CalendarEvent
@@ -79,14 +82,17 @@ import app.vdvoem.core.domain.model.DiaryReminder
 import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.Poke
+import app.vdvoem.core.domain.model.SharedTask
 import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.core.domain.time.Dates
 import java.time.LocalDate
+import app.vdvoem.feature.notes.data.Note
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.VdvoemTheme
 import app.vdvoem.core.domain.cycle.CyclePhase
 import app.vdvoem.core.domain.cycle.CycleStats
 import app.vdvoem.data.CountdownConfig
@@ -126,6 +132,10 @@ fun DashboardScreen(
     todayReminders: List<DiaryReminder> = emptyList(),
     /** Запись дневника за сегодня — показываем её в шторке «Сегодня». */
     todayEntry: DiaryEntry? = null,
+    /** Актуальные общие дела для шторки «Сегодня». */
+    todayTasks: List<SharedTask> = emptyList(),
+    /** Несколько последних личных заметок для шторки «Сегодня». */
+    todayNotes: List<Note> = emptyList(),
     /** Ближайшие события в пределах срока напоминаний. */
     upcomingEvents: List<TodayEvent> = emptyList(),
     onRefresh: () -> Unit = {},
@@ -138,9 +148,11 @@ fun DashboardScreen(
     onOpenGifts: () -> Unit,
     onOpenQuizzes: () -> Unit,
     onOpenCycle: () -> Unit,
+    onOpenProductivity: () -> Unit = {},
     onOpenPairEditor: () -> Unit,
     onOpenCalendar: () -> Unit,
     onReminderDone: (String) -> Unit = {},
+    onTaskToggle: (SharedTask) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPokeDialog by rememberSaveable { mutableStateOf(false) }
@@ -153,6 +165,7 @@ fun DashboardScreen(
     val lessonsAvailable = "timetable" in enabledRoutes
     val eventsAvailable = "calendar" in enabledRoutes
     val remindersAvailable = "diary" in enabledRoutes
+    val productivityAvailable = "productivity" in enabledRoutes
     val todayLessonsVisible = remember(todayLessons, lessonsAvailable) {
         if (lessonsAvailable) todayLessons else emptyList()
     }
@@ -188,7 +201,6 @@ fun DashboardScreen(
                 lastPoke = lastPoke,
                 onEditPair = onOpenPairEditor,
                 onPoke = { showPokeDialog = true },
-                todayLessonCount = todayLessonsVisible.size,
                 hasUpcomingEvents = visibleEvents.any { !it.isBirthday },
                 onOpenToday = { showToday = true }
             )
@@ -320,6 +332,14 @@ fun DashboardScreen(
             diaryEntry = visibleDiaryEntry,
             reminders = visibleReminders,
             remindersAvailable = remindersAvailable,
+            tasks = todayTasks,
+            notes = todayNotes,
+            productivityAvailable = productivityAvailable,
+            onOpenProductivity = {
+                onOpenProductivity()
+                showToday = false
+            },
+            onTaskToggle = onTaskToggle,
             onReminderDone = onReminderDone,
             onOpenDiary = {
                 // Дневник открываем как обычную вкладку: шторка просто закрывается.
@@ -336,7 +356,6 @@ fun DashboardScreen(
 private fun PairCard(
     pair: Pair?,
     lastPoke: String?,
-    todayLessonCount: Int,
     hasUpcomingEvents: Boolean,
     onEditPair: () -> Unit,
     onPoke: () -> Unit,
@@ -375,7 +394,6 @@ private fun PairCard(
             }
             if (pair != null) {
                 TodayButton(
-                    lessons = todayLessonCount,
                     hasEvents = hasUpcomingEvents,
                     onClick = onOpenToday,
                     modifier = Modifier.align(Alignment.TopEnd)
@@ -505,23 +523,17 @@ private fun AvatarColumn(letter: String, name: String) {
 }
 
 /**
- * Круглая кнопка «Сегодня» в углу карточки пары.
- * Цифра — сколько сегодня уроков, точка — есть событие календаря, пусто — просто календарик.
+ * Круглая кнопка «Сегодня» в углу карточки пары; точка есть только при событии.
  */
 @Composable
 private fun TodayButton(
-    lessons: Int,
     hasEvents: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Экранный диктор должен знать и про уроки, и про точку: она декоративная.
+    // Экранный диктор сообщает о событии, не озвучивая число уроков.
     val description = buildString {
         append(stringResource(R.string.dashboard_today))
-        if (lessons > 0) {
-            append(", ")
-            append(stringResource(R.string.dashboard_today_cd_lessons, lessons))
-        }
         if (hasEvents) {
             append(", ")
             append(stringResource(R.string.dashboard_today_cd_events))
@@ -546,20 +558,7 @@ private fun TodayButton(
                 )
             }
         }
-        // Счётчик уроков и точка «есть событие» живут независимо: точка не должна
-        // пропадать в день с уроками. Оба значка — отдельным слоем поверх кнопки.
-        if (lessons > 0) {
-            Badge(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = VdvoemSpacing.xxs, y = -VdvoemSpacing.xxs)
-                    .clearAndSetSemantics { }
-            ) {
-                Text(text = lessons.toString(), style = MaterialTheme.typography.labelSmall)
-            }
-        }
+        // Точка «есть событие» не зависит от наличия уроков.
         if (hasEvents) {
             Box(
                 modifier = Modifier
@@ -572,7 +571,7 @@ private fun TodayButton(
     }
 }
 
-/** Шторка «Сегодня»: уроки, ближайшие события и напоминания дневника. */
+/** Шторка «Сегодня»: уроки, события, задачи, заметки и напоминания дневника. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TodaySheet(
@@ -584,6 +583,11 @@ private fun TodaySheet(
     diaryEntry: DiaryEntry?,
     reminders: List<DiaryReminder>,
     remindersAvailable: Boolean,
+    tasks: List<SharedTask>,
+    notes: List<Note>,
+    productivityAvailable: Boolean,
+    onOpenProductivity: () -> Unit,
+    onTaskToggle: (SharedTask) -> Unit,
     onReminderDone: (String) -> Unit,
     onOpenDiary: () -> Unit,
     onDismiss: () -> Unit
@@ -644,6 +648,45 @@ private fun TodaySheet(
                     )
                 } else {
                     events.forEach { event -> TodayEventRow(event) }
+                }
+                hasSection = true
+            }
+
+            if (productivityAvailable) {
+                if (hasSection) HorizontalDivider()
+                Text(
+                    text = stringResource(R.string.dashboard_today_productivity),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = stringResource(R.string.dashboard_today_tasks),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                if (tasks.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.dashboard_today_tasks_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    tasks.forEach { task -> TodayTaskRow(task, today, onToggle = { onTaskToggle(task) }) }
+                }
+
+                Text(
+                    text = stringResource(R.string.dashboard_today_notes),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                if (notes.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.dashboard_today_notes_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    notes.forEach { note -> TodayNoteRow(note) }
+                }
+                TextButton(onClick = onOpenProductivity) {
+                    Text(stringResource(R.string.dashboard_today_productivity_open))
                 }
                 hasSection = true
             }
@@ -731,6 +774,130 @@ private fun TodayDiaryEntry(entry: DiaryEntry) {
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+/** Активное общее дело: можно отметить выполненным прямо из шторки. */
+@Composable
+private fun TodayTaskRow(task: SharedTask, today: LocalDate, onToggle: () -> Unit) {
+    val dueDate = task.dueAt?.let(Dates::toLocalDate)
+    val isOverdue = dueDate?.isBefore(today) == true
+    val toggleLabel = stringResource(R.string.dashboard_today_task_mark_done, task.title)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = VdvoemSpacing.xs),
+        verticalAlignment = Alignment.Top
+    ) {
+        Checkbox(
+            checked = task.isCompleted,
+            onCheckedChange = { onToggle() },
+            modifier = Modifier.semantics {
+                contentDescription = toggleLabel
+            }
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+        ) {
+            Text(task.title, style = MaterialTheme.typography.bodyLarge)
+            if (task.note.isNotBlank()) {
+                Text(
+                    text = task.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            dueDate?.let { date ->
+                Text(
+                    text = stringResource(
+                        if (isOverdue) R.string.dashboard_today_task_overdue else R.string.dashboard_today_task_due,
+                        Dates.format(date)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Личная заметка показывается как короткий просмотр; редактирование остаётся на общем экране. */
+@Composable
+private fun TodayNoteRow(note: Note) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = VdvoemSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+    ) {
+        Text(
+            text = note.title.ifBlank { stringResource(R.string.dashboard_today_note_untitled) },
+            style = MaterialTheme.typography.bodyLarge
+        )
+        if (note.preview.isNotBlank()) {
+            Text(
+                text = note.preview,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru")
+@Preview(showBackground = true, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun TodayButtonPreview() {
+    VdvoemTheme {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer) {
+            Row(modifier = Modifier.padding(VdvoemSpacing.md)) {
+                TodayButton(hasEvents = false, onClick = {})
+                TodayButton(hasEvents = true, onClick = {})
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru")
+@Preview(showBackground = true, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun TodayNotesAndTasksPreview() {
+    val today = LocalDate.of(2026, 12, 3)
+    VdvoemTheme {
+        TodaySheet(
+            today = today,
+            lessons = emptyList(),
+            lessonsAvailable = false,
+            events = emptyList(),
+            eventsAvailable = false,
+            diaryEntry = null,
+            reminders = emptyList(),
+            remindersAvailable = false,
+            tasks = listOf(
+                SharedTask(
+                    id = "preview",
+                    title = "Купить продукты",
+                    note = "Хлеб и молоко",
+                    dueAt = Dates.startOfDay(today)
+                )
+            ),
+            notes = listOf(
+                Note(id = "preview", title = "Планы", body = "Выбрать место для прогулки", createdAt = 0, updatedAt = 0)
+            ),
+            productivityAvailable = true,
+            onOpenProductivity = {},
+            onTaskToggle = {},
+            onReminderDone = {},
+            onOpenDiary = {},
+            onDismiss = {}
+        )
     }
 }
 

@@ -1,0 +1,98 @@
+package app.vdvoem.ui.productivity
+
+import app.vdvoem.core.domain.model.SharedTask
+import app.vdvoem.core.domain.time.Dates
+import app.vdvoem.feature.notes.data.Note
+import app.vdvoem.ui.dashboard.latestNotesForToday
+import app.vdvoem.ui.dashboard.tasksForToday
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.util.TimeZone
+
+class ProductivityMergeTest {
+
+    private val today = LocalDate.of(2026, 12, 3)
+
+    @Test
+    fun `today list contains active due today overdue and undated tasks`() {
+        val tasks = listOf(
+            task("future", dueAt = today.plusDays(1)),
+            task("no-date"),
+            task("today", dueAt = today),
+            task("overdue", dueAt = today.minusDays(1)),
+            task("completed", dueAt = today, completed = true),
+            task("deleted", dueAt = today, deleted = true)
+        )
+
+        assertEquals(
+            listOf("overdue", "today", "no-date"),
+            tasksForToday(tasks, today).map { it.id }
+        )
+    }
+
+    @Test
+    fun `today tasks use UTC calendar dates rather than device timezone offsets`() {
+        val task = task("today", dueAt = today)
+        val originalZone = TimeZone.getDefault()
+        try {
+            listOf("America/Los_Angeles", "Asia/Vladivostok").forEach { zone ->
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                assertEquals(listOf("today"), tasksForToday(listOf(task), today).map { it.id })
+                assertEquals(emptyList<String>(), tasksForToday(listOf(task), today.minusDays(1)).map { it.id })
+            }
+        } finally {
+            TimeZone.setDefault(originalZone)
+        }
+    }
+
+    @Test
+    fun `today notes are most recently updated and capped at three`() {
+        val notes = (1..5).map { index ->
+            Note(
+                id = "note-$index",
+                title = "Заметка $index",
+                body = "",
+                createdAt = index.toLong(),
+                updatedAt = index.toLong()
+            )
+        }
+
+        assertEquals(listOf("note-5", "note-4", "note-3"), latestNotesForToday(notes).map { it.id })
+    }
+
+    @Test
+    fun `legacy note and task routes merge into one while other duplicates remain`() {
+        val routes = listOf("presents", "notes", "timetable", "tasks", "presents")
+
+        assertEquals(
+            listOf("presents", ProductivityModule.ROUTE, "timetable", "presents"),
+            canonicalizeProductivityRoutes(routes)
+        )
+    }
+
+    @Test
+    fun `repeated legacy aliases preserve the former module slot count`() {
+        val routes = listOf("notes", "notes", "tasks")
+
+        assertEquals(
+            listOf(ProductivityModule.ROUTE, ProductivityModule.ROUTE),
+            canonicalizeProductivityRoutes(routes)
+        )
+    }
+
+    private fun task(
+        id: String,
+        dueAt: LocalDate? = null,
+        completed: Boolean = false,
+        deleted: Boolean = false
+    ) = SharedTask(
+        id = id,
+        pairId = "pair",
+        title = id,
+        dueAt = dueAt?.let(Dates::startOfDay),
+        isCompleted = completed,
+        createdAt = 0L,
+        deletedAt = if (deleted) 1L else null
+    )
+}
