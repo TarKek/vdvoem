@@ -89,17 +89,22 @@ class HomePreferencesTest {
     }
 
     @Test
-    fun `empty saved configuration uses defaults even when legacy settings remain`() {
+    fun `empty saved configuration only receives the new tile`() {
+        assertEquals(listOf(productivity), migrateProductivityWidgets(emptyList()))
+    }
+
+    @Test
+    fun `empty saved configuration keeps removed tiles absent even when legacy settings remain`() {
         assertEquals(
-            DEFAULT_WIDGETS,
+            listOf(productivity),
             migrateProductivityWidgets(emptyList(), legacyWidgetIds = setOf(WIDGET_WISHES))
         )
     }
 
     @Test
-    fun `empty legacy settings use the new defaults`() {
+    fun `empty legacy settings keep removed tiles absent`() {
         assertEquals(
-            DEFAULT_WIDGETS,
+            listOf(productivity),
             migrateProductivityWidgets(storedWidgets = null, legacyWidgetIds = emptySet())
         )
     }

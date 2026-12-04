@@ -207,16 +207,16 @@ class HomePreferences(private val context: Context) {
 
         /**
          * Сохраняет порядок и настройки поддерживаемых плиток, добавляя продуктивность.
-         * Набор по умолчанию используется только при отсутствии или пустоте исходных настроек.
+         * Набор по умолчанию используется только при отсутствии исходных настроек.
          */
         internal fun migrateProductivityWidgets(
             storedWidgets: List<HomeWidget>?,
             legacyWidgetIds: Set<String>? = null
         ): List<HomeWidget> {
             val widgets = when {
-                storedWidgets != null -> storedWidgets.ifEmpty { DEFAULT_WIDGETS }
-                legacyWidgetIds.isNullOrEmpty() -> DEFAULT_WIDGETS
-                else -> HomeWidgetCodec.fromTypes(legacyWidgetIds, ALL_WIDGETS)
+                storedWidgets != null -> storedWidgets
+                legacyWidgetIds != null -> HomeWidgetCodec.fromTypes(legacyWidgetIds, ALL_WIDGETS)
+                else -> DEFAULT_WIDGETS
             }.filter { it.type in ALL_WIDGETS }
 
             return if (widgets.any { it.type == WIDGET_PRODUCTIVITY }) {
