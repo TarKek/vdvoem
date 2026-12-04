@@ -32,7 +32,8 @@ class ModulesViewModel(
         } else {
             legacyHidden
         }
-        (stored - ProductivityModule.LEGACY_NOTES_ID - ProductivityModule.LEGACY_TASKS_ID - ProductivityModule.ID) +
+        // Скрытие удалённого дневника не скрывает доступные заметки и дела.
+        (stored - ProductivityModule.LEGACY_IDS - ProductivityModule.ID) +
             if (productivityHidden) setOf(ProductivityModule.ID) else emptySet()
     }.stateIn(
         scope = viewModelScope,
@@ -64,8 +65,7 @@ class ModulesViewModel(
     fun setHidden(id: String, hidden: Boolean) {
         viewModelScope.launch {
             if (id == ProductivityModule.ID) {
-                repository.setHidden(ProductivityModule.LEGACY_NOTES_ID, false)
-                repository.setHidden(ProductivityModule.LEGACY_TASKS_ID, false)
+                ProductivityModule.LEGACY_IDS.forEach { repository.setHidden(it, false) }
             }
             repository.setHidden(id, hidden)
         }
@@ -78,6 +78,6 @@ class ModulesViewModel(
 
     /** Новый порядок модулей списком идентификаторов (перестановка идёт из магазина). */
     fun setOrder(ids: List<String>) {
-        viewModelScope.launch { repository.setOrder(ids) }
+        viewModelScope.launch { repository.setOrder(canonicalizeProductivityIds(ids)) }
     }
 }

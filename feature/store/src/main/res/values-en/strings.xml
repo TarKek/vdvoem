@@ -27,7 +27,7 @@
     <string name="store_countdown_title">Countdowns</string>
     <string name="store_countdown_description">To a reunion, a holiday or an important date</string>
     <string name="store_notes_title">Notes</string>
-    <string name="store_notes_description">A shared diary for the couple</string>
+    <string name="store_notes_description">Personal notes stored only on this phone</string>
     <string name="store_tasks_title">Shared tasks</string>
     <string name="store_tasks_description">Checklists and weekend plans</string>
     <string name="store_mood_title">Mood</string>

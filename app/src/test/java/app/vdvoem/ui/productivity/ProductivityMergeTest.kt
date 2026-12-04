@@ -25,6 +25,15 @@ class ProductivityMergeTest {
     }
 
     @Test
+    fun `removed diary route opens productivity tasks and keeps the canonical route stable`() {
+        assertEquals(ProductivityTab.TASKS, productivityTabForRoute("diary"))
+        assertEquals(ProductivityModule.ROUTE, canonicalProductivityRoute("diary"))
+        assertEquals(ProductivityModule.ROUTE, canonicalProductivityRoute(ProductivityModule.ROUTE))
+        assertEquals(listOf(ProductivityModule.ROUTE), canonicalizeProductivityRoutes(listOf("diary")))
+        assertEquals(listOf(ProductivityModule.ID), canonicalizeProductivityIds(listOf("core.diary")))
+    }
+
+    @Test
     fun `today list contains active due today overdue and undated tasks`() {
         val tasks = listOf(
             task("future", dueAt = today.plusDays(1)),
@@ -88,6 +97,60 @@ class ProductivityMergeTest {
         assertEquals(
             listOf(ProductivityModule.ROUTE, ProductivityModule.ROUTE),
             canonicalizeProductivityRoutes(routes)
+        )
+    }
+
+    @Test
+    fun `notes tasks and diary routes collapse at the first slot preserving other repeats`() {
+        val routes = listOf("presents", "diary", "timetable", "notes", "presents", "tasks", "timetable")
+        val expected = listOf("presents", ProductivityModule.ROUTE, "timetable", "presents", "timetable")
+
+        assertEquals(expected, canonicalizeProductivityRoutes(routes))
+        assertEquals(expected, canonicalizeProductivityRoutes(canonicalizeProductivityRoutes(routes)))
+    }
+
+    @Test
+    fun `legacy module ids collapse together preserving other module repeats`() {
+        val ids = listOf("core.calendar", "core.notes", "core.diary", "core.calendar", "core.tasks")
+
+        assertEquals(
+            listOf("core.calendar", ProductivityModule.ID, "core.calendar"),
+            canonicalizeProductivityIds(ids)
+        )
+    }
+
+    @Test
+    fun `canonical productivity and each legacy alias share one slot`() {
+        listOf("notes", "tasks", "diary").forEach { route ->
+            assertEquals(
+                listOf(ProductivityModule.ROUTE),
+                canonicalizeProductivityRoutes(listOf(route, ProductivityModule.ROUTE))
+            )
+            assertEquals(
+                listOf(ProductivityModule.ROUTE),
+                canonicalizeProductivityRoutes(listOf(ProductivityModule.ROUTE, route))
+            )
+        }
+        listOf("core.notes", "core.tasks", "core.diary").forEach { id ->
+            assertEquals(
+                listOf(ProductivityModule.ID),
+                canonicalizeProductivityIds(listOf(id, ProductivityModule.ID))
+            )
+        }
+    }
+
+    @Test
+    fun `mixed old and canonical entries preserve the largest user slot count`() {
+        val routes = listOf("diary", "notes", "tasks", "presents", "diary", ProductivityModule.ROUTE, "presents")
+        val expected = listOf(ProductivityModule.ROUTE, ProductivityModule.ROUTE, "presents", "presents")
+
+        assertEquals(expected, canonicalizeProductivityRoutes(routes))
+        assertEquals(expected, canonicalizeProductivityRoutes(expected))
+        assertEquals(
+            listOf(ProductivityModule.ID, ProductivityModule.ID, "core.calendar", "core.calendar"),
+            canonicalizeProductivityIds(
+                listOf("core.diary", "core.notes", "core.tasks", "core.calendar", "core.diary", ProductivityModule.ID, "core.calendar")
+            )
         )
     }
 

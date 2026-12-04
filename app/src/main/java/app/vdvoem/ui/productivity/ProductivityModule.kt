@@ -105,8 +105,13 @@ class ProductivityModule : AppModule {
         const val ROUTE = "productivity"
         const val LEGACY_NOTES_ROUTE = "notes"
         const val LEGACY_TASKS_ROUTE = "tasks"
+        const val LEGACY_DIARY_ROUTE = "diary"
         const val LEGACY_NOTES_ID = "core.notes"
         const val LEGACY_TASKS_ID = "core.tasks"
+        const val LEGACY_DIARY_ID = "core.diary"
+
+        internal val LEGACY_ROUTES = setOf(LEGACY_NOTES_ROUTE, LEGACY_TASKS_ROUTE, LEGACY_DIARY_ROUTE)
+        internal val LEGACY_IDS = setOf(LEGACY_NOTES_ID, LEGACY_TASKS_ID, LEGACY_DIARY_ID)
     }
 }
 
@@ -115,24 +120,21 @@ internal enum class ProductivityTab { TASKS, NOTES }
 internal fun productivityTabForRoute(route: String): ProductivityTab =
     if (route == ProductivityModule.LEGACY_NOTES_ROUTE) ProductivityTab.NOTES else ProductivityTab.TASKS
 
-internal fun canonicalProductivityRoute(route: String): String = when (route) {
-    ProductivityModule.LEGACY_NOTES_ROUTE,
-    ProductivityModule.LEGACY_TASKS_ROUTE -> ProductivityModule.ROUTE
-    else -> route
-}
+internal fun canonicalProductivityRoute(route: String): String =
+    if (route in ProductivityModule.LEGACY_ROUTES) ProductivityModule.ROUTE else route
 
-/** Старые вкладки заметок и дел теперь ведут в объединённый раздел. */
+/** Старые вкладки заметок, дел и удалённого дневника ведут в объединённый раздел. */
 internal fun canonicalizeProductivityRoutes(routes: List<String>): List<String> =
     canonicalizeAliases(
         values = routes,
-        aliases = setOf(ProductivityModule.LEGACY_NOTES_ROUTE, ProductivityModule.LEGACY_TASKS_ROUTE),
+        aliases = ProductivityModule.LEGACY_ROUTES,
         canonical = ProductivityModule.ROUTE
     )
 
 internal fun canonicalizeProductivityIds(ids: List<String>): List<String> =
     canonicalizeAliases(
         values = ids,
-        aliases = setOf(ProductivityModule.LEGACY_NOTES_ID, ProductivityModule.LEGACY_TASKS_ID),
+        aliases = ProductivityModule.LEGACY_IDS,
         canonical = ProductivityModule.ID
     )
 
@@ -143,14 +145,9 @@ private fun canonicalizeAliases(
 ): List<String> {
     val group = aliases + canonical
     val counts = group.associateWith { value -> values.count { it == value } }
-    val usedAliases = aliases.filterTo(mutableSetOf()) { counts.getValue(it) > 0 }
-    // Заметки и дела теперь представляют один экран. Объединяем только старые разные
-    // входы; пользовательские повторы других модулей сохраняем.
-    val mergedCount = if (usedAliases.size > 1) {
-        counts.values.maxOrNull() ?: 0
-    } else {
-        counts.values.sum()
-    }
+    // Разные старые и новые входы представляют один экран. Повторы одного входа
+    // сохраняем по максимальному числу слотов, остальные модули не меняем.
+    val mergedCount = counts.values.maxOrNull() ?: 0
     var emitted = 0
     return values.mapNotNull { value ->
         if (value !in group) {
