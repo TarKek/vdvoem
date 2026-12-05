@@ -42,6 +42,8 @@ data class SizeTokens(
 
     /** Минимальная доступная область нажатия. */
     val touchTarget: Dp = 48.dp,
+    /** Accessibility floor; a custom touch-target size must not make controls smaller than this. */
+    val minimumTouchTarget: Dp = 48.dp,
 
     /** Маленькая круглая кнопка поверх карточки («Сегодня»). */
     val roundButton: Dp = 40.dp,
@@ -62,7 +64,13 @@ data class SizeTokens(
     val borderThin: Dp = 1.dp,
     val widgetWidth: Dp = 168.dp,
     val widgetHeight: Dp = 128.dp,
-    val heroBadge: Dp = 44.dp
+    val heroBadge: Dp = 44.dp,
+    val colorWheel: Dp = 200.dp,
+    val colorPaletteHeight: Dp = 152.dp,
+    /** Место под заголовок, кнопки и поля диалога выбора цвета. */
+    val colorDialogFixedVerticalSpace: Dp = 200.dp,
+    /** Минимальная видимая высота прокручиваемых контролов на коротком экране. */
+    val colorDialogMinContentHeight: Dp = 96.dp
 )
 
 /** Высоты (тени) компонентов; умножаются на elevationScale из настроек оформления. */

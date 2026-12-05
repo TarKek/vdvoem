@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +15,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -31,7 +39,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,19 +48,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.vdvoem.core.domain.settings.AppearanceSettings
 import app.vdvoem.core.domain.settings.ColorRole
@@ -80,15 +103,26 @@ import app.vdvoem.core.ui.theme.VdvoemTheme
 @Composable
 fun AppearanceEditorScreen(
     appearance: AppearanceSettings,
+    colorClipboard: List<Long> = emptyList(),
+    onSaveColorToClipboard: (Long) -> Unit = {},
     onChange: (AppearanceSettings) -> Unit,
     onBack: () -> Unit,
+    dynamicColor: Boolean = false,
+    colorsOnly: Boolean = false,
+    initialDarkTheme: Boolean? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
-    var draft by remember { mutableStateOf(appearance) }
-    var editDark by rememberSaveable { mutableStateOf(false) }
-    var colorDialog by remember { mutableStateOf<ColorDialogState?>(null) }
+    // DataStore may emit after the destination first composes; key the draft to the
+    // persisted value so the initial placeholder state cannot overwrite saved colors.
+    var draft by remember(appearance) { mutableStateOf(appearance) }
+    val activeDark = initialDarkTheme ?: (MaterialTheme.colorScheme.background.luminance() < 0.5f)
+    var editDark by rememberSaveable(activeDark) {
+        mutableStateOf(activeDark)
+    }
+    var colorDialogRole by rememberSaveable { mutableStateOf<String?>(null) }
+    var colorDialogDark by rememberSaveable { mutableStateOf(false) }
     var confirmResetAll by rememberSaveable { mutableStateOf(false) }
 
     fun commit(next: AppearanceSettings) {
@@ -96,12 +130,41 @@ fun AppearanceEditorScreen(
         onChange(next)
     }
 
+    // The editor background follows the selected light/dark base palette. Color overrides are
+    // applied only to the preview and the color panels below, so an edited background cannot
+    // make the controls unreadable while it is being edited.
+    val editorAppearance = remember(draft) {
+        draft.copy(lightColors = emptyMap(), darkColors = emptyMap())
+    }
+    val panelAppearance = remember(draft, colorsOnly) {
+        draft.copy(
+            lightColors = draft.lightColors.filterKeys { role ->
+                role != ColorRole.BACKGROUND && role != ColorRole.SURFACE &&
+                    (!colorsOnly || role in quickPanelColorRoles)
+            },
+            darkColors = draft.darkColors.filterKeys { role ->
+                role != ColorRole.BACKGROUND && role != ColorRole.SURFACE &&
+                    (!colorsOnly || role in quickPanelColorRoles)
+            }
+        )
+    }
+
     val baseSpacing = remember { SpacingTokens() }
     val baseSizes = remember { SizeTokens() }
     val baseType = remember { Typography() }
     val baseElevation = remember { ElevationTokens() }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    VdvoemTheme(
+        darkTheme = if (colorsOnly) editDark else activeDark,
+        dynamicColor = dynamicColor,
+        appearance = if (colorsOnly) editorAppearance else draft
+    ) {
+        Surface(
+            modifier = modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -115,15 +178,24 @@ fun AppearanceEditorScreen(
                 )
             }
             Text(
-                text = stringResource(R.string.appearance_editor_title),
+                text = stringResource(
+                    if (colorsOnly) R.string.appearance_colors_title else R.string.appearance_editor_title
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = VdvoemSpacing.xs)
             )
-            TextButton(onClick = { confirmResetAll = true }) {
-                Text(stringResource(R.string.appearance_reset_all))
+            TextButton(
+                onClick = { confirmResetAll = true },
+                contentPadding = PaddingValues(horizontal = VdvoemSpacing.sm)
+            ) {
+                Text(
+                    stringResource(
+                        if (colorsOnly) R.string.appearance_reset_section else R.string.appearance_reset_all
+                    )
+                )
             }
         }
 
@@ -137,311 +209,412 @@ fun AppearanceEditorScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
         ) {
+            if (colorsOnly) {
+                item(key = "colors_hint") {
+                    Text(
+                        text = stringResource(R.string.appearance_colors_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             item(key = "preview") {
-                AppearancePreview(appearance = draft, dark = editDark)
+                if (colorsOnly) {
+                    ColorOnlyPreview(
+                        appearance = draft,
+                        dark = editDark,
+                        dynamicColor = dynamicColor
+                    )
+                } else {
+                    AppearancePreview(appearance = draft, dark = editDark, dynamicColor = dynamicColor)
+                }
             }
 
             // --- Цвета: все роли Material 3, отдельно для светлой и тёмной темы ---
-            item(key = "colors_header") {
+            if (!colorsOnly) item(key = "colors_header") {
                 SectionWithReset(
                     title = stringResource(R.string.appearance_section_colors),
                     onReset = { commit(draft.copy(lightColors = emptyMap(), darkColors = emptyMap())) }
                 )
             }
             item(key = "colors") {
-                VdvoemCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
-                        FilterChip(
-                            selected = !editDark,
-                            onClick = { editDark = false },
-                            label = { Text(stringResource(R.string.appearance_light)) }
-                        )
-                        FilterChip(
-                            selected = editDark,
-                            onClick = { editDark = true },
-                            label = { Text(stringResource(R.string.appearance_dark)) }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
-                    ColorRole.entries.forEachIndexed { index, role ->
-                        if (index > 0) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xxs))
+                VdvoemTheme(
+                    darkTheme = editDark,
+                    dynamicColor = dynamicColor,
+                    appearance = panelAppearance
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
+                        VdvoemCard {
+                            Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                                FilterChip(
+                                    selected = !editDark,
+                                    onClick = { editDark = false },
+                                    label = { Text(stringResource(R.string.appearance_light)) }
+                                )
+                                FilterChip(
+                                    selected = editDark,
+                                    onClick = { editDark = true },
+                                    label = { Text(stringResource(R.string.appearance_dark)) }
+                                )
+                            }
                         }
-                        ColorRoleRow(
-                            role = role,
-                            draft = draft,
-                            dark = editDark,
-                            onClick = { colorDialog = ColorDialogState(role, editDark) }
-                        )
+                        if (colorsOnly) {
+                            quickColorGroups.forEach { group ->
+                                SectionHeader(title = stringResource(group.titleRes))
+                                VdvoemCard {
+                                    group.roles.forEachIndexed { index, role ->
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(vertical = VdvoemSpacing.xxs)
+                                            )
+                                        }
+                                        ColorRoleRow(
+                                            role = role,
+                                            draft = draft,
+                                            dark = editDark,
+                                            quickLabel = true,
+                                            onClick = {
+                                                colorDialogRole = role.name
+                                                colorDialogDark = editDark
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            VdvoemCard {
+                                ColorRole.entries.forEachIndexed { index, role ->
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(vertical = VdvoemSpacing.xxs)
+                                        )
+                                    }
+                                    ColorRoleRow(
+                                        role = role,
+                                        draft = draft,
+                                        dark = editDark,
+                                        onClick = {
+                                            colorDialogRole = role.name
+                                            colorDialogDark = editDark
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            // --- Скругления ---
-            item(key = "corners_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_corners),
-                    onReset = { commit(draft.copy(corners = emptyMap())) }
-                )
-            }
-            item(key = "corners") {
-                VdvoemCard {
-                    CornerRole.entries.forEach { role ->
-                        val base = cornerDefault(role)
-                        val override = draft.corners[role]
-                        val value = override ?: base
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = 0f..48f,
-                            valueText = stringResource(R.string.appearance_value_dp, value.toInt()),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(corners = draft.corners + (role to it)) },
-                            onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(corners = draft.corners - role)) }
-                        )
-                    }
-                }
-            }
-
-            // --- Отступы: общий масштаб + каждый токен ---
-            item(key = "spacing_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_spacing),
-                    onReset = { commit(draft.copy(spacingScale = 1f, spacing = emptyMap())) }
-                )
-            }
-            item(key = "spacing") {
-                VdvoemCard {
-                    ScaleSliderRow(
-                        label = stringResource(R.string.appearance_scale_spacing),
-                        scale = draft.spacingScale,
-                        rangePercent = 50f..200f,
-                        onScaleChange = { draft = draft.copy(spacingScale = it) },
-                        onFinished = { onChange(draft) },
-                        onReset = { commit(draft.copy(spacingScale = 1f)) }
+            if (!colorsOnly) {
+                // --- Скругления ---
+                item(key = "corners_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_corners),
+                        onReset = { commit(draft.copy(corners = emptyMap())) }
                     )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xs))
-                    SpacingRole.entries.forEach { role ->
-                        val base = baseSpacing.baseOf(role)
-                        val override = draft.spacing[role]
-                        val value = override ?: base.value
-                        val effective = value * draft.spacingScale
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = if (role == SpacingRole.LIST_BOTTOM) 0f..160f else 0f..64f,
-                            valueText = stringResource(R.string.appearance_value_dp, effective.toInt()),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(spacing = draft.spacing + (role to it)) },
-                            onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(spacing = draft.spacing - role)) }
-                        )
+                }
+                item(key = "corners") {
+                    VdvoemCard {
+                        CornerRole.entries.forEach { role ->
+                            val base = cornerDefault(role)
+                            val override = draft.corners[role]
+                            val value = override ?: base
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = 0f..48f,
+                                valueText = stringResource(R.string.appearance_value_dp, value.toInt()),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(corners = draft.corners + (role to it)) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(corners = draft.corners - role)) }
+                            )
+                        }
                     }
                 }
-            }
 
-            // --- Размеры: каждый токен ---
-            item(key = "sizes_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_sizes),
-                    onReset = { commit(draft.copy(sizes = emptyMap())) }
-                )
-            }
-            item(key = "sizes") {
-                VdvoemCard {
-                    SizeRole.entries.forEach { role ->
-                        val base = baseSizes.baseOf(role)
-                        val override = draft.sizes[role]
-                        val value = override ?: base.value
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = if (role == SizeRole.SHEET_MAX) 0f..800f else 0f..128f,
-                            valueText = stringResource(R.string.appearance_value_dp, value.toInt()),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(sizes = draft.sizes + (role to it)) },
-                            onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(sizes = draft.sizes - role)) }
-                        )
-                    }
-                }
-            }
-
-            // --- Шрифты: общий масштаб + размер каждого стиля ---
-            item(key = "type_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_type),
-                    onReset = { commit(draft.copy(fontScale = 1f, typeSizes = emptyMap())) }
-                )
-            }
-            item(key = "type") {
-                VdvoemCard {
-                    ScaleSliderRow(
-                        label = stringResource(R.string.appearance_scale_type),
-                        scale = draft.fontScale,
-                        rangePercent = 75f..150f,
-                        onScaleChange = { draft = draft.copy(fontScale = it) },
-                        onFinished = { onChange(draft) },
-                        onReset = { commit(draft.copy(fontScale = 1f)) }
+                // --- Отступы: общий масштаб + каждый токен ---
+                item(key = "spacing_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_spacing),
+                        onReset = { commit(draft.copy(spacingScale = 1f, spacing = emptyMap())) }
                     )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xs))
-                    TypeRole.entries.forEach { role ->
-                        val base = baseType.baseOf(role).fontSize.value
-                        val override = draft.typeSizes[role]
-                        val value = override ?: base
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = 8f..64f,
-                            valueText = stringResource(R.string.appearance_value_sp, value.toInt()),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(typeSizes = draft.typeSizes + (role to it)) },
+                }
+                item(key = "spacing") {
+                    VdvoemCard {
+                        ScaleSliderRow(
+                            label = stringResource(R.string.appearance_scale_spacing),
+                            scale = draft.spacingScale,
+                            rangePercent = 50f..200f,
+                            onScaleChange = { draft = draft.copy(spacingScale = it) },
                             onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(typeSizes = draft.typeSizes - role)) }
+                            onReset = { commit(draft.copy(spacingScale = 1f)) }
                         )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xs))
+                        SpacingRole.entries.forEach { role ->
+                            val base = baseSpacing.baseOf(role)
+                            val override = draft.spacing[role]
+                            val value = override ?: base.value
+                            val effective = value * draft.spacingScale
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = if (role == SpacingRole.LIST_BOTTOM) 0f..160f else 0f..64f,
+                                valueText = stringResource(R.string.appearance_value_dp, effective.toInt()),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(spacing = draft.spacing + (role to it)) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(spacing = draft.spacing - role)) }
+                            )
+                        }
                     }
                 }
-            }
 
-            // --- Насыщенность шрифтов по стилям ---
-            item(key = "type_weight_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_type_weight),
-                    onReset = { commit(draft.copy(typeWeights = emptyMap())) }
-                )
-            }
-            item(key = "type_weight") {
-                VdvoemCard {
-                    TypeRole.entries.forEach { role ->
-                        val base = baseType.baseOf(role).fontWeight?.weight ?: 400
-                        val override = draft.typeWeights[role]
-                        val value = (override ?: base).toFloat()
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = 100f..900f,
-                            step = 100f,
-                            valueText = value.toInt().toString(),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(typeWeights = draft.typeWeights + (role to it.toInt())) },
-                            onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(typeWeights = draft.typeWeights - role)) }
-                        )
-                    }
-                }
-            }
-
-            // --- Межбуквенный интервал по стилям ---
-            item(key = "type_spacing_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_type_spacing),
-                    onReset = { commit(draft.copy(typeLetterSpacing = emptyMap())) }
-                )
-            }
-            item(key = "type_spacing") {
-                VdvoemCard {
-                    TypeRole.entries.forEach { role ->
-                        val baseStyle = baseType.baseOf(role)
-                        val base = if (baseStyle.letterSpacing.isSp) baseStyle.letterSpacing.value else 0f
-                        val override = draft.typeLetterSpacing[role]
-                        val value = override ?: base
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = -2f..4f,
-                            step = 0.1f,
-                            valueText = stringResource(R.string.appearance_value_sp_decimal, value),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(typeLetterSpacing = draft.typeLetterSpacing + (role to it)) },
-                            onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(typeLetterSpacing = draft.typeLetterSpacing - role)) }
-                        )
-                    }
-                }
-            }
-
-            // --- Высоты (тени): общий множитель + каждый токен ---
-            item(key = "elevation_header") {
-                SectionWithReset(
-                    title = stringResource(R.string.appearance_section_elevation),
-                    onReset = { commit(draft.copy(elevationScale = 1f, elevation = emptyMap())) }
-                )
-            }
-            item(key = "elevation") {
-                VdvoemCard {
-                    ScaleSliderRow(
-                        label = stringResource(R.string.appearance_scale_elevation),
-                        scale = draft.elevationScale,
-                        rangePercent = 0f..200f,
-                        onScaleChange = { draft = draft.copy(elevationScale = it) },
-                        onFinished = { onChange(draft) },
-                        onReset = { commit(draft.copy(elevationScale = 1f)) }
+                // --- Размеры: каждый токен ---
+                item(key = "sizes_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_sizes),
+                        onReset = { commit(draft.copy(sizes = emptyMap())) }
                     )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xs))
-                    ElevationRole.entries.forEach { role ->
-                        val base = baseElevation.baseOf(role)
-                        val override = draft.elevation[role]
-                        val value = override ?: base.value
-                        val effective = value * draft.elevationScale
-                        EditorSliderRow(
-                            label = stringResource(role.labelRes()),
-                            value = value,
-                            valueRange = 0f..24f,
-                            valueText = stringResource(R.string.appearance_value_dp, effective.toInt()),
-                            overridden = override != null,
-                            onValueChange = { draft = draft.copy(elevation = draft.elevation + (role to it)) },
+                }
+                item(key = "sizes") {
+                    VdvoemCard {
+                        SizeRole.entries.forEach { role ->
+                            val base = baseSizes.baseOf(role)
+                            val override = draft.sizes[role]
+                            val value = override ?: base.value
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = if (role == SizeRole.SHEET_MAX) 0f..800f else 0f..128f,
+                                valueText = stringResource(R.string.appearance_value_dp, value.toInt()),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(sizes = draft.sizes + (role to it)) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(sizes = draft.sizes - role)) }
+                            )
+                        }
+                    }
+                }
+
+                // --- Шрифты: общий масштаб + размер каждого стиля ---
+                item(key = "type_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_type),
+                        onReset = { commit(draft.copy(fontScale = 1f, typeSizes = emptyMap())) }
+                    )
+                }
+                item(key = "type") {
+                    VdvoemCard {
+                        ScaleSliderRow(
+                            label = stringResource(R.string.appearance_scale_type),
+                            scale = draft.fontScale,
+                            rangePercent = 75f..150f,
+                            onScaleChange = { draft = draft.copy(fontScale = it) },
                             onFinished = { onChange(draft) },
-                            onReset = { commit(draft.copy(elevation = draft.elevation - role)) }
+                            onReset = { commit(draft.copy(fontScale = 1f)) }
                         )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xs))
+                        TypeRole.entries.forEach { role ->
+                            val base = baseType.baseOf(role).fontSize.value
+                            val override = draft.typeSizes[role]
+                            val value = override ?: base
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = 8f..64f,
+                                valueText = stringResource(R.string.appearance_value_sp, value.toInt()),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(typeSizes = draft.typeSizes + (role to it)) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(typeSizes = draft.typeSizes - role)) }
+                            )
+                        }
+                    }
+                }
+
+                // --- Насыщенность шрифтов по стилям ---
+                item(key = "type_weight_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_type_weight),
+                        onReset = { commit(draft.copy(typeWeights = emptyMap())) }
+                    )
+                }
+                item(key = "type_weight") {
+                    VdvoemCard {
+                        TypeRole.entries.forEach { role ->
+                            val base = baseType.baseOf(role).fontWeight?.weight ?: 400
+                            val override = draft.typeWeights[role]
+                            val value = (override ?: base).toFloat()
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = 100f..900f,
+                                step = 100f,
+                                valueText = value.toInt().toString(),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(typeWeights = draft.typeWeights + (role to it.toInt())) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(typeWeights = draft.typeWeights - role)) }
+                            )
+                        }
+                    }
+                }
+
+                // --- Межбуквенный интервал по стилям ---
+                item(key = "type_spacing_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_type_spacing),
+                        onReset = { commit(draft.copy(typeLetterSpacing = emptyMap())) }
+                    )
+                }
+                item(key = "type_spacing") {
+                    VdvoemCard {
+                        TypeRole.entries.forEach { role ->
+                            val baseStyle = baseType.baseOf(role)
+                            val base = if (baseStyle.letterSpacing.isSp) baseStyle.letterSpacing.value else 0f
+                            val override = draft.typeLetterSpacing[role]
+                            val value = override ?: base
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = -2f..4f,
+                                step = 0.1f,
+                                valueText = stringResource(R.string.appearance_value_sp_decimal, value),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(typeLetterSpacing = draft.typeLetterSpacing + (role to it)) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(typeLetterSpacing = draft.typeLetterSpacing - role)) }
+                            )
+                        }
+                    }
+                }
+
+                // --- Высоты (тени): общий множитель + каждый токен ---
+                item(key = "elevation_header") {
+                    SectionWithReset(
+                        title = stringResource(R.string.appearance_section_elevation),
+                        onReset = { commit(draft.copy(elevationScale = 1f, elevation = emptyMap())) }
+                    )
+                }
+                item(key = "elevation") {
+                    VdvoemCard {
+                        ScaleSliderRow(
+                            label = stringResource(R.string.appearance_scale_elevation),
+                            scale = draft.elevationScale,
+                            rangePercent = 0f..200f,
+                            onScaleChange = { draft = draft.copy(elevationScale = it) },
+                            onFinished = { onChange(draft) },
+                            onReset = { commit(draft.copy(elevationScale = 1f)) }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = VdvoemSpacing.xs))
+                        ElevationRole.entries.forEach { role ->
+                            val base = baseElevation.baseOf(role)
+                            val override = draft.elevation[role]
+                            val value = override ?: base.value
+                            val effective = value * draft.elevationScale
+                            EditorSliderRow(
+                                label = stringResource(role.labelRes()),
+                                value = value,
+                                valueRange = 0f..24f,
+                                valueText = stringResource(R.string.appearance_value_dp, effective.toInt()),
+                                overridden = override != null,
+                                onValueChange = { draft = draft.copy(elevation = draft.elevation + (role to it)) },
+                                onFinished = { onChange(draft) },
+                                onReset = { commit(draft.copy(elevation = draft.elevation - role)) }
+                            )
+                        }
                     }
                 }
             }
         }
+            }
+        }
     }
 
-    colorDialog?.let { state ->
-        val overrides = if (state.dark) draft.darkColors else draft.lightColors
-        val initial = overrides[state.role]?.let { Color(it) }
-            ?: MaterialTheme.colorScheme.colorOf(state.role)
-        ColorPickerDialog(
-            role = state.role,
-            initial = initial,
-            hasOverride = overrides.containsKey(state.role),
-            onDismiss = { colorDialog = null },
-            onReset = {
-                val next = if (state.dark) {
-                    draft.copy(darkColors = draft.darkColors - state.role)
-                } else {
-                    draft.copy(lightColors = draft.lightColors - state.role)
+    colorDialogRole?.let { roleName ->
+        val state = ColorDialogState(role = ColorRole.valueOf(roleName), dark = colorDialogDark)
+        VdvoemTheme(
+            darkTheme = state.dark,
+            dynamicColor = dynamicColor,
+            appearance = editorAppearance
+        ) {
+            val overrides = if (state.dark) draft.darkColors else draft.lightColors
+            val initial = overrides[state.role]?.let { Color(it) }
+                ?: MaterialTheme.colorScheme.colorOf(state.role)
+            ColorPickerDialog(
+                role = state.role,
+                dark = state.dark,
+                quickLabel = colorsOnly,
+                initial = initial,
+                colorClipboard = colorClipboard,
+                colorOverrides = overrides,
+                hasOverride = overrides.containsKey(state.role),
+                onDismiss = { colorDialogRole = null },
+                onReset = {
+                    val next = if (state.dark) {
+                        draft.copy(darkColors = draft.darkColors - state.role)
+                    } else {
+                        draft.copy(lightColors = draft.lightColors - state.role)
+                    }
+                    commit(next)
+                    colorDialogRole = null
+                },
+                onConfirm = { color ->
+                    val argb = color.toArgb().toLong() and 0xFFFFFFFFL
+                    onSaveColorToClipboard(argb)
+                    val next = if (state.dark) {
+                        draft.copy(darkColors = draft.darkColors + (state.role to argb))
+                    } else {
+                        draft.copy(lightColors = draft.lightColors + (state.role to argb))
+                    }
+                    commit(next)
+                    colorDialogRole = null
                 }
-                commit(next)
-                colorDialog = null
-            },
-            onConfirm = { color ->
-                val argb = color.toArgb().toLong() and 0xFFFFFFFFL
-                val next = if (state.dark) {
-                    draft.copy(darkColors = draft.darkColors + (state.role to argb))
-                } else {
-                    draft.copy(lightColors = draft.lightColors + (state.role to argb))
-                }
-                commit(next)
-                colorDialog = null
-            }
-        )
+            )
+        }
     }
 
     if (confirmResetAll) {
         AlertDialog(
             onDismissRequest = { confirmResetAll = false },
-            title = { Text(stringResource(R.string.appearance_confirm_reset_title)) },
-            text = { Text(stringResource(R.string.appearance_confirm_reset_text)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (colorsOnly) R.string.appearance_confirm_reset_colors_title
+                        else R.string.appearance_confirm_reset_title
+                    )
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (colorsOnly) R.string.appearance_confirm_reset_colors_text
+                        else R.string.appearance_confirm_reset_text
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    commit(AppearanceSettings())
+                    commit(
+                        if (colorsOnly) {
+                            val visibleRoles = quickColorGroups.flatMap { it.roles }.toSet()
+                            draft.copy(
+                                lightColors = draft.lightColors - visibleRoles,
+                                darkColors = draft.darkColors - visibleRoles
+                            )
+                        } else {
+                            AppearanceSettings()
+                        }
+                    )
                     confirmResetAll = false
                 }) {
-                    Text(stringResource(R.string.appearance_reset_all))
+                    Text(
+                        stringResource(
+                            if (colorsOnly) R.string.appearance_reset_colors else R.string.appearance_reset_all
+                        )
+                    )
                 }
             },
             dismissButton = {
@@ -455,8 +628,8 @@ fun AppearanceEditorScreen(
 
 /** Живой предпросмотр: карточка, кнопка, пилюля и типографика в черновой теме. */
 @Composable
-private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean) {
-    VdvoemTheme(darkTheme = dark, appearance = appearance) {
+private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean, dynamicColor: Boolean) {
+    VdvoemTheme(darkTheme = dark, dynamicColor = dynamicColor, appearance = appearance) {
         Surface(
             color = MaterialTheme.colorScheme.background,
             shape = MaterialTheme.shapes.large
@@ -493,6 +666,69 @@ private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean) {
     }
 }
 
+/** Предпросмотр цветов экрана, стандартной карточки и акцентного виджета. */
+@Composable
+private fun ColorOnlyPreview(
+    appearance: AppearanceSettings,
+    dark: Boolean,
+    dynamicColor: Boolean
+) {
+    VdvoemTheme(darkTheme = dark, dynamicColor = dynamicColor, appearance = appearance) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.background,
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(
+                modifier = Modifier.padding(VdvoemSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+            ) {
+                Text(
+                    text = stringResource(R.string.appearance_colors_preview_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                VdvoemCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_card),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(VdvoemSpacing.xxs))
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                VdvoemCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_widget),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(VdvoemSpacing.xxs))
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SectionWithReset(title: String, onReset: () -> Unit) {
     SectionHeader(
@@ -505,20 +741,37 @@ private fun SectionWithReset(title: String, onReset: () -> Unit) {
     )
 }
 
-/** Строка цветовой роли: свотч эффективного цвета, название, hex и маркер перекрытия. */
+/** Строка цветовой роли: свотч эффективного цвета, название и маркер перекрытия. */
 @Composable
 private fun ColorRoleRow(
     role: ColorRole,
     draft: AppearanceSettings,
     dark: Boolean,
+    quickLabel: Boolean = false,
     onClick: () -> Unit
 ) {
     val overrides = if (dark) draft.darkColors else draft.lightColors
     val effective = overrides[role]?.let { Color(it) } ?: MaterialTheme.colorScheme.colorOf(role)
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(effective.toArgb(), it) }
+    val roleLabel = stringResource(if (quickLabel) role.quickLabelRes() else role.labelRes())
+    val overrideState = stringResource(
+        if (overrides.containsKey(role)) R.string.appearance_color_override_custom
+        else R.string.appearance_color_override_theme
+    )
+    val accessibleDescription = stringResource(
+        R.string.appearance_color_row_accessibility,
+        roleLabel,
+        hsv[0].roundToInt(),
+        (hsv[1] * 100f).roundToInt(),
+        (hsv[2] * 100f).roundToInt(),
+        overrideState
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .semantics(mergeDescendants = true) { contentDescription = accessibleDescription }
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = VdvoemSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -535,14 +788,8 @@ private fun ColorRoleRow(
                 .padding(horizontal = VdvoemSpacing.sm)
         ) {
             Text(
-                text = stringResource(role.labelRes()),
+                text = roleLabel,
                 style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = hexOf(effective),
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (overrides.containsKey(role)) {
@@ -561,50 +808,120 @@ private fun ColorRoleRow(
     }
 }
 
+private const val MIN_TEXT_CONTRAST = 4.5f
+
+private fun contrastRatio(foreground: Color, background: Color): Float {
+    val foregroundLuminance = foreground.luminance()
+    val backgroundLuminance = background.luminance()
+    val lighter = maxOf(foregroundLuminance, backgroundLuminance)
+    val darker = minOf(foregroundLuminance, backgroundLuminance)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
 private data class ColorDialogState(val role: ColorRole, val dark: Boolean)
 
-/** Диалог выбора цвета: HSV-слайдеры, ввод HEX, свотчи «было/стало», сброс роли. */
+private data class QuickColorGroup(val titleRes: Int, val roles: List<ColorRole>)
+
+/** Понятные настройки цвета для быстрого входа из «Ещё». */
+private val quickColorGroups = listOf(
+    QuickColorGroup(
+        R.string.appearance_color_group_background,
+        listOf(ColorRole.BACKGROUND)
+    ),
+    QuickColorGroup(
+        R.string.appearance_color_group_cards,
+        listOf(
+            ColorRole.SURFACE_CONTAINER_LOW,
+            ColorRole.SURFACE_CONTAINER
+        )
+    ),
+)
+
+/** Only neutral panel roles belong in the quick editor; semantic accent roles affect unrelated UI. */
+private val quickPanelColorRoles = setOf(
+    ColorRole.SURFACE_CONTAINER_LOW,
+    ColorRole.SURFACE_CONTAINER
+)
+
+private fun ColorRole.quickLabelRes(): Int = when (this) {
+    ColorRole.BACKGROUND -> R.string.appearance_quick_background
+    ColorRole.SURFACE_CONTAINER_LOW -> R.string.appearance_quick_cards
+    ColorRole.SURFACE_CONTAINER -> R.string.appearance_quick_widgets
+    else -> labelRes()
+}
+
+/** Диалог выбора цвета: недавние образцы, круг оттенков и палитра насыщенности/яркости. */
 @Composable
 private fun ColorPickerDialog(
     role: ColorRole,
+    dark: Boolean = false,
+    quickLabel: Boolean = false,
     initial: Color,
+    colorClipboard: List<Long>,
+    colorOverrides: Map<ColorRole, Long>,
     hasOverride: Boolean,
     onDismiss: () -> Unit,
     onReset: () -> Unit,
     onConfirm: (Color) -> Unit
 ) {
-    val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) } }
-    var hue by remember { mutableStateOf(hsv[0]) }
-    var saturation by remember { mutableStateOf(hsv[1] * 100f) }
-    var brightness by remember { mutableStateOf(hsv[2] * 100f) }
-    var hex by remember { mutableStateOf(hexOf(initial)) }
+    val initialArgb = initial.toArgb()
+    val hsv = remember(initialArgb) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(initialArgb, it) }
+    }
+    var hue by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(hsv[0]) }
+    var saturation by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(hsv[1] * 100f) }
+    var brightness by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(hsv[2] * 100f) }
 
-    val current = remember(hue, saturation, brightness) {
+    val hsvColor = remember(hue, saturation, brightness) {
         Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation / 100f, brightness / 100f)))
     }
+    val current = hsvColor
+    val foregroundRoles = when (role) {
+        ColorRole.BACKGROUND -> listOf(
+            ColorRole.ON_BACKGROUND,
+            ColorRole.ON_SURFACE,
+            ColorRole.ON_SURFACE_VARIANT
+        )
+        ColorRole.SURFACE_CONTAINER_LOW, ColorRole.SURFACE_CONTAINER -> listOf(
+            ColorRole.ON_SURFACE,
+            ColorRole.ON_SURFACE_VARIANT
+        )
+        else -> emptyList()
+    }
+    val contrastIsLow = foregroundRoles.any { foregroundRole ->
+        val foreground = colorOverrides[foregroundRole]?.let(::Color)
+            ?: MaterialTheme.colorScheme.colorOf(foregroundRole)
+        contrastRatio(foreground, current) < MIN_TEXT_CONTRAST
+    }
+    val maxContentHeight = minOf(
+        VdvoemSizes.sheetMax,
+        (LocalConfiguration.current.screenHeightDp.dp - VdvoemSizes.colorDialogFixedVerticalSpace)
+            .coerceAtLeast(VdvoemSizes.colorDialogMinContentHeight)
+    )
 
     fun applyHsv(h: Float, s: Float, v: Float) {
         hue = h
         saturation = s
         brightness = v
-        hex = hexOf(Color(android.graphics.Color.HSVToColor(floatArrayOf(h, s / 100f, v / 100f))))
     }
 
-    fun applyHex(text: String) {
-        hex = text
-        parseHex(text)?.let { color ->
-            android.graphics.Color.colorToHSV(color.toArgb(), hsv)
-            hue = hsv[0]
-            saturation = hsv[1] * 100f
-            brightness = hsv[2] * 100f
-        }
+    fun applyColor(color: Color) {
+        val selectedHsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(color.toArgb(), selectedHsv)
+        applyHsv(selectedHsv[0], selectedHsv[1] * 100f, selectedHsv[2] * 100f)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(role.labelRes())) },
+        title = { Text(stringResource(if (quickLabel) role.quickLabelRes() else role.labelRes())) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxContentHeight)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
@@ -617,31 +934,33 @@ private fun ColorPickerDialog(
                     )
                     ColorSwatchWithCaption(color = current, caption = stringResource(R.string.appearance_after))
                 }
-                OutlinedTextField(
-                    value = hex,
-                    onValueChange = ::applyHex,
-                    label = { Text(stringResource(R.string.appearance_hex_label)) },
-                    singleLine = true,
-                    isError = parseHex(hex) == null,
-                    modifier = Modifier.fillMaxWidth()
+                if (contrastIsLow) {
+                    Text(
+                        text = stringResource(R.string.appearance_low_contrast_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.appearance_picker_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                HsvSliderRow(
-                    label = stringResource(R.string.appearance_hue),
-                    value = hue,
-                    valueRange = 0f..360f,
-                    onValueChange = { applyHsv(it, saturation, brightness) }
+                SavedColorClipboard(
+                    currentColor = current,
+                    colors = colorClipboard,
+                    onColorSelected = ::applyColor
                 )
-                HsvSliderRow(
-                    label = stringResource(R.string.appearance_saturation),
-                    value = saturation,
-                    valueRange = 0f..100f,
-                    onValueChange = { applyHsv(hue, it, brightness) }
-                )
-                HsvSliderRow(
-                    label = stringResource(R.string.appearance_brightness),
-                    value = brightness,
-                    valueRange = 0f..100f,
-                    onValueChange = { applyHsv(hue, saturation, it) }
+                HueWheelPicker(hue = hue, saturation = saturation, brightness = brightness) { newHue ->
+                    applyHsv(newHue, saturation, brightness)
+                }
+                SaturationBrightnessPalette(
+                    hue = hue,
+                    saturation = saturation,
+                    brightness = brightness,
+                    onSelectionChange = { newSaturation, newBrightness ->
+                        applyHsv(hue, newSaturation, newBrightness)
+                    }
                 )
             }
         },
@@ -666,6 +985,93 @@ private fun ColorPickerDialog(
 }
 
 @Composable
+private fun SavedColorClipboard(
+    currentColor: Color,
+    colors: List<Long>,
+    onColorSelected: (Color) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+    ) {
+        Text(
+            text = stringResource(R.string.appearance_color_clipboard_title),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(
+            text = stringResource(R.string.appearance_color_clipboard_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (colors.isEmpty()) {
+            Text(
+                text = stringResource(R.string.appearance_color_clipboard_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                itemsIndexed(colors, key = { index, color -> "$index-$color" }) { index, argb ->
+                    val color = Color(argb.toInt())
+                    val selected = color.toArgb() == currentColor.toArgb()
+                    val hsv = FloatArray(3).also {
+                        android.graphics.Color.colorToHSV(color.toArgb(), it)
+                    }
+                    val onSurface = MaterialTheme.colorScheme.onSurface
+                    val checkTint = listOf(onSurface, MaterialTheme.colorScheme.inverseOnSurface)
+                        .maxBy { contrastRatio(it, color) }
+                    val sampleDescription = stringResource(
+                        R.string.appearance_color_clipboard_sample,
+                        index + 1,
+                        hsv[0].roundToInt(),
+                        (hsv[1] * 100f).roundToInt(),
+                        (hsv[2] * 100f).roundToInt()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+                            .semantics { contentDescription = sampleDescription }
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { onColorSelected(color) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(VdvoemSizes.avatarSm)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = VdvoemSizes.borderThin,
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = checkTint,
+                                    modifier = Modifier.size(VdvoemSizes.iconSm)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ColorSwatchWithCaption(color: Color, caption: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -684,31 +1090,230 @@ private fun ColorSwatchWithCaption(color: Color, caption: String) {
 }
 
 @Composable
-private fun HsvSliderRow(
-    label: String,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit
+private fun HueWheelPicker(
+    hue: Float,
+    saturation: Float,
+    brightness: Float,
+    onHueChange: (Float) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
+    val label = stringResource(R.string.appearance_picker_wheel)
+    val state = stringResource(
+        R.string.appearance_picker_state,
+        hue.toInt(),
+        saturation.toInt(),
+        brightness.toInt()
+    )
+    val decreaseLabel = stringResource(R.string.appearance_picker_hue_down)
+    val increaseLabel = stringResource(R.string.appearance_picker_hue_up)
+    val onHueChangeState = rememberUpdatedState(onHueChange)
+    val wheelColors = remember {
+        (0..12).map { step ->
+            Color(android.graphics.Color.HSVToColor(floatArrayOf(step * 30f, 1f, 1f)))
+        }
+    }
+    val ringColor = MaterialTheme.colorScheme.surface
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val ringWidth = VdvoemSizes.iconLg
+    val borderWidth = VdvoemSizes.borderThin
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .size(VdvoemSizes.colorWheel)
+                .pointerColorSelection { position, inputSize ->
+                    val dx = position.x - inputSize.width / 2f
+                    val dy = position.y - inputSize.height / 2f
+                    val degrees = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                    onHueChangeState.value(((degrees + 90f) % 360f + 360f) % 360f)
+                }
+                .semantics {
+                    contentDescription = label
+                    stateDescription = state
+                    customActions = listOf(
+                        CustomAccessibilityAction(decreaseLabel) {
+                            onHueChangeState.value((hue - 1f + 360f) % 360f)
+                            true
+                        },
+                        CustomAccessibilityAction(increaseLabel) {
+                            onHueChangeState.value((hue + 1f) % 360f)
+                            true
+                        }
+                    )
+                }
+        ) {
+            val strokeWidth = ringWidth.toPx()
+            val radius = size.minDimension / 2f - strokeWidth / 2f
+            rotate(degrees = -90f, pivot = center) {
+                drawArc(
+                    brush = Brush.sweepGradient(wheelColors, center = center),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = strokeWidth)
+                )
+            }
+            val angle = Math.toRadians(hue.toDouble() - 90.0)
+            val selector = Offset(
+                x = center.x + radius * kotlin.math.cos(angle).toFloat(),
+                y = center.y + radius * kotlin.math.sin(angle).toFloat()
             )
-            Text(
-                text = value.toInt().toString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            // Маркер занимает всю толщину кольца и точно совпадает с его внешними границами.
+            val selectorStrokeWidth = borderWidth.toPx().coerceIn(0f, strokeWidth)
+            val selectorRadius = ((strokeWidth - selectorStrokeWidth) / 2f).coerceAtLeast(0f)
+            drawCircle(color = ringColor, radius = selectorRadius, center = selector)
+            drawCircle(
+                color = outlineColor,
+                radius = selectorRadius,
+                center = selector,
+                style = Stroke(width = selectorStrokeWidth)
             )
         }
-        Slider(
-            value = value.coerceIn(valueRange),
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            steps = ((valueRange.endInclusive - valueRange.start).toInt() - 1).coerceAtLeast(0)
-        )
+    }
+}
+
+@Composable
+private fun SaturationBrightnessPalette(
+    hue: Float,
+    saturation: Float,
+    brightness: Float,
+    onSelectionChange: (Float, Float) -> Unit
+) {
+    val label = stringResource(R.string.appearance_picker_palette)
+    val state = stringResource(
+        R.string.appearance_picker_state,
+        hue.toInt(),
+        saturation.toInt(),
+        brightness.toInt()
+    )
+    val saturationDownLabel = stringResource(R.string.appearance_picker_saturation_down)
+    val saturationUpLabel = stringResource(R.string.appearance_picker_saturation_up)
+    val brightnessDownLabel = stringResource(R.string.appearance_picker_brightness_down)
+    val brightnessUpLabel = stringResource(R.string.appearance_picker_brightness_up)
+    val onSelectionChangeState = rememberUpdatedState(onSelectionChange)
+    val hueColor = remember(hue) {
+        Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
+    }
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val paletteShape = MaterialTheme.shapes.small
+    val borderWidth = VdvoemSizes.borderThin
+    val selectorRadius = VdvoemSizes.iconSm / 2f
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(VdvoemSizes.colorPaletteHeight)
+                .clip(paletteShape)
+                .pointerColorSelection { position, inputSize ->
+                    onSelectionChangeState.value(
+                        (position.x / inputSize.width * 100f).coerceIn(0f, 100f),
+                        (100f - position.y / inputSize.height * 100f).coerceIn(0f, 100f)
+                    )
+                }
+                .semantics {
+                    contentDescription = label
+                    stateDescription = state
+                    customActions = listOf(
+                        CustomAccessibilityAction(saturationDownLabel) {
+                            onSelectionChangeState.value((saturation - 1f).coerceAtLeast(0f), brightness)
+                            true
+                        },
+                        CustomAccessibilityAction(saturationUpLabel) {
+                            onSelectionChangeState.value((saturation + 1f).coerceAtMost(100f), brightness)
+                            true
+                        },
+                        CustomAccessibilityAction(brightnessDownLabel) {
+                            onSelectionChangeState.value(saturation, (brightness - 1f).coerceAtLeast(0f))
+                            true
+                        },
+                        CustomAccessibilityAction(brightnessUpLabel) {
+                            onSelectionChangeState.value(saturation, (brightness + 1f).coerceAtMost(100f))
+                            true
+                        }
+                    )
+                }
+        ) {
+            drawRect(brush = Brush.horizontalGradient(listOf(Color.White, hueColor)))
+            drawRect(brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+            drawRect(
+                color = outlineColor,
+                style = Stroke(width = borderWidth.toPx())
+            )
+            val selector = Offset(
+                x = size.width * saturation / 100f,
+                y = size.height * (1f - brightness / 100f)
+            )
+            val radius = selectorRadius.toPx()
+            drawCircle(color = Color.Black, radius = radius + borderWidth.toPx(), center = selector)
+            drawCircle(
+                color = Color.White,
+                radius = radius,
+                center = selector,
+                style = Stroke(width = borderWidth.toPx() * 2f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Modifier.pointerColorSelection(onPosition: (Offset, IntSize) -> Unit): Modifier {
+    val currentOnPosition = rememberUpdatedState(onPosition)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var selectingColor = false
+            var yieldedToVerticalScroll = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+
+                // The picker is inside a vertically scrolling dialog. Leave vertical drags
+                // unconsumed so the dialog can scroll; taps and horizontal/diagonal drags
+                // still select colors. A tap also supports precise vertical palette selection.
+                if (change.isConsumed) {
+                    yieldedToVerticalScroll = true
+                    break
+                }
+                if (!change.pressed) {
+                    if (!selectingColor && !yieldedToVerticalScroll) {
+                        currentOnPosition.value(change.position, size)
+                    }
+                    break
+                }
+
+                val delta = change.position - down.position
+                val horizontalDistance = abs(delta.x)
+                val verticalDistance = abs(delta.y)
+                if (
+                    !selectingColor &&
+                    verticalDistance > viewConfiguration.touchSlop &&
+                    verticalDistance > horizontalDistance
+                ) {
+                    yieldedToVerticalScroll = true
+                    break
+                }
+
+                if (
+                    !selectingColor &&
+                    maxOf(horizontalDistance, verticalDistance) > viewConfiguration.touchSlop
+                ) {
+                    selectingColor = true
+                }
+                if (selectingColor) {
+                    currentOnPosition.value(change.position, size)
+                    change.consume()
+                }
+            }
+        }
     }
 }
 
@@ -896,14 +1501,6 @@ private fun ColorScheme.colorOf(role: ColorRole): Color = when (role) {
     ColorRole.SURFACE_CONTAINER_LOWEST -> surfaceContainerLowest
 }
 
-private fun hexOf(color: Color): String = String.format("#%06X", 0xFFFFFF and color.toArgb())
-
-private fun parseHex(text: String): Color? {
-    val cleaned = text.trim().removePrefix("#")
-    if (!Regex("^[0-9a-fA-F]{6}$").matches(cleaned)) return null
-    return runCatching { Color(android.graphics.Color.parseColor("#$cleaned")) }.getOrNull()
-}
-
 // --- Названия ролей (строковые ресурсы ru/en) ---
 
 private fun ColorRole.labelRes(): Int = when (this) {
@@ -1036,6 +1633,66 @@ private fun AppearanceEditorScreenDarkPreview() {
     }
 }
 
+@Preview(name = "Цвета · светлая", showBackground = true, backgroundColor = 0xFFFFF8F8, locale = "ru")
+@Composable
+private fun ColorsOnlyLightPreview() {
+    VdvoemTheme {
+        AppearanceEditorScreen(
+            appearance = AppearanceSettings(),
+            onChange = {},
+            onBack = {},
+            colorsOnly = true
+        )
+    }
+}
+
+@Preview(name = "Цвета · тёмная", showBackground = true, backgroundColor = 0xFF1A1113, locale = "ru")
+@Composable
+private fun ColorsOnlyDarkPreview() {
+    VdvoemTheme(darkTheme = true) {
+        AppearanceEditorScreen(
+            appearance = AppearanceSettings(),
+            onChange = {},
+            onBack = {},
+            colorsOnly = true
+        )
+    }
+}
+
+@Preview(name = "Цвета · крупный шрифт", showBackground = true, fontScale = 1.5f, locale = "ru")
+@Composable
+private fun ColorsOnlyLargeFontPreview() {
+    VdvoemTheme {
+        AppearanceEditorScreen(
+            appearance = AppearanceSettings(),
+            onChange = {},
+            onBack = {},
+            colorsOnly = true
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HueWheelPickerPreview() {
+    VdvoemTheme {
+        HueWheelPicker(hue = 330f, saturation = 72f, brightness = 86f, onHueChange = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SaturationBrightnessPalettePreview() {
+    VdvoemTheme {
+        SaturationBrightnessPalette(
+            hue = 330f,
+            saturation = 72f,
+            brightness = 86f,
+            onSelectionChange = { _, _ -> }
+        )
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun ColorPickerDialogPreview() {
@@ -1043,10 +1700,43 @@ private fun ColorPickerDialogPreview() {
         ColorPickerDialog(
             role = ColorRole.PRIMARY,
             initial = Color(0xFF8E4A5F),
+            colorClipboard = listOf(0xFF8E4A5F, 0xFF6EBF1D, 0xFF36618F),
+            colorOverrides = emptyMap(),
             hasOverride = true,
             onDismiss = {},
             onReset = {},
             onConfirm = {}
+        )
+    }
+}
+
+@Preview(name = "Выбор цвета · горизонтально · крупный шрифт", widthDp = 800, heightDp = 360, fontScale = 1.5f)
+@Composable
+private fun ColorPickerDialogLandscapeLargeFontPreview() {
+    VdvoemTheme {
+        ColorPickerDialog(
+            role = ColorRole.BACKGROUND,
+            quickLabel = true,
+            initial = Color(0xFFFFF8F8),
+            colorClipboard = emptyList(),
+            colorOverrides = emptyMap(),
+            hasOverride = false,
+            onDismiss = {},
+            onReset = {},
+            onConfirm = {}
+        )
+    }
+}
+
+@Preview(name = "Буфер цветов", showBackground = true)
+@Composable
+private fun SavedColorClipboardPreview() {
+    VdvoemTheme {
+        SavedColorClipboard(
+            currentColor = Color(0xFF8E4A5F),
+            colors = listOf(0xFF8E4A5F, 0xFF6EBF1D, 0xFF36618F),
+            onColorSelected = {},
+            modifier = Modifier.padding(VdvoemSpacing.lg)
         )
     }
 }

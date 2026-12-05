@@ -96,7 +96,9 @@ data class AppearanceSettings(
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
-    val appearance: AppearanceSettings = AppearanceSettings()
+    val appearance: AppearanceSettings = AppearanceSettings(),
+    /** Locally saved recent color swatches; deliberately separate from exportable appearance. */
+    val colorClipboard: List<Long> = emptyList()
 )
 
 interface AppSettingsRepository {
@@ -104,4 +106,5 @@ interface AppSettingsRepository {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setAppearance(appearance: AppearanceSettings)
+    suspend fun addColorToClipboard(argb: Long)
 }

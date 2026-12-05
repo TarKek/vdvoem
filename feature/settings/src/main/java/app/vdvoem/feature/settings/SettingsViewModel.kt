@@ -35,6 +35,10 @@ class SettingsViewModel(
         viewModelScope.launch { repository.setAppearance(appearance) }
     }
 
+    fun addColorToClipboard(argb: Long) {
+        viewModelScope.launch { repository.addColorToClipboard(argb) }
+    }
+
     fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
         setAppearance(transform(state.value.appearance))
     }

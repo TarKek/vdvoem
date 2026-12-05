@@ -1,5 +1,6 @@
 package app.vdvoem.feature.settings
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.core.domain.module.ModuleCategory
 import app.vdvoem.core.domain.module.ModuleManifest
+import app.vdvoem.core.domain.settings.ThemeMode
 import org.koin.androidx.compose.koinViewModel
 import org.koin.dsl.module
 
@@ -32,13 +34,22 @@ class SettingsModule : AppModule {
     override fun Screen(modifier: Modifier) {
         val viewModel: SettingsViewModel = koinViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val initialDarkTheme = when (state.themeMode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        }
         // Редактор оформления живёт внутри модуля: отдельный nav-маршрут не нужен.
         var editorOpen by rememberSaveable { mutableStateOf(false) }
         if (editorOpen) {
             AppearanceEditorScreen(
                 appearance = state.appearance,
+                colorClipboard = state.colorClipboard,
+                onSaveColorToClipboard = viewModel::addColorToClipboard,
+                dynamicColor = state.dynamicColor,
                 onChange = viewModel::setAppearance,
                 onBack = { editorOpen = false },
+                initialDarkTheme = initialDarkTheme,
                 modifier = modifier
             )
         } else {

@@ -9,9 +9,13 @@ import app.vdvoem.core.domain.settings.AppearanceSettings
 import app.vdvoem.core.domain.settings.AppSettings
 import app.vdvoem.core.domain.settings.AppSettingsRepository
 import app.vdvoem.core.domain.settings.ThemeMode
+import app.vdvoem.core.domain.settings.normalizedColorClipboard
+import app.vdvoem.core.domain.settings.withRecentColor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.IOException
 
@@ -34,7 +38,15 @@ class DataStoreAppSettingsRepository(
                 dynamicColor = prefs[KEY_DYNAMIC_COLOR] ?: false,
                 appearance = prefs[KEY_APPEARANCE]
                     ?.let { raw -> runCatching { appearanceJson.decodeFromString<AppearanceSettings>(raw) }.getOrNull() }
-                    ?: AppearanceSettings()
+                    ?: AppearanceSettings(),
+                colorClipboard = prefs[KEY_COLOR_CLIPBOARD]
+                    ?.let { raw ->
+                        runCatching {
+                            appearanceJson.decodeFromString(ListSerializer(Long.serializer()), raw)
+                                .normalizedColorClipboard()
+                        }.getOrNull()
+                    }
+                    ?: emptyList()
             )
         }
 
@@ -56,9 +68,27 @@ class DataStoreAppSettingsRepository(
         }
     }
 
+    override suspend fun addColorToClipboard(argb: Long) {
+        context.appSettingsDataStore.edit { prefs ->
+            val current = prefs[KEY_COLOR_CLIPBOARD]
+                ?.let { raw ->
+                    runCatching {
+                        appearanceJson.decodeFromString(ListSerializer(Long.serializer()), raw)
+                            .normalizedColorClipboard()
+                    }.getOrNull()
+                }
+                ?: emptyList()
+            prefs[KEY_COLOR_CLIPBOARD] = appearanceJson.encodeToString(
+                ListSerializer(Long.serializer()),
+                current.withRecentColor(argb)
+            )
+        }
+    }
+
     private companion object {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val KEY_APPEARANCE = stringPreferencesKey("appearance_json")
+        val KEY_COLOR_CLIPBOARD = stringPreferencesKey("color_clipboard_json")
     }
 }
