@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1154,6 +1155,11 @@ private fun HueWheelPicker(
                     startAngle = 0f,
                     sweepAngle = 360f,
                     useCenter = false,
+                    topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
+                    size = Size(
+                        width = size.width - strokeWidth,
+                        height = size.height - strokeWidth
+                    ),
                     style = Stroke(width = strokeWidth)
                 )
             }

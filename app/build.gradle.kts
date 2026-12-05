@@ -47,12 +47,6 @@ android {
             isMinifyEnabled = false
             if (storeFilePath != null) signingConfig = signingConfigs.getByName("vdvoem")
         }
-        create("canary") {
-            initWith(getByName("debug"))
-            applicationIdSuffix = ".canary"
-            versionNameSuffix = "-canary"
-            matchingFallbacks += listOf("debug")
-        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
