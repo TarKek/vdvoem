@@ -27,8 +27,8 @@ android {
         applicationId = "app.vdvoem"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.19.0"
+        versionCode = 32
+        versionName = "0.20.0"
     }
 
     signingConfigs {
@@ -95,6 +95,7 @@ dependencies {
     implementation("io.insert-koin:koin-androidx-compose:4.0.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     // Системный виджет на главном экране (Glance, CYCLE_SPEC §7).
     implementation("androidx.glance:glance-appwidget:1.1.1")
 
@@ -114,7 +115,6 @@ dependencies {
     implementation(project(":feature:dates"))
     implementation(project(":feature:voice"))
     implementation(project(":feature:tasks"))
-    implementation(project(":feature:diary"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

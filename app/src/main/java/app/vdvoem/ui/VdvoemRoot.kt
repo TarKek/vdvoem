@@ -297,15 +297,9 @@ fun VdvoemRoot(
     }
 
     // Модуль скрыли, пока он открыт, — уводим на «Главную», чтобы не остаться в пустоте.
-    LaunchedEffect(hiddenIds) {
-        val route = navController.currentBackStackEntry?.destination?.route
-        val module = registry.byRoute(route)
-        val productivityRoute = route == ProductivityModule.ROUTE ||
-            route == ProductivityModule.LEGACY_NOTES_ROUTE ||
-            route == ProductivityModule.LEGACY_TASKS_ROUTE
-        if ((module != null && module.manifest.id in hiddenIds) ||
-            (productivityRoute && ProductivityModule.ID in hiddenIds)
-        ) {
+    LaunchedEffect(hiddenIds, currentRoute) {
+        val module = registry.byRoute(currentRoute)
+        if (module != null && module.manifest.id in hiddenIds) {
             navController.navigate(Routes.HOME) {
                 popUpTo(Routes.HOME) { inclusive = true }
                 launchSingleTop = true
@@ -445,9 +439,8 @@ fun VdvoemRoot(
                     cycleStats = dashboardState.cycleStats,
                     today = dashboardState.today,
                     todayLessons = dashboardState.todayLessons,
-                    todayReminders = dashboardState.todayReminders,
-                    todayEntry = dashboardState.todayEntry,
                     todayTasks = dashboardState.todayTasks,
+                    activeTasks = dashboardState.activeTasks,
                     todayNotes = dashboardState.todayNotes,
                     taskError = dashboardState.taskError,
                     todayTasksLoadFailed = dashboardState.todayTasksLoadFailed,
@@ -481,7 +474,6 @@ fun VdvoemRoot(
                     },
                     onOpenCalendar = { openTab("calendar") },
                     onOpenProductivity = { openTab(ProductivityModule.ROUTE) },
-                    onReminderDone = dashboardViewModel::setReminderDone,
                     onTaskToggle = dashboardViewModel::toggleTask
                 )
             }
@@ -503,7 +495,7 @@ fun VdvoemRoot(
                     bottomModules = bottomModules,
                     navModules = visibleModules,
                     onNavRoutesChange = { routes ->
-                        scope.launch { homePreferences.setNavRoutes(routes) }
+                        scope.launch { homePreferences.setNavRoutes(canonicalizeProductivityRoutes(routes)) }
                     },
                     pairLabel = dashboardState.pair
                         ?.takeIf { it.sinceMillis > 0 && it.nameA.isNotBlank() && it.nameB.isNotBlank() }
@@ -609,17 +601,13 @@ fun VdvoemRoot(
                 )
             }
             // Совместимость со старым back stack, где открыты прежние маршруты модулей.
-            composable(ProductivityModule.LEGACY_NOTES_ROUTE) {
-                productivityModule.Screen(
-                    Modifier.fillMaxSize(),
-                    initialTab = productivityTabForRoute(ProductivityModule.LEGACY_NOTES_ROUTE)
-                )
-            }
-            composable(ProductivityModule.LEGACY_TASKS_ROUTE) {
-                productivityModule.Screen(
-                    Modifier.fillMaxSize(),
-                    initialTab = productivityTabForRoute(ProductivityModule.LEGACY_TASKS_ROUTE)
-                )
+            ProductivityModule.LEGACY_ROUTES.forEach { route ->
+                composable(route) {
+                    productivityModule.Screen(
+                        Modifier.fillMaxSize(),
+                        initialTab = productivityTabForRoute(route)
+                    )
+                }
             }
             // Скрытые модули тоже объявлены в графе — их экран просто никогда не показывается
             // в навигации, а открытый скрытый маршрут уводит на «Главную» (см. LaunchedEffect).
