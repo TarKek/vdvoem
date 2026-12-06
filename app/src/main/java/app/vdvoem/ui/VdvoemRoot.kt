@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +22,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
+import app.vdvoem.core.ui.components.VdvoemNavigationBar
+import app.vdvoem.core.ui.components.vdvoemNavigationBarItemColors
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -61,9 +63,13 @@ import app.vdvoem.core.data.LocalChangeSignal
 import app.vdvoem.core.domain.model.Poke
 import app.vdvoem.core.domain.module.ModuleRegistry
 import app.vdvoem.core.domain.repository.PokeRepository
+import app.vdvoem.core.domain.settings.ThemeMode
 import app.vdvoem.core.sync.SyncController
 import app.vdvoem.core.sync.SyncSettings
 import app.vdvoem.core.sync.SyncStatus
+import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.feature.settings.AppearanceEditorScreen
+import app.vdvoem.feature.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -96,6 +102,7 @@ private object Routes {
     const val STORE = "store"
     const val MORE = "more"
     const val CONNECT = "connect"
+    const val APPEARANCE_COLORS = "appearance-colors"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +111,8 @@ fun VdvoemRoot(
     registry: ModuleRegistry = koinInject(),
     viewModel: ModulesViewModel = koinViewModel(),
     dashboardViewModel: DashboardViewModel = koinViewModel(),
-    backupViewModel: BackupViewModel = koinViewModel()
+    backupViewModel: BackupViewModel = koinViewModel(),
+    settingsViewModel: SettingsViewModel = koinViewModel()
 ) {
     // Модули не включаются и не выключаются: всё из APK доступно всегда.
     // Пользователь решает только, показывать модуль в навигации или скрыть.
@@ -168,6 +176,13 @@ fun VdvoemRoot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(settingsViewModel) {
+        settingsViewModel.saveErrors.collect {
+            snackbarHostState.showSnackbar(
+                context.getString(app.vdvoem.feature.settings.R.string.appearance_save_failed)
+            )
+        }
+    }
     var pairDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -302,9 +317,10 @@ fun VdvoemRoot(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            if (currentRoute != Routes.APPEARANCE_COLORS) TopAppBar(
                 title = { Text(text = title) },
                 navigationIcon = {
                     when (currentRoute) {
@@ -350,9 +366,10 @@ fun VdvoemRoot(
             )
         },
         bottomBar = {
-            NavigationBar {
+            if (currentRoute != Routes.APPEARANCE_COLORS) VdvoemNavigationBar {
                 NavigationBarItem(
                     selected = currentRoute == Routes.HOME,
+                    colors = vdvoemNavigationBarItemColors(),
                     onClick = { openTab(Routes.HOME) },
                     icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.title_home)) },
                     label = { Text(stringResource(R.string.title_home), maxLines = 1) },
@@ -362,6 +379,7 @@ fun VdvoemRoot(
                     val selected = currentRoute == module.route
                     NavigationBarItem(
                         selected = selected,
+                        colors = vdvoemNavigationBarItemColors(),
                         onClick = { openTab(module.route) },
                         icon = { Icon(module.icon, contentDescription = stringResource(module.manifest.titleRes)) },
                         label = {
@@ -376,6 +394,7 @@ fun VdvoemRoot(
                     overflowModules.any { it.route == currentRoute }
                 NavigationBarItem(
                     selected = moreSelected,
+                    colors = vdvoemNavigationBarItemColors(),
                     onClick = { openTab(Routes.MORE) },
                     icon = {
                         Icon(
@@ -502,6 +521,9 @@ fun VdvoemRoot(
                     updateChecking = updateChecking,
                     updateDownloading = updateDownloading,
                     updateFailed = updateFailed,
+                    onOpenAppearanceEditor = {
+                        navController.navigate(Routes.APPEARANCE_COLORS) { launchSingleTop = true }
+                    },
                     onUpdateClick = {
                         val available = updateInfo
                         if (available == null) {
@@ -541,6 +563,43 @@ fun VdvoemRoot(
                         }
                     }
                 )
+            }
+            composable(Routes.APPEARANCE_COLORS) {
+                val settings by settingsViewModel.state.collectAsStateWithLifecycle()
+                val rollbackVersion by settingsViewModel.appearanceRollbackVersion.collectAsStateWithLifecycle()
+                val darkTheme = when (settings.themeMode) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                }
+                VdvoemTheme(
+                    darkTheme = darkTheme,
+                    dynamicColor = settings.dynamicColor,
+                    appearance = settings.appearance.copy(lightColors = emptyMap(), darkColors = emptyMap())
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onBackground
+                    ) {
+                        AppearanceEditorScreen(
+                            appearance = settings.appearance,
+                            colorClipboard = settings.colorClipboard,
+                            onSaveColorToClipboard = settingsViewModel::addColorToClipboard,
+                            dynamicColor = settings.dynamicColor,
+                            colorsOnly = true,
+                            onChange = settingsViewModel::setAppearance,
+                            initialDarkTheme = darkTheme,
+                            selectedDarkPalette = darkTheme,
+                            onSelectedDarkPaletteChange = { dark ->
+                                settingsViewModel.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+                            },
+                            appearanceRollbackVersion = rollbackVersion,
+                            onBack = { navController.popBackStack() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
             }
             composable(Routes.CONNECT) {
                 val connectViewModel: ConnectPairViewModel = koinViewModel()

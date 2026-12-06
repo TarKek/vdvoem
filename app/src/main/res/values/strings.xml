@@ -198,6 +198,9 @@
     <string name="more_update_failed">Не удалось скачать обновление</string>
     <string name="more_update_no_app">Нет приложения для установки APK</string>
     <string name="more_update_permission">Разрешите установку обновлений — и нажмите ещё раз</string>
+    <string name="more_appearance_section">Оформление</string>
+    <string name="more_appearance_title">Цвета приложения</string>
+    <string name="more_appearance_text">Настроить фон приложения, карточки и плитки</string>
 
     <string name="dashboard_modules_title">Ваши модули</string>
     <string name="dashboard_modules_all">Все</string>

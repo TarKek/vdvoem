@@ -186,6 +186,9 @@
     <string name="more_update_failed">Couldn\'t download the update</string>
     <string name="more_update_no_app">No app to install the APK</string>
     <string name="more_update_permission">Allow installing updates, then tap again</string>
+    <string name="more_appearance_section">Appearance</string>
+    <string name="more_appearance_title">App colors</string>
+    <string name="more_appearance_text">Customize the app background, cards, and tiles</string>
 
     <string name="dashboard_modules_title">Your modules</string>
     <string name="dashboard_modules_all">All</string>

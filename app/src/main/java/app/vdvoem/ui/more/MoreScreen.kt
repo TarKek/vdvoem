@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -32,9 +33,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.R
 import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.data.HomePreferences
@@ -42,6 +45,7 @@ import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.VdvoemTheme
 
 /**
  * Вкладка «Ещё»: сюда попадают всё, что не влезло в нижнюю панель
@@ -65,12 +69,14 @@ fun MoreScreen(
     updateFailed: Boolean = false,
     appVersion: String = "",
     onUpdateClick: () -> Unit = {},
+    onOpenAppearanceEditor: () -> Unit = {},
     pendingCount: Int = 0,
     onSyncNow: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var navSheetOpen by rememberSaveable { mutableStateOf(false) }
     var modulesSheetOpen by rememberSaveable { mutableStateOf(false) }
+
     if (navSheetOpen) {
         NavTabsSheet(
             selected = bottomModules.map { it.route },
@@ -286,6 +292,29 @@ fun MoreScreen(
                 }
             )
         }
+
+        item(key = "more_appearance_header") {
+            SectionHeader(
+                title = stringResource(R.string.more_appearance_section),
+                modifier = Modifier.padding(top = VdvoemSpacing.sm)
+            )
+        }
+
+        item(key = "more_appearance") {
+            ModuleRow(
+                title = stringResource(R.string.more_appearance_title),
+                description = stringResource(R.string.more_appearance_text),
+                onClick = onOpenAppearanceEditor,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.Build,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(VdvoemSizes.iconMd)
+                    )
+                }
+            )
+        }
     }
 }
 
@@ -452,9 +481,16 @@ private fun ModuleRow(
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
     footer: String? = null,
-    hint: String? = null
+    hint: String? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    footerColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    VdvoemCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+    VdvoemCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        containerColor = containerColor
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -472,29 +508,48 @@ private fun ModuleRow(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = supportingColor
                 )
                 if (footer != null) {
                     Text(
                         text = footer,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = footerColor
                     )
                 }
                 if (hint != null) {
                     Text(
                         text = hint,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = supportingColor
                     )
                 }
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = supportingColor
             )
         }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru")
+@Preview(showBackground = true, locale = "ru", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MoreScreenPreview() {
+    VdvoemTheme {
+        MoreScreen(
+            overflowModules = emptyList(),
+            onOpenModule = {},
+            onOpenStore = {},
+            onOpenConnect = {},
+            onExport = {},
+            onImport = {},
+            updateVersion = "0.20.0",
+            pendingCount = 2,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

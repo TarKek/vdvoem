@@ -11,7 +11,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +51,8 @@ fun VdvoemTheme(
         darkTheme -> VdvoemDarkColors
         else -> VdvoemLightColors
     }
-    val colorScheme = baseScheme.withOverrides(if (darkTheme) appearance.darkColors else appearance.lightColors)
+    val colorOverrides = if (darkTheme) appearance.darkColors else appearance.lightColors
+    val colorScheme = baseScheme.withOverrides(colorOverrides)
 
     val spacingScale = appearance.spacingScale.coerceIn(0.5f, 2f)
     val baseSpacing = SpacingTokens()
@@ -98,6 +101,8 @@ fun VdvoemTheme(
     )
 
     CompositionLocalProvider(
+        LocalBottomNavigationContainerColor provides baseScheme.bottomNavigationContainer(colorOverrides)
+            .compositeOver(colorScheme.background.compositeOver(baseScheme.background)),
         LocalSpacingTokens provides spacing,
         LocalSizeTokens provides sizes,
         LocalElevationTokens provides elevation
@@ -110,6 +115,18 @@ fun VdvoemTheme(
         )
     }
 }
+
+private val LocalBottomNavigationContainerColor = staticCompositionLocalOf { Color.Unspecified }
+
+/** Отдельная роль приложения: цвет плиток не меняет фон нижней панели. */
+internal fun ColorScheme.bottomNavigationContainer(overrides: Map<ColorRole, Long>): Color =
+    overrides[ColorRole.BOTTOM_NAVIGATION_BACKGROUND]?.let(::Color) ?: surfaceContainer
+
+@Composable
+fun bottomNavigationContainerColor(): Color =
+    LocalBottomNavigationContainerColor.current.let {
+        if (it == Color.Unspecified) MaterialTheme.colorScheme.surfaceContainer else it
+    }
 
 /** Итоговый dp отступа: (перекрытие ?: базовый токен) × масштаб, не меньше нуля. */
 private fun AppearanceSettings.spacingDp(role: SpacingRole, base: Dp, scale: Float): Dp =
@@ -124,7 +141,7 @@ private fun AppearanceSettings.elevationDp(role: ElevationRole, base: Dp, scale:
     ((elevation[role] ?: base.value) * scale).coerceAtLeast(0f).dp
 
 /** ARGB-перекрытия поверх базовой схемы; пустая карта — схему не трогаем. */
-private fun ColorScheme.withOverrides(overrides: Map<ColorRole, Long>): ColorScheme {
+internal fun ColorScheme.withOverrides(overrides: Map<ColorRole, Long>): ColorScheme {
     if (overrides.isEmpty()) return this
     var scheme = this
     overrides.forEach { (role, argb) ->
@@ -166,9 +183,23 @@ private fun ColorScheme.withOverrides(overrides: Map<ColorRole, Long>): ColorSch
             ColorRole.SURFACE_CONTAINER_HIGHEST -> scheme.copy(surfaceContainerHighest = color)
             ColorRole.SURFACE_CONTAINER_LOW -> scheme.copy(surfaceContainerLow = color)
             ColorRole.SURFACE_CONTAINER_LOWEST -> scheme.copy(surfaceContainerLowest = color)
+            ColorRole.BOTTOM_NAVIGATION_BACKGROUND -> scheme
         }
     }
-    return scheme
+    // Ручные цвета текста имеют приоритет; автоконтраст учитывает непрозрачную подложку темы.
+    val opaqueBackground = scheme.background.compositeOver(background)
+    return scheme.copy(
+        onPrimaryContainer = if (ColorRole.PRIMARY_CONTAINER in overrides && ColorRole.ON_PRIMARY_CONTAINER !in overrides) {
+            automaticContainerContent(scheme.primaryContainer.compositeOver(opaqueBackground), scheme.onPrimaryContainer)
+        } else {
+            scheme.onPrimaryContainer
+        },
+        onTertiaryContainer = if (ColorRole.TERTIARY_CONTAINER in overrides && ColorRole.ON_TERTIARY_CONTAINER !in overrides) {
+            automaticContainerContent(scheme.tertiaryContainer.compositeOver(opaqueBackground), scheme.onTertiaryContainer)
+        } else {
+            scheme.onTertiaryContainer
+        }
+    )
 }
 
 /** Скругления из настроек; брендовые дефолты 8/12/18/24/32 dp, диапазон 0..48. */
