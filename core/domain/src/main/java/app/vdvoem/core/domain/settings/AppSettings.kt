@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /**
- * Все цветовые роли Material 3, которые можно перекрасить вручную.
+ * Цветовые роли Material 3 и отдельные роли приложения для ручной настройки.
  * Значение в карте — ARGB (`0xAARRGGBB`), применяется поверх базовой схемы
  * (брендовой или Material You) отдельно для светлой и тёмной темы.
  */
@@ -22,7 +22,8 @@ enum class ColorRole {
     OUTLINE, OUTLINE_VARIANT, SCRIM,
     SURFACE_BRIGHT, SURFACE_DIM,
     SURFACE_CONTAINER, SURFACE_CONTAINER_HIGH, SURFACE_CONTAINER_HIGHEST,
-    SURFACE_CONTAINER_LOW, SURFACE_CONTAINER_LOWEST
+    SURFACE_CONTAINER_LOW, SURFACE_CONTAINER_LOWEST,
+    BOTTOM_NAVIGATION_BACKGROUND
 }
 
 /** Скругления форм Material 3; брендовые значения по умолчанию: 8/12/18/24/32 dp. */

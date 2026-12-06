@@ -36,11 +36,12 @@
     <string name="appearance_back">Назад</string>
     <string name="appearance_editor_title">Тонкая настройка</string>
     <string name="appearance_colors_title">Цвета приложения</string>
-    <string name="appearance_colors_hint">Выберите светлую или тёмную палитру. Подтверждённый цвет применяется сразу и сохраняется только на этом телефоне.</string>
+    <string name="appearance_colors_hint">Выбранная светлая или тёмная тема применяется ко всему приложению. Тема и подтверждённые цвета сохраняются на этом телефоне.</string>
     <string name="appearance_entry_title">Тонкая настройка</string>
     <string name="appearance_entry_subtitle">Цвета, скругления, отступы, размеры и шрифты — вручную</string>
     <string name="appearance_reset_all">Сбросить всё</string>
     <string name="appearance_reset_colors">Сбросить цвета</string>
+    <string name="appearance_save_failed">Не удалось сохранить оформление. Повторите попытку.</string>
     <string name="appearance_reset_section">Сбросить</string>
     <string name="appearance_reset_role">Сбросить</string>
     <string name="appearance_cancel">Отмена</string>
@@ -48,15 +49,19 @@
     <string name="appearance_confirm_reset_title">Сбросить оформление?</string>
     <string name="appearance_confirm_reset_text">Все ручные настройки цветов, скруглений, отступов, размеров, шрифтов и высот (теней) вернутся к значениям по умолчанию.</string>
     <string name="appearance_confirm_reset_colors_title">Сбросить цвета?</string>
-    <string name="appearance_confirm_reset_colors_text">Цвета фона, карточек и плиток вернутся к значениям выбранной темы. Остальные настройки оформления сохранятся.</string>
+    <string name="appearance_confirm_reset_colors_text">Цвета фона, карточек, виджетов и нижней панели в светлой и тёмной темах вернутся к исходным значениям. Остальные настройки оформления сохранятся.</string>
     <string name="appearance_light">Светлая</string>
     <string name="appearance_dark">Тёмная</string>
     <string name="appearance_section_colors">Цвета</string>
     <string name="appearance_color_group_background">Фон приложения</string>
     <string name="appearance_color_group_cards">Карточки и плитки</string>
+    <string name="appearance_color_group_accents">Акценты на главной</string>
+    <string name="appearance_color_group_accents_hint">«Вы вдвоём» — карточка пары. Акцентные виджеты — например, «Отсчёт» и «Вместе». Цвета также применяются к связанным акцентным элементам приложения.</string>
     <string name="appearance_quick_background">Фон экрана</string>
     <string name="appearance_quick_cards">Карточки</string>
     <string name="appearance_quick_widgets">Плитки и панели</string>
+    <string name="appearance_quick_pair">Вы вдвоём</string>
+    <string name="appearance_quick_accent_widgets">Акцентные виджеты</string>
     <string name="appearance_colors_preview_title">Предпросмотр</string>
     <string name="appearance_colors_preview_card">Карточка</string>
     <string name="appearance_colors_preview_widget">Плитка на главной</string>
@@ -194,4 +199,8 @@
     <string name="appearance_type_label_large">Подпись крупная</string>
     <string name="appearance_type_label_medium">Подпись средняя</string>
     <string name="appearance_type_label_small">Подпись малая</string>
+    <string name="appearance_quick_navigation_bar">Нижняя панель</string>
+    <string name="appearance_color_navigation_bar">Фон нижней панели</string>
+    <string name="appearance_preview_home">Главная</string>
+    <string name="appearance_preview_more">Ещё</string>
 </resources>

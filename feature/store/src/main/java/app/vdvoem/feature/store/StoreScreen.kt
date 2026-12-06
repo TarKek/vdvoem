@@ -115,12 +115,12 @@ fun StoreScreen(
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
         item(key = "hero") {
-            VdvoemCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+            VdvoemCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.List,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(VdvoemSizes.iconLg)
                     )
                     Spacer(modifier = Modifier.size(VdvoemSpacing.md))
@@ -128,14 +128,14 @@ fun StoreScreen(
                         text = stringResource(R.string.store_hero_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
                 Text(
                     text = stringResource(R.string.store_hero_text),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.size(VdvoemSpacing.md))
                 InfoPill(text = stringResource(R.string.store_visible_count, visibleCount, available.size))
@@ -143,7 +143,7 @@ fun StoreScreen(
                 Text(
                     text = stringResource(R.string.store_order_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.size(VdvoemSpacing.md))
                 Button(
@@ -317,7 +317,7 @@ private fun MoveButtons(
 
 @Composable
 private fun PlannedModuleRow(planned: PlannedModule) {
-    VdvoemCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    VdvoemCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ModuleIcon(planned.icon, muted = true)
             Spacer(modifier = Modifier.size(VdvoemSpacing.md))
@@ -468,5 +468,14 @@ private fun StoreScreenPreview() {
 private fun MoveButtonsPreview() {
     VdvoemTheme {
         MoveButtons(canMoveUp = true, canMoveDown = false, onMoveUp = {}, onMoveDown = {})
+    }
+}
+
+@Preview(name = "Скоро · светлая", showBackground = true, locale = "ru")
+@Preview(name = "Скоро · тёмная", showBackground = true, locale = "ru", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PlannedModuleRowPreview() {
+    VdvoemTheme {
+        PlannedModuleRow(plannedModules.first())
     }
 }

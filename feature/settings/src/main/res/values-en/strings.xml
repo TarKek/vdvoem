@@ -36,11 +36,12 @@
     <string name="appearance_back">Back</string>
     <string name="appearance_editor_title">Fine tuning</string>
     <string name="appearance_colors_title">App colors</string>
-    <string name="appearance_colors_hint">Choose the light or dark palette. Once confirmed, the color is applied immediately and saved only on this phone.</string>
+    <string name="appearance_colors_hint">The selected light or dark theme applies throughout the app. Your theme and confirmed colors are saved on this phone.</string>
     <string name="appearance_entry_title">Fine tuning</string>
     <string name="appearance_entry_subtitle">Colors, corners, spacing, sizes and fonts — by hand</string>
     <string name="appearance_reset_all">Reset all</string>
     <string name="appearance_reset_colors">Reset colors</string>
+    <string name="appearance_save_failed">Could not save appearance. Please try again.</string>
     <string name="appearance_reset_section">Reset</string>
     <string name="appearance_reset_role">Reset</string>
     <string name="appearance_cancel">Cancel</string>
@@ -48,15 +49,19 @@
     <string name="appearance_confirm_reset_title">Reset appearance?</string>
     <string name="appearance_confirm_reset_text">All manual colors, corners, spacing, sizes, fonts and elevation (shadows) will return to their defaults.</string>
     <string name="appearance_confirm_reset_colors_title">Reset colors?</string>
-    <string name="appearance_confirm_reset_colors_text">Background, card, and tile colors will return to the selected theme defaults. Other appearance settings will be kept.</string>
+    <string name="appearance_confirm_reset_colors_text">Background, card, widget, and bottom navigation colors in both light and dark themes will return to their defaults. Other appearance settings will be kept.</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
     <string name="appearance_section_colors">Colors</string>
     <string name="appearance_color_group_background">App background</string>
     <string name="appearance_color_group_cards">Cards and tiles</string>
+    <string name="appearance_color_group_accents">Home accents</string>
+    <string name="appearance_color_group_accents_hint">The two of you is the couple card. Accent widgets include Countdown and Together. These colors also apply to related accent elements throughout the app.</string>
     <string name="appearance_quick_background">Screen background</string>
     <string name="appearance_quick_cards">Cards</string>
     <string name="appearance_quick_widgets">Tiles and panels</string>
+    <string name="appearance_quick_pair">The two of you</string>
+    <string name="appearance_quick_accent_widgets">Accent widgets</string>
     <string name="appearance_colors_preview_title">Preview</string>
     <string name="appearance_colors_preview_card">Card</string>
     <string name="appearance_colors_preview_widget">Home tile</string>
@@ -194,4 +199,8 @@
     <string name="appearance_type_label_large">Label large</string>
     <string name="appearance_type_label_medium">Label medium</string>
     <string name="appearance_type_label_small">Label small</string>
+    <string name="appearance_quick_navigation_bar">Bottom navigation</string>
+    <string name="appearance_color_navigation_bar">Bottom navigation background</string>
+    <string name="appearance_preview_home">Home</string>
+    <string name="appearance_preview_more">More</string>
 </resources>

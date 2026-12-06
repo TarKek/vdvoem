@@ -134,11 +134,11 @@ fun ConnectPairScreen(
 /** Верхняя карточка с назначением экрана. */
 @Composable
 private fun HeroCard() {
-    VdvoemCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+    VdvoemCard {
         Icon(
             imageVector = Icons.Filled.Share,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(VdvoemSizes.iconLg)
         )
         Spacer(modifier = Modifier.height(VdvoemSpacing.md))
@@ -146,13 +146,13 @@ private fun HeroCard() {
             text = stringResource(R.string.connect_hero_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
         Text(
             text = stringResource(R.string.connect_hero_text),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -680,6 +680,7 @@ private const val INVITE_CODE_GROUP = 4
 private const val COPIED_FEEDBACK_MS = 2_000L
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F8, locale = "ru")
+@Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES, locale = "ru", name = "Dark")
 @Composable
 private fun ConnectPairFormPreview() {
     VdvoemTheme {

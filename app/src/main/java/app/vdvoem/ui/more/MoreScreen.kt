@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -480,9 +481,16 @@ private fun ModuleRow(
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
     footer: String? = null,
-    hint: String? = null
+    hint: String? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    footerColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    VdvoemCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+    VdvoemCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        containerColor = containerColor
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -500,28 +508,28 @@ private fun ModuleRow(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = supportingColor
                 )
                 if (footer != null) {
                     Text(
                         text = footer,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = footerColor
                     )
                 }
                 if (hint != null) {
                     Text(
                         text = hint,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = supportingColor
                     )
                 }
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = supportingColor
             )
         }
     }

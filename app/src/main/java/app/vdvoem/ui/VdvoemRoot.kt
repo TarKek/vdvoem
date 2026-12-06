@@ -22,7 +22,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
+import app.vdvoem.core.ui.components.VdvoemNavigationBar
+import app.vdvoem.core.ui.components.vdvoemNavigationBarItemColors
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -110,7 +111,8 @@ fun VdvoemRoot(
     registry: ModuleRegistry = koinInject(),
     viewModel: ModulesViewModel = koinViewModel(),
     dashboardViewModel: DashboardViewModel = koinViewModel(),
-    backupViewModel: BackupViewModel = koinViewModel()
+    backupViewModel: BackupViewModel = koinViewModel(),
+    settingsViewModel: SettingsViewModel = koinViewModel()
 ) {
     // Модули не включаются и не выключаются: всё из APK доступно всегда.
     // Пользователь решает только, показывать модуль в навигации или скрыть.
@@ -174,6 +176,13 @@ fun VdvoemRoot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(settingsViewModel) {
+        settingsViewModel.saveErrors.collect {
+            snackbarHostState.showSnackbar(
+                context.getString(app.vdvoem.feature.settings.R.string.appearance_save_failed)
+            )
+        }
+    }
     var pairDialogOpen by rememberSaveable { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -357,9 +366,10 @@ fun VdvoemRoot(
             )
         },
         bottomBar = {
-            if (currentRoute != Routes.APPEARANCE_COLORS) NavigationBar {
+            if (currentRoute != Routes.APPEARANCE_COLORS) VdvoemNavigationBar {
                 NavigationBarItem(
                     selected = currentRoute == Routes.HOME,
+                    colors = vdvoemNavigationBarItemColors(),
                     onClick = { openTab(Routes.HOME) },
                     icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.title_home)) },
                     label = { Text(stringResource(R.string.title_home), maxLines = 1) },
@@ -369,6 +379,7 @@ fun VdvoemRoot(
                     val selected = currentRoute == module.route
                     NavigationBarItem(
                         selected = selected,
+                        colors = vdvoemNavigationBarItemColors(),
                         onClick = { openTab(module.route) },
                         icon = { Icon(module.icon, contentDescription = stringResource(module.manifest.titleRes)) },
                         label = {
@@ -383,6 +394,7 @@ fun VdvoemRoot(
                     overflowModules.any { it.route == currentRoute }
                 NavigationBarItem(
                     selected = moreSelected,
+                    colors = vdvoemNavigationBarItemColors(),
                     onClick = { openTab(Routes.MORE) },
                     icon = {
                         Icon(
@@ -553,8 +565,8 @@ fun VdvoemRoot(
                 )
             }
             composable(Routes.APPEARANCE_COLORS) {
-                val settingsViewModel: SettingsViewModel = koinViewModel()
                 val settings by settingsViewModel.state.collectAsStateWithLifecycle()
+                val rollbackVersion by settingsViewModel.appearanceRollbackVersion.collectAsStateWithLifecycle()
                 val darkTheme = when (settings.themeMode) {
                     ThemeMode.SYSTEM -> isSystemInDarkTheme()
                     ThemeMode.LIGHT -> false
@@ -577,6 +589,12 @@ fun VdvoemRoot(
                             dynamicColor = settings.dynamicColor,
                             colorsOnly = true,
                             onChange = settingsViewModel::setAppearance,
+                            initialDarkTheme = darkTheme,
+                            selectedDarkPalette = darkTheme,
+                            onSelectedDarkPaletteChange = { dark ->
+                                settingsViewModel.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+                            },
+                            appearanceRollbackVersion = rollbackVersion,
                             onBack = { navController.popBackStack() },
                             modifier = Modifier.fillMaxSize()
                         )

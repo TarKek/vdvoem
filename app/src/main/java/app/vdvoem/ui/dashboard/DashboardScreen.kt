@@ -65,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -92,6 +93,7 @@ import app.vdvoem.core.ui.components.VdvoemCard
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.readableContentColor
 import app.vdvoem.core.domain.cycle.CyclePhase
 import app.vdvoem.core.domain.cycle.CycleStats
 import app.vdvoem.data.CountdownConfig
@@ -431,14 +433,14 @@ private fun PairCard(
                             Dates.format(Dates.toLocalDate(pair.sinceMillis))
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        color = pairContentColor(alpha = 0.8f),
                         textAlign = TextAlign.Center
                     )
                 } else {
                     Text(
                         text = stringResource(R.string.dashboard_pair_since_missing),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        color = pairContentColor(alpha = 0.8f),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -447,7 +449,7 @@ private fun PairCard(
                     Text(
                         text = stringResource(R.string.dashboard_poke_last, lastPoke),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                        color = pairContentColor(alpha = 0.7f),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -499,7 +501,7 @@ private fun AvatarColumn(letter: String, name: String) {
         Text(
             text = name,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+            color = pairContentColor(alpha = 0.8f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
@@ -1384,7 +1386,11 @@ private fun WidgetCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (highlight) {
-                    MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f)
+                    readableContentColor(
+                        background = MaterialTheme.colorScheme.tertiaryContainer.compositeOver(MaterialTheme.colorScheme.background),
+                        preferred = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f),
+                        fallback = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
@@ -1392,6 +1398,13 @@ private fun WidgetCard(
         }
     }
 }
+
+@Composable
+private fun pairContentColor(alpha: Float): Color = readableContentColor(
+    background = MaterialTheme.colorScheme.primaryContainer.compositeOver(MaterialTheme.colorScheme.background),
+    preferred = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = alpha),
+    fallback = MaterialTheme.colorScheme.onPrimaryContainer
+)
 
 private fun widgetAvailable(type: String, enabledRoutes: Set<String>): Boolean = when (type) {
     HomePreferences.WIDGET_EVENT -> "calendar" in enabledRoutes

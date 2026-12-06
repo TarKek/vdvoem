@@ -1,6 +1,7 @@
 package app.vdvoem.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,16 +9,21 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,14 +37,18 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +69,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,11 +83,13 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.vdvoem.core.domain.settings.AppearanceSettings
@@ -89,18 +102,24 @@ import app.vdvoem.core.domain.settings.TypeRole
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemNavigationBar
+import app.vdvoem.core.ui.components.vdvoemNavigationBarItemColors
 import app.vdvoem.core.ui.theme.ElevationTokens
 import app.vdvoem.core.ui.theme.SizeTokens
 import app.vdvoem.core.ui.theme.SpacingTokens
+import app.vdvoem.core.ui.theme.ThemeChoiceColors
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.automaticContainerContent
+import app.vdvoem.core.ui.theme.bottomNavigationContainerColor
 
 /**
  * Редактор тонкой настройки оформления — «каждый пиксель».
  * Черновик сразу виден в живом предпросмотре; отпускание слайдера и
  * подтверждение диалога сохраняют настройку и применяют её ко всему приложению.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceEditorScreen(
     appearance: AppearanceSettings,
@@ -111,16 +130,19 @@ fun AppearanceEditorScreen(
     dynamicColor: Boolean = false,
     colorsOnly: Boolean = false,
     initialDarkTheme: Boolean? = null,
+    selectedDarkPalette: Boolean? = null,
+    onSelectedDarkPaletteChange: (Boolean) -> Unit = {},
+    appearanceRollbackVersion: Long = 0L,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
     // DataStore may emit after the destination first composes; key the draft to the
     // persisted value so the initial placeholder state cannot overwrite saved colors.
-    var draft by remember(appearance) { mutableStateOf(appearance) }
+    var draft by remember(appearance, appearanceRollbackVersion) { mutableStateOf(appearance) }
     val activeDark = initialDarkTheme ?: (MaterialTheme.colorScheme.background.luminance() < 0.5f)
-    var editDark by rememberSaveable(activeDark) {
-        mutableStateOf(activeDark)
+    var editDark by rememberSaveable(activeDark, selectedDarkPalette) {
+        mutableStateOf(selectedDarkPalette ?: activeDark)
     }
     var colorDialogRole by rememberSaveable { mutableStateOf<String?>(null) }
     var colorDialogDark by rememberSaveable { mutableStateOf(false) }
@@ -247,40 +269,79 @@ fun AppearanceEditorScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
                         VdvoemCard {
-                            Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
                                 FilterChip(
                                     selected = !editDark,
-                                    onClick = { editDark = false },
-                                    label = { Text(stringResource(R.string.appearance_light)) }
+                                    onClick = {
+                                        editDark = false
+                                        onSelectedDarkPaletteChange(false)
+                                    },
+                                    label = { Text(stringResource(R.string.appearance_light)) },
+                                    leadingIcon = if (!editDark) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(VdvoemSizes.iconSm)
+                                            )
+                                        }
+                                    } else null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = ThemeChoiceColors.lightContainer,
+                                        labelColor = ThemeChoiceColors.onLightContainer,
+                                        iconColor = ThemeChoiceColors.onLightContainer,
+                                        selectedContainerColor = ThemeChoiceColors.lightContainer,
+                                        selectedLabelColor = ThemeChoiceColors.onLightContainer,
+                                        selectedLeadingIconColor = ThemeChoiceColors.onLightContainer
+                                    ),
+                                    border = BorderStroke(VdvoemSizes.borderThin, ThemeChoiceColors.onLightContainer)
                                 )
                                 FilterChip(
                                     selected = editDark,
-                                    onClick = { editDark = true },
-                                    label = { Text(stringResource(R.string.appearance_dark)) }
+                                    onClick = {
+                                        editDark = true
+                                        onSelectedDarkPaletteChange(true)
+                                    },
+                                    label = { Text(stringResource(R.string.appearance_dark)) },
+                                    leadingIcon = if (editDark) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(VdvoemSizes.iconSm)
+                                            )
+                                        }
+                                    } else null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = ThemeChoiceColors.darkContainer,
+                                        labelColor = ThemeChoiceColors.onDarkContainer,
+                                        iconColor = ThemeChoiceColors.onDarkContainer,
+                                        selectedContainerColor = ThemeChoiceColors.darkContainer,
+                                        selectedLabelColor = ThemeChoiceColors.onDarkContainer,
+                                        selectedLeadingIconColor = ThemeChoiceColors.onDarkContainer
+                                    ),
+                                    border = BorderStroke(VdvoemSizes.borderThin, ThemeChoiceColors.onDarkContainer)
                                 )
                             }
                         }
                         if (colorsOnly) {
-                            quickColorGroups.forEach { group ->
-                                SectionHeader(title = stringResource(group.titleRes))
-                                VdvoemCard {
-                                    group.roles.forEachIndexed { index, role ->
-                                        if (index > 0) {
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(vertical = VdvoemSpacing.xxs)
-                                            )
-                                        }
-                                        ColorRoleRow(
-                                            role = role,
-                                            draft = draft,
-                                            dark = editDark,
-                                            quickLabel = true,
-                                            onClick = {
-                                                colorDialogRole = role.name
-                                                colorDialogDark = editDark
-                                            }
+                            VdvoemCard {
+                                quickColorGroups.flatMap { it.roles }.forEachIndexed { index, role ->
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(vertical = VdvoemSpacing.xxs)
                                         )
                                     }
+                                    ColorRoleRow(
+                                        role = role,
+                                        draft = draft,
+                                        dark = editDark,
+                                        quickLabel = true,
+                                        onClick = {
+                                            colorDialogRole = role.name
+                                            colorDialogDark = editDark
+                                        }
+                                    )
                                 }
                             }
                         } else {
@@ -662,12 +723,13 @@ private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean, dyn
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                BottomNavigationPreview()
             }
         }
     }
 }
 
-/** Предпросмотр цветов экрана, стандартной карточки и акцентного виджета. */
+/** Предпросмотр фона, нейтральных карточек и двух акцентов главного экрана. */
 @Composable
 private fun ColorOnlyPreview(
     appearance: AppearanceSettings,
@@ -725,8 +787,53 @@ private fun ColorOnlyPreview(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                VdvoemCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(
+                        text = stringResource(R.string.appearance_quick_pair),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                VdvoemCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text(
+                        text = stringResource(R.string.appearance_quick_accent_widgets),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    Text(
+                        text = stringResource(R.string.appearance_colors_preview_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+                BottomNavigationPreview()
             }
         }
+    }
+}
+
+@Composable
+private fun BottomNavigationPreview() {
+    VdvoemNavigationBar {
+        NavigationBarItem(
+            selected = true,
+            onClick = {},
+            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+            label = { Text(stringResource(R.string.appearance_preview_home)) },
+            colors = vdvoemNavigationBarItemColors()
+        )
+        NavigationBarItem(
+            selected = false,
+            onClick = {},
+            icon = { Icon(Icons.Default.Menu, contentDescription = null) },
+            label = { Text(stringResource(R.string.appearance_preview_more)) },
+            colors = vdvoemNavigationBarItemColors()
+        )
     }
 }
 
@@ -778,10 +885,13 @@ private fun ColorRoleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(VdvoemSizes.avatarSm)
+                .size(maxOf(VdvoemSizes.avatarMd, VdvoemSizes.minimumTouchTarget))
                 .clip(CircleShape)
-                .background(effective)
-                .border(VdvoemSizes.borderThin, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .border(VdvoemSizes.borderThin * 2, MaterialTheme.colorScheme.onSurface, CircleShape)
+                .padding(VdvoemSizes.borderThin * 2)
+                .border(VdvoemSizes.borderThin, MaterialTheme.colorScheme.inverseOnSurface, CircleShape)
+                .padding(VdvoemSizes.borderThin)
+                .background(effective, CircleShape)
         )
         Column(
             modifier = Modifier
@@ -821,7 +931,11 @@ private fun contrastRatio(foreground: Color, background: Color): Float {
 
 private data class ColorDialogState(val role: ColorRole, val dark: Boolean)
 
-private data class QuickColorGroup(val titleRes: Int, val roles: List<ColorRole>)
+private data class QuickColorGroup(
+    val titleRes: Int,
+    val roles: List<ColorRole>,
+    val hintRes: Int? = null
+)
 
 /** Понятные настройки цвета для быстрого входа из «Ещё». */
 private val quickColorGroups = listOf(
@@ -836,6 +950,15 @@ private val quickColorGroups = listOf(
             ColorRole.SURFACE_CONTAINER
         )
     ),
+    QuickColorGroup(
+        R.string.appearance_color_group_accents,
+        listOf(ColorRole.PRIMARY_CONTAINER, ColorRole.TERTIARY_CONTAINER),
+        hintRes = R.string.appearance_color_group_accents_hint
+    ),
+    QuickColorGroup(
+        R.string.appearance_quick_navigation_bar,
+        listOf(ColorRole.BOTTOM_NAVIGATION_BACKGROUND)
+    ),
 )
 
 /** Only neutral panel roles belong in the quick editor; semantic accent roles affect unrelated UI. */
@@ -848,10 +971,14 @@ private fun ColorRole.quickLabelRes(): Int = when (this) {
     ColorRole.BACKGROUND -> R.string.appearance_quick_background
     ColorRole.SURFACE_CONTAINER_LOW -> R.string.appearance_quick_cards
     ColorRole.SURFACE_CONTAINER -> R.string.appearance_quick_widgets
+    ColorRole.PRIMARY_CONTAINER -> R.string.appearance_quick_pair
+    ColorRole.TERTIARY_CONTAINER -> R.string.appearance_quick_accent_widgets
+    ColorRole.BOTTOM_NAVIGATION_BACKGROUND -> R.string.appearance_quick_navigation_bar
     else -> labelRes()
 }
 
 /** Диалог выбора цвета: недавние образцы, круг оттенков и палитра насыщенности/яркости. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorPickerDialog(
     role: ColorRole,
@@ -872,33 +999,70 @@ private fun ColorPickerDialog(
     var hue by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(hsv[0]) }
     var saturation by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(hsv[1] * 100f) }
     var brightness by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(hsv[2] * 100f) }
+    var alpha by rememberSaveable(role.name, dark, initialArgb) { mutableStateOf(initial.alpha) }
 
     val hsvColor = remember(hue, saturation, brightness) {
         Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation / 100f, brightness / 100f)))
     }
-    val current = hsvColor
-    val foregroundRoles = when (role) {
+    val current = hsvColor.copy(alpha = alpha)
+    val contrastRoles = when (role) {
+        ColorRole.PRIMARY -> listOf(ColorRole.ON_PRIMARY)
+        ColorRole.ON_PRIMARY -> listOf(ColorRole.PRIMARY)
+        ColorRole.PRIMARY_CONTAINER -> listOf(ColorRole.ON_PRIMARY_CONTAINER)
+        ColorRole.ON_PRIMARY_CONTAINER -> listOf(ColorRole.PRIMARY_CONTAINER)
+        ColorRole.SECONDARY -> listOf(ColorRole.ON_SECONDARY)
+        ColorRole.ON_SECONDARY -> listOf(ColorRole.SECONDARY)
+        ColorRole.SECONDARY_CONTAINER -> listOf(ColorRole.ON_SECONDARY_CONTAINER)
+        ColorRole.ON_SECONDARY_CONTAINER -> listOf(ColorRole.SECONDARY_CONTAINER)
+        ColorRole.TERTIARY -> listOf(ColorRole.ON_TERTIARY)
+        ColorRole.ON_TERTIARY -> listOf(ColorRole.TERTIARY)
+        ColorRole.TERTIARY_CONTAINER -> listOf(ColorRole.ON_TERTIARY_CONTAINER)
+        ColorRole.ON_TERTIARY_CONTAINER -> listOf(ColorRole.TERTIARY_CONTAINER)
         ColorRole.BACKGROUND -> listOf(
             ColorRole.ON_BACKGROUND,
             ColorRole.ON_SURFACE,
             ColorRole.ON_SURFACE_VARIANT
         )
-        ColorRole.SURFACE_CONTAINER_LOW, ColorRole.SURFACE_CONTAINER -> listOf(
+        ColorRole.ON_BACKGROUND -> listOf(ColorRole.BACKGROUND)
+        ColorRole.SURFACE, ColorRole.SURFACE_CONTAINER_LOW, ColorRole.SURFACE_CONTAINER,
+        ColorRole.SURFACE_CONTAINER_LOWEST, ColorRole.SURFACE_CONTAINER_HIGH,
+        ColorRole.SURFACE_CONTAINER_HIGHEST, ColorRole.SURFACE_BRIGHT, ColorRole.SURFACE_DIM -> listOf(
             ColorRole.ON_SURFACE,
             ColorRole.ON_SURFACE_VARIANT
         )
+        ColorRole.ON_SURFACE -> listOf(ColorRole.SURFACE, ColorRole.SURFACE_CONTAINER_LOW, ColorRole.SURFACE_CONTAINER)
+        ColorRole.SURFACE_VARIANT -> listOf(ColorRole.ON_SURFACE_VARIANT)
+        ColorRole.ON_SURFACE_VARIANT -> listOf(ColorRole.SURFACE_VARIANT, ColorRole.SURFACE_CONTAINER_LOW, ColorRole.SURFACE_CONTAINER)
+        ColorRole.INVERSE_SURFACE -> listOf(ColorRole.INVERSE_ON_SURFACE)
+        ColorRole.INVERSE_ON_SURFACE, ColorRole.INVERSE_PRIMARY -> listOf(ColorRole.INVERSE_SURFACE)
+        ColorRole.ERROR -> listOf(ColorRole.ON_ERROR)
+        ColorRole.ON_ERROR -> listOf(ColorRole.ERROR)
+        ColorRole.ERROR_CONTAINER -> listOf(ColorRole.ON_ERROR_CONTAINER)
+        ColorRole.ON_ERROR_CONTAINER -> listOf(ColorRole.ERROR_CONTAINER)
+        ColorRole.BOTTOM_NAVIGATION_BACKGROUND -> listOf(ColorRole.ON_SURFACE, ColorRole.ON_SURFACE_VARIANT)
         else -> emptyList()
     }
-    val contrastIsLow = foregroundRoles.any { foregroundRole ->
-        val foreground = colorOverrides[foregroundRole]?.let(::Color)
-            ?: MaterialTheme.colorScheme.colorOf(foregroundRole)
-        contrastRatio(foreground, current) < MIN_TEXT_CONTRAST
+    val contrastIsLow = contrastRoles.any { partnerRole ->
+        val originalPartner = colorOverrides[partnerRole]?.let(::Color)
+            ?: MaterialTheme.colorScheme.colorOf(partnerRole)
+        val automaticContent = role == ColorRole.BOTTOM_NAVIGATION_BACKGROUND ||
+            (role in setOf(ColorRole.PRIMARY_CONTAINER, ColorRole.TERTIARY_CONTAINER) &&
+                partnerRole !in colorOverrides)
+        if (automaticContent) {
+            val background = colorOverrides[ColorRole.BACKGROUND]?.let(::Color)
+                ?: MaterialTheme.colorScheme.background
+            val visibleContainer = current.compositeOver(background)
+            contrastRatio(automaticContainerContent(visibleContainer, originalPartner), visibleContainer) < MIN_TEXT_CONTRAST
+        } else {
+            contrastRatio(originalPartner, current) < MIN_TEXT_CONTRAST
+        }
     }
     val maxContentHeight = minOf(
         VdvoemSizes.sheetMax,
         (LocalConfiguration.current.screenHeightDp.dp - VdvoemSizes.colorDialogFixedVerticalSpace)
             .coerceAtLeast(VdvoemSizes.colorDialogMinContentHeight)
     )
+    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
 
     fun applyHsv(h: Float, s: Float, v: Float) {
         hue = h
@@ -909,21 +1073,13 @@ private fun ColorPickerDialog(
     fun applyColor(color: Color) {
         val selectedHsv = FloatArray(3)
         android.graphics.Color.colorToHSV(color.toArgb(), selectedHsv)
+        alpha = color.alpha
         applyHsv(selectedHsv[0], selectedHsv[1] * 100f, selectedHsv[2] * 100f)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (quickLabel) role.quickLabelRes() else role.labelRes())) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = maxContentHeight)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-            ) {
+    val comparison: @Composable (Modifier) -> Unit = { comparisonModifier ->
                 Row(
+                    modifier = comparisonModifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
                 ) {
@@ -935,43 +1091,89 @@ private fun ColorPickerDialog(
                     )
                     ColorSwatchWithCaption(color = current, caption = stringResource(R.string.appearance_after))
                 }
-                if (contrastIsLow) {
-                    Text(
-                        text = stringResource(R.string.appearance_low_contrast_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+    }
+    val tools: @Composable (Modifier) -> Unit = { toolsModifier ->
+                BoxWithConstraints(modifier = toolsModifier) {
+                    // Leave a gesture area outside the palette in short windows.
+                    val paletteHeight = minOf(
+                        VdvoemSizes.colorPaletteHeight,
+                        (maxHeight - VdvoemSizes.minimumTouchTarget)
+                            .coerceAtLeast(VdvoemSizes.minimumTouchTarget)
                     )
-                }
-                Text(
-                    text = stringResource(R.string.appearance_picker_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                SavedColorClipboard(
-                    currentColor = current,
-                    colors = colorClipboard,
-                    onColorSelected = ::applyColor
-                )
-                HueWheelPicker(hue = hue, saturation = saturation, brightness = brightness) { newHue ->
-                    applyHsv(newHue, saturation, brightness)
-                }
-                SaturationBrightnessPalette(
-                    hue = hue,
-                    saturation = saturation,
-                    brightness = brightness,
-                    onSelectionChange = { newSaturation, newBrightness ->
-                        applyHsv(hue, newSaturation, newBrightness)
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = VdvoemSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                    ) {
+                        HueWheelPicker(hue = hue, saturation = saturation, brightness = brightness) { newHue ->
+                            applyHsv(newHue, saturation, brightness)
+                        }
+                        SaturationBrightnessPalette(
+                            hue = hue,
+                            saturation = saturation,
+                            brightness = brightness,
+                            paletteHeight = paletteHeight,
+                            onSelectionChange = { newSaturation, newBrightness ->
+                                applyHsv(hue, newSaturation, newBrightness)
+                            }
+                        )
+                        if (colorClipboard.isNotEmpty()) {
+                            SavedColorClipboard(
+                                currentColor = current,
+                                colors = colorClipboard,
+                                onColorSelected = ::applyColor
+                            )
+                        }
+                        if (contrastIsLow) {
+                            Text(
+                                text = stringResource(R.string.appearance_low_contrast_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
-                )
+                }
+    }
+    AlertDialog(
+        modifier = Modifier
+            .padding(horizontal = VdvoemSpacing.lg)
+            .widthIn(max = VdvoemSizes.sheetMax)
+            .fillMaxWidth(),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (quickLabel) role.quickLabelRes() else role.labelRes())) },
+        text = {
+            if (landscape) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(maxContentHeight),
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                ) {
+                    comparison(Modifier.weight(1f))
+                    tools(Modifier.weight(1.5f).fillMaxHeight())
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().height(maxContentHeight),
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                ) {
+                    comparison(Modifier)
+                    tools(Modifier.weight(1f))
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(current) }) {
+            TextButton(onClick = {
+                onConfirm(
+                    Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation / 100f, brightness / 100f)))
+                        .copy(alpha = alpha)
+                )
+            }) {
                 Text(stringResource(R.string.appearance_ok))
             }
         },
         dismissButton = {
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.End) {
                 if (hasOverride) {
                     TextButton(onClick = onReset) {
                         Text(stringResource(R.string.appearance_reset_role))
@@ -992,31 +1194,12 @@ private fun SavedColorClipboard(
     onColorSelected: (Color) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    LazyRow(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = stringResource(R.string.appearance_color_clipboard_title),
-            style = MaterialTheme.typography.titleSmall
-        )
-        Text(
-            text = stringResource(R.string.appearance_color_clipboard_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (colors.isEmpty()) {
-            Text(
-                text = stringResource(R.string.appearance_color_clipboard_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                itemsIndexed(colors, key = { index, color -> "$index-$color" }) { index, argb ->
+        itemsIndexed(colors, key = { index, color -> "$index-$color" }) { index, argb ->
                     val color = Color(argb.toInt())
                     val selected = color.toArgb() == currentColor.toArgb()
                     val hsv = FloatArray(3).also {
@@ -1066,15 +1249,23 @@ private fun SavedColorClipboard(
                             }
                         }
                     }
-                }
-            }
         }
     }
 }
 
 @Composable
 private fun ColorSwatchWithCaption(color: Color, caption: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
+    val colorState = stringResource(
+        R.string.appearance_picker_state,
+        hsv[0].roundToInt(),
+        (hsv[1] * 100f).roundToInt(),
+        (hsv[2] * 100f).roundToInt()
+    )
+    Column(
+        modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = colorState },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Box(
             modifier = Modifier
                 .size(VdvoemSizes.avatarMd)
@@ -1084,7 +1275,7 @@ private fun ColorSwatchWithCaption(color: Color, caption: String) {
         )
         Text(
             text = caption,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -1116,6 +1307,11 @@ private fun HueWheelPicker(
     val outlineColor = MaterialTheme.colorScheme.outline
     val ringWidth = VdvoemSizes.iconLg
     val borderWidth = VdvoemSizes.borderThin
+    val density = LocalDensity.current
+    val ringWidthPx = with(density) { ringWidth.toPx() }
+    val ringTouchRadiusPx = with(density) {
+        maxOf(ringWidth, VdvoemSizes.minimumTouchTarget).toPx() / 2f
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1126,7 +1322,11 @@ private fun HueWheelPicker(
         androidx.compose.foundation.Canvas(
             modifier = Modifier
                 .size(VdvoemSizes.colorWheel)
-                .pointerColorSelection { position, inputSize ->
+                .pointerColorSelection(captureDragAt = { position, inputSize ->
+                    val center = Offset(inputSize.width / 2f, inputSize.height / 2f)
+                    val radius = minOf(inputSize.width, inputSize.height) / 2f - ringWidthPx / 2f
+                    abs((position - center).getDistance() - radius) <= ringTouchRadiusPx
+                }) { position, inputSize ->
                     val dx = position.x - inputSize.width / 2f
                     val dy = position.y - inputSize.height / 2f
                     val degrees = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
@@ -1187,6 +1387,7 @@ private fun SaturationBrightnessPalette(
     hue: Float,
     saturation: Float,
     brightness: Float,
+    paletteHeight: Dp = VdvoemSizes.colorPaletteHeight,
     onSelectionChange: (Float, Float) -> Unit
 ) {
     val label = stringResource(R.string.appearance_picker_palette)
@@ -1213,13 +1414,12 @@ private fun SaturationBrightnessPalette(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
         androidx.compose.foundation.Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(VdvoemSizes.colorPaletteHeight)
+                .height(paletteHeight)
                 .clip(paletteShape)
-                .pointerColorSelection { position, inputSize ->
+                .pointerColorSelection(captureVerticalDrags = true) { position, inputSize ->
                     onSelectionChangeState.value(
                         (position.x / inputSize.width * 100f).coerceIn(0f, 100f),
                         (100f - position.y / inputSize.height * 100f).coerceIn(0f, 100f)
@@ -1254,11 +1454,12 @@ private fun SaturationBrightnessPalette(
                 color = outlineColor,
                 style = Stroke(width = borderWidth.toPx())
             )
-            val selector = Offset(
-                x = size.width * saturation / 100f,
-                y = size.height * (1f - brightness / 100f)
-            )
             val radius = selectorRadius.toPx()
+            val inset = (radius + borderWidth.toPx()).coerceAtMost(size.minDimension / 2f)
+            val selector = Offset(
+                x = (size.width * saturation / 100f).coerceIn(inset, size.width - inset),
+                y = (size.height * (1f - brightness / 100f)).coerceIn(inset, size.height - inset)
+            )
             drawCircle(color = Color.Black, radius = radius + borderWidth.toPx(), center = selector)
             drawCircle(
                 color = Color.White,
@@ -1271,20 +1472,40 @@ private fun SaturationBrightnessPalette(
 }
 
 @Composable
-private fun Modifier.pointerColorSelection(onPosition: (Offset, IntSize) -> Unit): Modifier {
+private fun Modifier.pointerColorSelection(
+    captureVerticalDrags: Boolean = false,
+    captureDragAt: (Offset, IntSize) -> Boolean = { _, _ -> false },
+    onPosition: (Offset, IntSize) -> Unit
+): Modifier {
     val currentOnPosition = rememberUpdatedState(onPosition)
-    return pointerInput(Unit) {
+    val currentCaptureDragAt = rememberUpdatedState(captureDragAt)
+    return pointerInput(captureVerticalDrags) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            if (captureVerticalDrags || currentCaptureDragAt.value(down.position, size)) {
+                // Жест, начатый на кольце или палитре, принадлежит контролу до отпускания.
+                // Пустая середина круга по-прежнему доступна для прокрутки диалога.
+                down.consume()
+                currentOnPosition.value(down.position, size)
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        change.consume()
+                        break
+                    }
+                    currentOnPosition.value(change.position, size)
+                    change.consume()
+                }
+                return@awaitEachGesture
+            }
             var selectingColor = false
             var yieldedToVerticalScroll = false
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
 
-                // The picker is inside a vertically scrolling dialog. Leave vertical drags
-                // unconsumed so the dialog can scroll; taps and horizontal/diagonal drags
-                // still select colors. A tap also supports precise vertical palette selection.
+                // За пределами кольца вертикальный жест прокручивает диалог;
+                // нажатия и горизонтальные жесты по-прежнему выбирают цвет.
                 if (change.isConsumed) {
                     yieldedToVerticalScroll = true
                     break
@@ -1377,7 +1598,7 @@ private fun EditorSliderRow(
             if (overridden && onReset != null) {
                 IconButton(
                     onClick = onReset,
-                    modifier = Modifier.size(VdvoemSizes.roundButton)
+                    modifier = Modifier.size(maxOf(VdvoemSizes.roundButton, VdvoemSizes.minimumTouchTarget))
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
@@ -1468,6 +1689,7 @@ private fun ElevationTokens.baseOf(role: ElevationRole): Dp = when (role) {
     ElevationRole.SHEET -> sheet
 }
 
+@Composable
 private fun ColorScheme.colorOf(role: ColorRole): Color = when (role) {
     ColorRole.PRIMARY -> primary
     ColorRole.ON_PRIMARY -> onPrimary
@@ -1505,6 +1727,7 @@ private fun ColorScheme.colorOf(role: ColorRole): Color = when (role) {
     ColorRole.SURFACE_CONTAINER_HIGHEST -> surfaceContainerHighest
     ColorRole.SURFACE_CONTAINER_LOW -> surfaceContainerLow
     ColorRole.SURFACE_CONTAINER_LOWEST -> surfaceContainerLowest
+    ColorRole.BOTTOM_NAVIGATION_BACKGROUND -> bottomNavigationContainerColor()
 }
 
 // --- Названия ролей (строковые ресурсы ru/en) ---
@@ -1546,6 +1769,7 @@ private fun ColorRole.labelRes(): Int = when (this) {
     ColorRole.SURFACE_CONTAINER_HIGHEST -> R.string.appearance_color_surface_container_highest
     ColorRole.SURFACE_CONTAINER_LOW -> R.string.appearance_color_surface_container_low
     ColorRole.SURFACE_CONTAINER_LOWEST -> R.string.appearance_color_surface_container_lowest
+    ColorRole.BOTTOM_NAVIGATION_BACKGROUND -> R.string.appearance_color_navigation_bar
 }
 
 private fun CornerRole.labelRes(): Int = when (this) {
@@ -1665,7 +1889,7 @@ private fun ColorsOnlyDarkPreview() {
     }
 }
 
-@Preview(name = "Цвета · крупный шрифт", showBackground = true, fontScale = 1.5f, locale = "ru")
+@Preview(name = "Цвета · шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
 @Composable
 private fun ColorsOnlyLargeFontPreview() {
     VdvoemTheme {
@@ -1675,6 +1899,38 @@ private fun ColorsOnlyLargeFontPreview() {
             onBack = {},
             colorsOnly = true
         )
+    }
+}
+
+@Preview(name = "Образец на фоне карточки · светлая", showBackground = true, widthDp = 360, locale = "ru")
+@Composable
+private fun ColorRoleRowLightPreview() {
+    VdvoemTheme(darkTheme = false, dynamicColor = false) {
+        VdvoemCard {
+            ColorRoleRow(
+                role = ColorRole.SURFACE_CONTAINER_LOW,
+                draft = AppearanceSettings(),
+                dark = false,
+                quickLabel = true,
+                onClick = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Образец на фоне карточки · тёмная", showBackground = true, widthDp = 360, locale = "ru")
+@Composable
+private fun ColorRoleRowDarkPreview() {
+    VdvoemTheme(darkTheme = true, dynamicColor = false) {
+        VdvoemCard {
+            ColorRoleRow(
+                role = ColorRole.SURFACE_CONTAINER_LOW,
+                draft = AppearanceSettings(),
+                dark = true,
+                quickLabel = true,
+                onClick = {}
+            )
+        }
     }
 }
 
@@ -1743,6 +1999,24 @@ private fun SavedColorClipboardPreview() {
             colors = listOf(0xFF8E4A5F, 0xFF6EBF1D, 0xFF36618F),
             onColorSelected = {},
             modifier = Modifier.padding(VdvoemSpacing.lg)
+        )
+    }
+}
+
+@Preview(name = "Выбор цвета · узкий экран · шрифт 2×", widthDp = 360, heightDp = 640, fontScale = 2f, locale = "ru")
+@Composable
+private fun ColorPickerDialogLargeFontPreview() {
+    VdvoemTheme {
+        ColorPickerDialog(
+            role = ColorRole.SURFACE_CONTAINER_LOW,
+            quickLabel = true,
+            initial = MaterialTheme.colorScheme.surfaceContainerLow,
+            colorClipboard = emptyList(),
+            colorOverrides = emptyMap(),
+            hasOverride = true,
+            onDismiss = {},
+            onReset = {},
+            onConfirm = {}
         )
     }
 }

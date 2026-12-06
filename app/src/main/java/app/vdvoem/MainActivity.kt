@@ -14,14 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.vdvoem.core.domain.settings.AppSettings
-import app.vdvoem.core.domain.settings.AppSettingsRepository
 import app.vdvoem.core.domain.settings.ThemeMode
 import app.vdvoem.core.sync.RealtimeSync
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import app.vdvoem.ui.VdvoemRoot
+import app.vdvoem.feature.settings.SettingsViewModel
 import app.vdvoem.widget.WidgetRefresher
-import org.koin.compose.koinInject
+import org.koin.androidx.compose.koinViewModel
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 
@@ -37,9 +36,8 @@ class MainActivity : ComponentActivity(), KoinComponent {
         requestNotificationsPermissionIfNeeded()
         enableEdgeToEdge()
         setContent {
-            val settingsRepository: AppSettingsRepository = koinInject()
-            val settings by settingsRepository.settings
-                .collectAsStateWithLifecycle(initialValue = AppSettings())
+            val settingsViewModel: SettingsViewModel = koinViewModel()
+            val settings by settingsViewModel.state.collectAsStateWithLifecycle()
 
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -62,7 +60,7 @@ class MainActivity : ComponentActivity(), KoinComponent {
                 dynamicColor = settings.dynamicColor,
                 appearance = settings.appearance
             ) {
-                VdvoemRoot()
+                VdvoemRoot(settingsViewModel = settingsViewModel)
             }
         }
     }
