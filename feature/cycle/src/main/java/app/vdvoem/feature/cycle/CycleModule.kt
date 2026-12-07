@@ -61,5 +61,5 @@ class CycleModule : AppModule {
 
 val cycleFeatureModule: Module = module {
     single { CycleModule() }
-    viewModel { CycleViewModel(repository = get()) }
+    viewModel { CycleViewModel(repository = get(), pairRepository = get(), savedStateHandle = get()) }
 }

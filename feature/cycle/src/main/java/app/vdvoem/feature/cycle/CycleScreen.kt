@@ -1,11 +1,13 @@
 package app.vdvoem.feature.cycle
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,12 +17,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -30,25 +36,24 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DisplayMode
+import app.vdvoem.core.ui.components.VdvoemDatePickerDialog as DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemModalBottomSheet as ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,10 +64,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.core.domain.cycle.CyclePhase
@@ -72,8 +84,14 @@ import app.vdvoem.core.ui.components.EmptyState
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
+import app.vdvoem.core.ui.components.VdvoemFilterChip as FilterChip
+import app.vdvoem.core.ui.components.VdvoemOutlinedButton as OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemSwitch as Switch
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import java.time.LocalDate
 import java.time.YearMonth
@@ -150,6 +168,16 @@ fun CycleScreen(
             )
         }
 
+        if (state.sheet == null && state.error != null) {
+            item(key = "save-error") {
+                Text(
+                    text = stringResource(state.error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = adaptiveContentColor(MaterialTheme.colorScheme.error)
+                )
+            }
+        }
+
         item(key = "calendar") {
             CycleCalendarCard(
                 month = state.month,
@@ -187,7 +215,8 @@ fun CycleScreen(
             onDismiss = onDismissSheet,
             onStartToday = onStartPeriodToday,
             onEndToday = onEndPeriodToday,
-            onStartAt = onStartPeriodAt
+            onStartAt = onStartPeriodAt,
+            error = state.error
         )
 
         is CycleSheet.Day -> DaySheet(
@@ -196,22 +225,24 @@ fun CycleScreen(
             onDismiss = onDismissSheet,
             onUpdate = onUpdateDraft,
             onSave = onSaveDraft,
-            onClear = onClearDay
+            onClear = onClearDay,
+            error = state.error
         )
 
         null -> Unit
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleHeroCard(hero: CycleHero, modifier: Modifier = Modifier) {
     VdvoemCard(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
         ) {
             hero.phase?.let { phase ->
                 InfoPill(text = phaseLabel(phase), icon = Icons.Filled.Favorite)
@@ -223,10 +254,10 @@ private fun CycleHeroCard(hero: CycleHero, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Spacer(Modifier.height(VdvoemSpacing.md))
+        Spacer(Modifier.height(VdvoemSpacing.sm))
         Text(
             text = heroTitle(hero),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onPrimaryContainer
         )
         Spacer(Modifier.height(VdvoemSpacing.sm))
@@ -235,7 +266,7 @@ private fun CycleHeroCard(hero: CycleHero, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onPrimaryContainer
         )
-        Spacer(Modifier.height(VdvoemSpacing.lg))
+        Spacer(Modifier.height(VdvoemSpacing.md))
         LinearProgressIndicator(
             progress = { hero.progress },
             modifier = Modifier.fillMaxWidth(),
@@ -243,7 +274,7 @@ private fun CycleHeroCard(hero: CycleHero, modifier: Modifier = Modifier) {
             trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
         )
         hero.ovulationDate?.let { date ->
-            Spacer(Modifier.height(VdvoemSpacing.md))
+            Spacer(Modifier.height(VdvoemSpacing.sm))
             Text(
                 text = stringResource(R.string.cycle_ovulation_on, Dates.format(date)),
                 style = MaterialTheme.typography.bodySmall,
@@ -253,6 +284,7 @@ private fun CycleHeroCard(hero: CycleHero, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleActions(
     onPeriod: () -> Unit,
@@ -269,35 +301,47 @@ private fun CycleActions(
             Spacer(Modifier.width(VdvoemSpacing.sm))
             Text(stringResource(R.string.cycle_action_period))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
-            OutlinedButton(
-                onClick = onSymptoms,
-                modifier = Modifier.weight(1f)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val minActionWidth = VdvoemSizes.touchTarget * 2 + VdvoemSpacing.xxl
+            val columns = if (
+                maxWidth / LocalDensity.current.fontScale >= minActionWidth * 2 + VdvoemSpacing.sm
+            ) 2 else 1
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                maxItemsInEachRow = columns
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    modifier = Modifier.size(VdvoemSizes.iconMd)
-                )
-                Spacer(Modifier.width(VdvoemSpacing.xs))
-                Text(stringResource(R.string.cycle_action_symptoms), maxLines = 1)
-            }
-            OutlinedButton(
-                onClick = onNote,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Edit,
-                    contentDescription = null,
-                    modifier = Modifier.size(VdvoemSizes.iconMd)
-                )
-                Spacer(Modifier.width(VdvoemSpacing.xs))
-                Text(stringResource(R.string.cycle_action_note), maxLines = 1)
+                OutlinedButton(
+                    onClick = onSymptoms,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = null,
+                        modifier = Modifier.size(VdvoemSizes.iconMd)
+                    )
+                    Spacer(Modifier.width(VdvoemSpacing.xs))
+                    Text(stringResource(R.string.cycle_action_symptoms))
+                }
+                OutlinedButton(
+                    onClick = onNote,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(VdvoemSizes.iconMd)
+                    )
+                    Spacer(Modifier.width(VdvoemSpacing.xs))
+                    Text(stringResource(R.string.cycle_action_note))
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleCalendarCard(
     month: YearMonth,
@@ -350,7 +394,10 @@ private fun CycleCalendarCard(
             }
         }
         Spacer(Modifier.height(VdvoemSpacing.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
             LegendItem(
                 color = MaterialTheme.colorScheme.primary,
                 label = stringResource(R.string.cycle_legend_period)
@@ -403,11 +450,24 @@ private fun DayCell(mark: CycleDayMark, onClick: () -> Unit) {
         mark.fertile -> MaterialTheme.colorScheme.onSecondaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val dateDescription = Dates.format(mark.date)
+    val dayState = listOfNotNull(
+        if (mark.isToday) stringResource(R.string.cycle_sheet_day_today) else null,
+        if (mark.period) stringResource(R.string.cycle_legend_period) else null,
+        if (mark.forecast) stringResource(R.string.cycle_legend_forecast) else null,
+        if (mark.ovulation) stringResource(R.string.cycle_legend_ovulation) else null,
+        if (mark.fertile) stringResource(R.string.cycle_day_fertile) else null,
+        if (mark.hasRecord) stringResource(R.string.cycle_day_has_record) else null
+    ).joinToString(", ")
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(VdvoemSizes.touchTarget)
-            .clickable(onClick = onClick),
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = dateDescription
+                if (dayState.isNotEmpty()) stateDescription = dayState
+            },
         contentAlignment = Alignment.Center
     ) {
         if (mark.forecast) {
@@ -424,7 +484,8 @@ private fun DayCell(mark: CycleDayMark, onClick: () -> Unit) {
         }
         Box(
             modifier = Modifier
-                .size(VdvoemSpacing.xxxl)
+                .padding(vertical = VdvoemSpacing.sm)
+                .sizeIn(minWidth = VdvoemSpacing.xxxl, minHeight = VdvoemSpacing.xxxl)
                 .background(container, CircleShape)
                 .then(
                     if (mark.isToday) {
@@ -432,14 +493,17 @@ private fun DayCell(mark: CycleDayMark, onClick: () -> Unit) {
                     } else {
                         Modifier
                     }
-                ),
+                )
+                .padding(VdvoemSpacing.xxs),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = mark.date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelLarge,
                 color = content,
-                fontWeight = if (mark.isToday) FontWeight.Bold else FontWeight.Normal
+                fontWeight = if (mark.isToday) FontWeight.Bold else FontWeight.Normal,
+                softWrap = false,
+                modifier = Modifier.clearAndSetSemantics { }
             )
         }
         if (mark.hasRecord) {
@@ -479,6 +543,7 @@ private fun LegendItem(color: Color, label: String, outlined: Boolean = false) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleHistoryCard(history: List<CycleHistoryItem>, currentDay: Int) {
     VdvoemCard {
@@ -492,11 +557,12 @@ private fun CycleHistoryCard(history: List<CycleHistoryItem>, currentDay: Int) {
             )
         } else {
             history.forEach { item ->
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = VdvoemSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
                 ) {
                     Text(
                         text = pluralStringResource(
@@ -506,7 +572,6 @@ private fun CycleHistoryCard(history: List<CycleHistoryItem>, currentDay: Int) {
                         ),
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Spacer(Modifier.weight(1f))
                     Text(
                         text = stringResource(
                             R.string.cycle_history_range,
@@ -664,13 +729,15 @@ private fun PeriodSheet(
     onDismiss: () -> Unit,
     onStartToday: () -> Unit,
     onEndToday: () -> Unit,
-    onStartAt: (Long) -> Unit
+    onStartAt: (Long) -> Unit,
+    error: Int? = null
 ) {
-    var showPicker by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = VdvoemSpacing.screenHorizontal)
                 .padding(bottom = VdvoemSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
@@ -714,11 +781,22 @@ private fun PeriodSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            error?.let { message ->
+                Text(
+                    text = stringResource(message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = adaptiveContentColor(MaterialTheme.colorScheme.error)
+                )
+            }
         }
     }
 
     if (showPicker) {
-        val pickerState = rememberDatePickerState()
+        val useDateInput = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            LocalDensity.current.fontScale > 1.3f
+        val pickerState = rememberDatePickerState(
+            initialDisplayMode = if (useDateInput) DisplayMode.Input else DisplayMode.Picker
+        )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
             confirmButton = {
@@ -728,7 +806,8 @@ private fun PeriodSheet(
                             showPicker = false
                             onStartAt(millis)
                         }
-                    }
+                    },
+                    enabled = pickerState.selectedDateMillis != null
                 ) {
                     Text(stringResource(R.string.cycle_ok))
                 }
@@ -752,8 +831,10 @@ private fun DaySheet(
     onDismiss: () -> Unit,
     onUpdate: ((CycleDayDraft) -> CycleDayDraft) -> Unit,
     onSave: () -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    error: Int? = null
 ) {
+    var confirmClear by rememberSaveable(draft.date.toEpochDay()) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -763,17 +844,41 @@ private fun DaySheet(
                 .padding(bottom = VdvoemSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+            ) {
                 Text(
                     text = Dates.format(draft.date),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f)
+                    style = MaterialTheme.typography.titleLarge
                 )
                 if (isToday) {
                     InfoPill(text = stringResource(R.string.cycle_sheet_day_today))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+                    .toggleable(
+                        value = draft.period,
+                        role = Role.Switch,
+                        onValueChange = { checked ->
+                            onUpdate { current ->
+                                current.copy(
+                                    period = checked,
+                                    flow = if (checked && current.flow == Flow.NONE) {
+                                        Flow.MEDIUM
+                                    } else {
+                                        current.flow
+                                    }
+                                )
+                            }
+                        }
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = stringResource(R.string.cycle_sheet_period_toggle),
                     style = MaterialTheme.typography.bodyLarge,
@@ -781,18 +886,7 @@ private fun DaySheet(
                 )
                 Switch(
                     checked = draft.period,
-                    onCheckedChange = { checked ->
-                        onUpdate { current ->
-                            current.copy(
-                                period = checked,
-                                flow = if (checked && current.flow == Flow.NONE) {
-                                    Flow.MEDIUM
-                                } else {
-                                    current.flow
-                                }
-                            )
-                        }
-                    }
+                    onCheckedChange = null
                 )
             }
             if (draft.period) {
@@ -861,6 +955,7 @@ private fun DaySheet(
                     { Text(stringResource(R.string.cycle_error_weight)) }
                 } else null,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -871,18 +966,49 @@ private fun DaySheet(
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
+            error?.let { message ->
+                Text(
+                    text = stringResource(message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = adaptiveContentColor(MaterialTheme.colorScheme.error)
+                )
+            }
             OutlinedButton(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.cycle_sheet_save))
             }
             if (draft.hasRecord) {
-                TextButton(onClick = onClear) {
-                    Text(
-                        text = stringResource(R.string.cycle_sheet_clear),
-                        color = MaterialTheme.colorScheme.error
-                    )
+                TextButton(
+                    onClick = { confirmClear = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(text = stringResource(R.string.cycle_sheet_clear))
                 }
             }
         }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.cycle_clear_confirm_title)) },
+            text = { Text(stringResource(R.string.cycle_clear_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        onClear()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.cycle_sheet_clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) {
+                    Text(stringResource(R.string.cycle_sheet_cancel))
+                }
+            }
+        )
     }
 }
 
@@ -978,6 +1104,7 @@ private fun monthLabel(month: YearMonth): String {
 }
 
 @Preview(showBackground = true)
+@Preview(name = "Цикл — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
 @Composable
 private fun CycleHeroPreview() {
     VdvoemTheme {
@@ -986,14 +1113,15 @@ private fun CycleHeroPreview() {
                 hero = CycleHero(
                     hasData = true,
                     periodToday = false,
-                    cycleDay = 18,
-                    daysUntilPeriod = 10,
+                    cycleDay = 32,
+                    daysUntilPeriod = -3,
+                    isLate = true,
                     phase = CyclePhase.LUTEAL,
                     previousLength = 29,
                     averageLength = 29,
                     periodLength = 5,
-                    progress = 0.62f,
-                    ovulationDate = LocalDate.now().minusDays(4)
+                    progress = 1f,
+                    ovulationDate = LocalDate.now().minusDays(18)
                 )
             )
         }
@@ -1001,6 +1129,18 @@ private fun CycleHeroPreview() {
 }
 
 @Preview(showBackground = true)
+@Preview(name = "Действия — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Composable
+private fun CycleActionsPreview() {
+    VdvoemTheme {
+        Column(modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)) {
+            CycleActions(onPeriod = {}, onSymptoms = {}, onNote = {})
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Preview(name = "Календарь — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
 @Composable
 private fun CycleCalendarPreview() {
     VdvoemTheme {
@@ -1027,5 +1167,20 @@ private fun CycleCalendarPreview() {
                 onDayClick = {}
             )
         }
+    }
+}
+
+@Preview(name = "Запись дня — шрифт 2×", showBackground = true, widthDp = 360, heightDp = 740, fontScale = 2f, locale = "ru")
+@Composable
+private fun CycleDaySheetPreview() {
+    VdvoemTheme {
+        DaySheet(
+            draft = CycleDayDraft(date = LocalDate.now(), period = true, hasRecord = true),
+            isToday = true,
+            onDismiss = {},
+            onUpdate = {},
+            onSave = {},
+            onClear = {}
+        )
     }
 }

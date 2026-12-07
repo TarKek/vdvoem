@@ -3,13 +3,16 @@ package app.vdvoem.feature.timetable
 import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.PairRepository
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -68,23 +71,27 @@ data class TimetableUiState(
 class TimetableViewModel(
     private val repository: LessonRepository,
     private val pairRepository: PairRepository,
-    private val todayProvider: () -> LocalDate = LocalDate::now
+    private val todayProvider: () -> LocalDate = LocalDate::now,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     private val initialToday = todayProvider()
-    private val draft = MutableStateFlow<LessonDraft?>(null)
+    private val draft = MutableStateFlow(restoreDraft())
     private val selectedDate = MutableStateFlow(initialToday)
     private val today = MutableStateFlow(initialToday)
     private val _state = MutableStateFlow(
-        TimetableUiState(selectedDate = initialToday, today = initialToday)
+        TimetableUiState(draft = draft.value, selectedDate = initialToday, today = initialToday)
     )
+    private var loadedLessons: List<Lesson>? = null
 
     val state: StateFlow<TimetableUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
             combine(
-                repository.observe(),
+                repository.observe().onEach { lessons ->
+                    loadedLessons = lessons.filter { it.deletedAt == null }
+                },
                 draft,
                 selectedDate,
                 today
@@ -119,11 +126,11 @@ class TimetableViewModel(
      * иначе быстрый тап «другая дата → добавить» создаёт урок со старым weekday.
      */
     fun addLesson(weekday: Int = selectedDate.value.dayOfWeek.value) {
-        draft.value = LessonDraft(weekday = weekday)
+        setDraft(LessonDraft(weekday = weekday))
     }
 
     fun edit(lesson: Lesson) {
-        draft.value = LessonDraft(
+        setDraft(LessonDraft(
             id = lesson.id,
             subject = lesson.subject,
             weekday = lesson.weekday,
@@ -132,37 +139,46 @@ class TimetableViewModel(
             room = lesson.room,
             teacher = lesson.teacher,
             textbookBy = lesson.textbookBy
-        )
+        ))
     }
 
     fun update(transform: (LessonDraft) -> LessonDraft) {
-        draft.value = draft.value?.let(transform)
+        setDraft(draft.value?.let(transform))
     }
 
     fun dismiss() {
-        draft.value = null
+        setDraft(null)
     }
 
     fun save() {
         val current = draft.value ?: return
         val subject = current.subject.trim()
         if (subject.isBlank()) {
-            draft.value = current.copy(error = R.string.timetable_error_subject)
+            setDraft(current.copy(error = R.string.timetable_error_subject))
             return
         }
         val start = Lesson.parseMinute(current.start)
         val end = Lesson.parseMinute(current.end)
         if (start == null || end == null) {
-            draft.value = current.copy(error = R.string.timetable_error_time)
+            setDraft(current.copy(error = R.string.timetable_error_time))
             return
         }
         if (end <= start) {
-            draft.value = current.copy(error = R.string.timetable_error_order)
+            setDraft(current.copy(error = R.string.timetable_error_order))
+            return
+        }
+        if (current.id != null && loadedLessons == null) {
+            setDraft(current.copy(error = R.string.timetable_error_loading))
+            return
+        }
+        val existing = current.id?.let { id -> loadedLessons?.firstOrNull { it.id == id } }
+        if (current.id != null && existing == null) {
+            setDraft(current.copy(error = R.string.timetable_error_missing))
             return
         }
         val lesson = Lesson(
             id = current.id ?: UUID.randomUUID().toString(),
-            pairId = state.value.lessons.firstOrNull { it.id == current.id }?.pairId.orEmpty(),
+            pairId = existing?.pairId.orEmpty(),
             subject = subject,
             weekday = current.weekday.coerceIn(1, 7),
             startMinute = start,
@@ -172,9 +188,15 @@ class TimetableViewModel(
             textbookBy = current.textbookBy.trim()
         )
         viewModelScope.launch {
-            val pairId = lesson.pairId.ifBlank { pairRepository.current()?.id.orEmpty() }
-            repository.save(lesson.copy(pairId = pairId))
-            draft.value = null
+            try {
+                val pairId = lesson.pairId.ifBlank { pairRepository.getOrCreateLocal().id }
+                repository.save(lesson.copy(pairId = pairId))
+                setDraft(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                setDraft(draft.value?.copy(error = R.string.timetable_error_save))
+            }
         }
     }
 
@@ -183,8 +205,49 @@ class TimetableViewModel(
         val id = current.id ?: return
         val existing = state.value.lessons.firstOrNull { it.id == id } ?: return
         viewModelScope.launch {
-            repository.delete(existing)
-            draft.value = null
+            try {
+                repository.delete(existing)
+                setDraft(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                setDraft(draft.value?.copy(error = R.string.timetable_error_save))
+            }
         }
+    }
+
+    private fun restoreDraft(): LessonDraft? {
+        if (savedStateHandle.get<Boolean>("lesson.draft.open") != true) return null
+        return LessonDraft(
+            id = savedStateHandle["lesson.draft.id"],
+            subject = savedStateHandle["lesson.draft.subject"] ?: "",
+            weekday = savedStateHandle["lesson.draft.weekday"] ?: 1,
+            start = savedStateHandle["lesson.draft.start"] ?: "9:00",
+            end = savedStateHandle["lesson.draft.end"] ?: "9:45",
+            room = savedStateHandle["lesson.draft.room"] ?: "",
+            teacher = savedStateHandle["lesson.draft.teacher"] ?: "",
+            textbookBy = savedStateHandle["lesson.draft.textbookBy"] ?: "",
+            error = savedStateHandle["lesson.draft.error"]
+        )
+    }
+
+    private fun setDraft(value: LessonDraft?) {
+        if (value == null) {
+            savedStateHandle.keys().filter { it.startsWith("lesson.draft.") }
+                .forEach { savedStateHandle.remove<Any?>(it) }
+        } else {
+            savedStateHandle["lesson.draft.open"] = true
+            savedStateHandle["lesson.draft.id"] = value.id
+            savedStateHandle["lesson.draft.subject"] = value.subject
+            savedStateHandle["lesson.draft.weekday"] = value.weekday
+            savedStateHandle["lesson.draft.start"] = value.start
+            savedStateHandle["lesson.draft.end"] = value.end
+            savedStateHandle["lesson.draft.room"] = value.room
+            savedStateHandle["lesson.draft.teacher"] = value.teacher
+            savedStateHandle["lesson.draft.textbookBy"] = value.textbookBy
+            savedStateHandle["lesson.draft.error"] = value.error
+        }
+        draft.value = value
+        _state.value = _state.value.copy(draft = value)
     }
 }

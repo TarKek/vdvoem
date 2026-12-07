@@ -2,22 +2,26 @@ package app.vdvoem.feature.wishes
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,26 +34,19 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
+import app.vdvoem.core.ui.components.VdvoemDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import app.vdvoem.core.ui.components.VdvoemSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +61,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,8 +73,15 @@ import app.vdvoem.core.domain.model.Wish
 import app.vdvoem.core.domain.model.WishStatus
 import app.vdvoem.core.ui.components.EmptyState
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemButton as Button
+import app.vdvoem.core.ui.components.VdvoemExtendedFloatingActionButton as ExtendedFloatingActionButton
+import app.vdvoem.core.ui.components.VdvoemFilterChip as FilterChip
+import app.vdvoem.core.ui.components.VdvoemOutlinedButton as OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemSwitch as Switch
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import java.text.NumberFormat
 import java.util.Locale
@@ -242,7 +249,7 @@ fun WishesScreen(
                     modifier = Modifier.size(VdvoemSizes.iconMd)
                 )
             },
-            text = { Text(stringResource(R.string.wishes_fab)) },
+            text = stringResource(R.string.wishes_fab),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(
@@ -338,6 +345,7 @@ private fun SearchField(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WishesControls(
     filter: WishFilter,
@@ -345,17 +353,11 @@ private fun WishesControls(
     sort: WishSort,
     onSortChange: (WishSort) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
-        Text(
-            text = stringResource(R.string.wishes_filter_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+    Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
         ) {
             WishFilter.entries.forEach { item ->
                 FilterChip(
@@ -387,21 +389,22 @@ private fun SortMenuButton(
     onSortChange: (WishSort) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val sortLabel = stringResource(sort.labelRes())
+    val sortDescription = stringResource(R.string.wishes_sort_button, sortLabel)
 
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.semantics { contentDescription = sortDescription },
+            contentPadding = PaddingValues(vertical = VdvoemSpacing.sm)
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.List,
                 contentDescription = null,
                 modifier = Modifier.size(VdvoemSizes.iconMd)
             )
             Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-            Text(
-                text = stringResource(
-                    R.string.wishes_sort_button,
-                    stringResource(sort.labelRes())
-                )
-            )
+            Text(text = sortLabel)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             WishSort.entries.forEach { item ->
@@ -426,6 +429,7 @@ private fun SortMenuButton(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WishCard(
     wish: Wish,
@@ -442,81 +446,78 @@ private fun WishCard(
                 onClick = onEdit
             )
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = wish.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (wish.note.isNotBlank()) {
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.xxs))
-                    Text(
-                        text = wish.note,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-                ) {
-                    wish.priceEstimate?.let { price ->
-                        Text(
-                            text = stringResource(R.string.wishes_price, formatPrice(price)),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    StatusPill(status = wish.status)
-                }
-                if (wish.safePriority != Wish.PRIORITY_NORMAL || wish.surprise) {
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
-                    Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
-                        if (wish.safePriority != Wish.PRIORITY_NORMAL) {
-                            WishPill(
-                                text = stringResource(priorityLabelRes(wish.safePriority)),
-                                container = priorityContainer(wish.safePriority),
-                                content = priorityContent(wish.safePriority)
-                            )
-                        }
-                        if (wish.surprise) {
-                            WishPill(
-                                text = stringResource(R.string.wishes_pill_surprise),
-                                container = MaterialTheme.colorScheme.secondaryContainer,
-                                content = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
-                }
-                if (wish.url.isNotBlank()) {
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
-                    WishLink(url = wish.url)
-                }
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        ) {
+            Text(
+                text = wish.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = editHint,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(top = VdvoemSpacing.xxs)
-                    .size(VdvoemSizes.iconLg)
+                tint = adaptiveContentColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.size(VdvoemSizes.iconMd)
             )
+        }
+
+        if (wish.note.isNotBlank()) {
+            Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
+            Text(
+                text = wish.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            StatusPill(status = wish.status)
+            wish.priceEstimate?.let { price ->
+                Text(
+                    text = stringResource(R.string.wishes_price, formatPrice(price)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
+            }
+            if (wish.safePriority != Wish.PRIORITY_NORMAL) {
+                WishPill(
+                    text = stringResource(priorityLabelRes(wish.safePriority)),
+                    container = priorityContainer(wish.safePriority),
+                    content = priorityContent(wish.safePriority)
+                )
+            }
+            if (wish.surprise) {
+                WishPill(
+                    text = stringResource(R.string.wishes_pill_surprise),
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+
+        if (wish.url.isNotBlank()) {
+            WishLink(url = wish.url)
         }
 
         if (wish.status != WishStatus.DONE) {
             Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
             ) {
                 if (wish.status == WishStatus.WANTED) {
-                    FilledTonalButton(
+                    TextButton(
                         onClick = onMakeGift,
                         contentPadding = PaddingValues(
                             horizontal = VdvoemSpacing.md,
@@ -529,7 +530,6 @@ private fun WishCard(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = onMarkDone) {
                     Icon(
                         imageVector = Icons.Filled.Check,
@@ -591,18 +591,23 @@ private fun WishPill(text: String, container: Color, content: Color) {
 private fun WishLink(url: String) {
     val context = LocalContext.current
     val openLabel = stringResource(R.string.wishes_open_link)
-    Text(
-        text = url,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
-        textDecoration = TextDecoration.Underline,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = VdvoemSizes.touchTarget.coerceAtLeast(VdvoemSizes.minimumTouchTarget))
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = openLabel) { openLink(context, url) }
-    )
+            .clickable(onClickLabel = openLabel, role = Role.Button) { openLink(context, url) },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = url,
+            style = MaterialTheme.typography.bodySmall,
+            color = adaptiveContentColor(MaterialTheme.colorScheme.primary),
+            textDecoration = TextDecoration.Underline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 /** Схему добавляем сами: люди часто вставляют ссылку без `https://`. */
@@ -740,6 +745,7 @@ private fun WishDialog(
 }
 
 /** Приоритет — три чипа: низкий, обычный, высокий. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PriorityPicker(priority: Int, onPriorityChange: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)) {
@@ -748,11 +754,10 @@ private fun PriorityPicker(priority: Int, onPriorityChange: (Int) -> Unit) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
         ) {
             PRIORITY_OPTIONS.forEach { value ->
                 FilterChip(
@@ -769,7 +774,10 @@ private fun PriorityPicker(priority: Int, onPriorityChange: (Int) -> Unit) {
 @Composable
 private fun SurpriseSwitch(surprise: Boolean, onSurpriseChange: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = VdvoemSizes.touchTarget.coerceAtLeast(VdvoemSizes.minimumTouchTarget))
+            .toggleable(value = surprise, role = Role.Switch, onValueChange = onSurpriseChange),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -783,7 +791,8 @@ private fun SurpriseSwitch(surprise: Boolean, onSurpriseChange: (Boolean) -> Uni
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(checked = surprise, onCheckedChange = onSurpriseChange)
+        Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
+        Switch(checked = surprise, onCheckedChange = null)
     }
 }
 
@@ -856,7 +865,13 @@ private const val TAG = "WishesScreen"
 /** Порядок чипов в диалоге: от низкого к высокому. */
 private val PRIORITY_OPTIONS = listOf(Wish.PRIORITY_LOW, Wish.PRIORITY_NORMAL, Wish.PRIORITY_HIGH)
 
-@Preview(showBackground = true)
+@Preview(name = "Светлая", showBackground = true, widthDp = 360, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Тёмная", showBackground = true, widthDp = 360, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Светлая · 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Тёмная · 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+private annotation class WishesPreviewModes
+
+@WishesPreviewModes
 @Composable
 private fun WishesScreenPreview() {
     VdvoemTheme {
@@ -903,7 +918,32 @@ private fun WishesScreenPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@WishesPreviewModes
+@Composable
+private fun WishCardPreview() {
+    VdvoemTheme {
+        Column(modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)) {
+            WishCard(
+                wish = Wish(
+                    id = "1",
+                    pairId = "local",
+                    title = "Беспроводные наушники с шумоподавлением",
+                    note = "Беспроводные, лучше с шумоподавлением",
+                    priceEstimate = 3500,
+                    status = WishStatus.WANTED,
+                    priority = Wish.PRIORITY_HIGH,
+                    url = "https://example.com/headphones",
+                    surprise = true
+                ),
+                onEdit = {},
+                onMarkDone = {},
+                onMakeGift = {}
+            )
+        }
+    }
+}
+
+@WishesPreviewModes
 @Composable
 private fun WishesScreenEmptyPreview() {
     VdvoemTheme {
@@ -922,6 +962,49 @@ private fun WishesScreenEmptyPreview() {
             onDeleteWish = {},
             onMakeGift = {},
             modifier = Modifier
+        )
+    }
+}
+
+@WishesPreviewModes
+@Composable
+private fun WishesControlsPreview() {
+    VdvoemTheme {
+        Column(
+            modifier = Modifier.padding(VdvoemSpacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+        ) {
+            WishesControls(
+                filter = WishFilter.RESERVED,
+                onFilterChange = {},
+                sort = WishSort.PRICE_DESC,
+                onSortChange = {}
+            )
+            PriorityPicker(priority = Wish.PRIORITY_NORMAL, onPriorityChange = {})
+            SurpriseSwitch(surprise = false, onSurpriseChange = {})
+        }
+    }
+}
+
+@WishesPreviewModes
+@Preview(name = "Форма · альбомная · 2×", showBackground = true, widthDp = 780, heightDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Форма · альбомная · тёмная · 2×", showBackground = true, widthDp = 780, heightDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun WishDialogPreview() {
+    VdvoemTheme {
+        WishDialog(
+            wish = Wish(
+                id = "preview",
+                pairId = "local",
+                title = "Беспроводные наушники",
+                note = "Лучше с шумоподавлением",
+                priceEstimate = 3500,
+                priority = Wish.PRIORITY_HIGH,
+                url = "https://example.com/headphones"
+            ),
+            onDismiss = {},
+            onConfirm = { _, _, _, _, _, _ -> },
+            onDelete = {}
         )
     }
 }

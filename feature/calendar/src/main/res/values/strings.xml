@@ -3,7 +3,7 @@
     <string name="calendar_module_title">Календарь</string>
     <string name="calendar_module_description">Общие события, годовщины и напоминания</string>
 
-    <string name="calendar_hero_title">Общие даты и годовщины</string>
+    <string name="calendar_hero_title">Ближайшее событие</string>
     <string name="calendar_hero_next">%1$s · %2$s</string>
     <string name="calendar_hero_empty">Пока пусто — добавьте ближайшую дату, и покажем, сколько дней осталось</string>
     <string name="calendar_add">Добавить событие</string>
@@ -40,6 +40,8 @@
 
     <string name="calendar_dialog_title">Новое событие</string>
     <string name="calendar_dialog_edit_title">Изменить событие</string>
+    <string name="calendar_edit_missing_title">Событие недоступно</string>
+    <string name="calendar_edit_missing_message">Событие удалено или больше не доступно. Закройте редактор и выберите другое.</string>
     <string name="calendar_action_delete">Удалить событие</string>
     <string name="calendar_delete_title">Удалить событие?</string>
     <string name="calendar_delete_message">«%1$s» исчезнет из календаря у обоих. Это нельзя отменить.</string>
@@ -54,6 +56,8 @@
     <string name="calendar_ok">ОК</string>
 
     <string name="calendar_reminder_title">Напоминания</string>
+    <string name="calendar_reminder_off">Выключены</string>
+    <string name="calendar_reminder_setting_description">%1$s: %2$s</string>
     <string name="calendar_reminder_hint">За 7 дней и в день события</string>
     <string name="calendar_reminder_hint_custom">За %1$d дн. и в день события, %2$d:00</string>
     <string name="calendar_reminder_lead_title">Предупредить заранее</string>

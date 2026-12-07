@@ -7,13 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -28,9 +24,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
+import app.vdvoem.core.ui.components.VdvoemSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.vdvoem.core.ui.components.VdvoemTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,11 +37,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -68,12 +61,12 @@ import app.vdvoem.core.sync.SyncController
 import app.vdvoem.core.sync.SyncSettings
 import app.vdvoem.core.sync.SyncStatus
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.appBackgroundColor
 import app.vdvoem.feature.settings.AppearanceEditorScreen
 import app.vdvoem.feature.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.data.HomePreferences
 import app.vdvoem.feature.store.StoreModule
 import app.vdvoem.feature.store.StoreScreen
@@ -317,10 +310,12 @@ fun VdvoemRoot(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = appBackgroundColor(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (currentRoute != Routes.APPEARANCE_COLORS) TopAppBar(
+            if (currentRoute != null && currentRoute != Routes.HOME &&
+                currentRoute != Routes.MORE && currentRoute != Routes.APPEARANCE_COLORS
+            ) VdvoemTopAppBar(
                 title = { Text(text = title) },
                 navigationIcon = {
                     when (currentRoute) {
@@ -330,35 +325,6 @@ fun VdvoemRoot(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = stringResource(R.string.action_back)
                                 )
-                            }
-                        }
-                        Routes.HOME -> {
-                            val pairAction = stringResource(R.string.pair_account_action)
-                            val initials = listOfNotNull(
-                                dashboardState.pair?.nameA?.firstOrNull(),
-                                dashboardState.pair?.nameB?.firstOrNull()
-                            ).joinToString("").uppercase().ifEmpty { "?" }
-                            IconButton(
-                                onClick = { pairDialogOpen = true },
-                                modifier = Modifier.semantics { contentDescription = pairAction }
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    border = BorderStroke(
-                                        width = VdvoemSizes.borderThin,
-                                        color = MaterialTheme.colorScheme.outline
-                                    ),
-                                    modifier = Modifier.size(VdvoemSizes.avatarAccount)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = initials.take(2),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -372,7 +338,7 @@ fun VdvoemRoot(
                     colors = vdvoemNavigationBarItemColors(),
                     onClick = { openTab(Routes.HOME) },
                     icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.title_home)) },
-                    label = { Text(stringResource(R.string.title_home), maxLines = 1) },
+                    label = { Text(stringResource(R.string.title_home), minLines = 2, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     alwaysShowLabel = true
                 )
                 bottomModules.forEach { module ->
@@ -385,7 +351,7 @@ fun VdvoemRoot(
                         label = {
                             val labelRes = module.manifest.shortTitleRes
                                 .takeIf { it != 0 } ?: module.manifest.titleRes
-                            Text(stringResource(labelRes), maxLines = 1)
+                            Text(stringResource(labelRes), minLines = 2, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         },
                         alwaysShowLabel = true
                     )
@@ -402,7 +368,7 @@ fun VdvoemRoot(
                             contentDescription = stringResource(R.string.more_title)
                         )
                     },
-                    label = { Text(stringResource(R.string.more_title), maxLines = 1) },
+                    label = { Text(stringResource(R.string.more_title), minLines = 2, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     alwaysShowLabel = true
                 )
             }

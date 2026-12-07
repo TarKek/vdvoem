@@ -30,12 +30,12 @@ class RoomCycleRepository(
         settingsDao.observeAllIncludingDeleted().map { list -> list.map { it.toDomain() } }
 
     override suspend fun saveDay(day: CycleDay) {
-        dayDao.upsert(day.toEntity())
+        dayDao.upsertLocal(day.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 
     override suspend fun saveSettings(settings: CycleSettings) {
-        settingsDao.upsert(settings.toEntity())
+        settingsDao.upsertLocal(settings.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 }

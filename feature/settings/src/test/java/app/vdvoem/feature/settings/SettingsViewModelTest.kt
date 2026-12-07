@@ -64,6 +64,8 @@ class SettingsViewModelTest {
         runCurrent()
 
         viewModel.setThemeMode(ThemeMode.DARK)
+        viewModel.updateAppearance { it.copy(monochromeControls = false) }
+        viewModel.updateAppearance { it.copy(roundedBottomNavigation = false) }
         viewModel.updateAppearance {
             it.copy(darkColors = darkColors)
         }
@@ -72,6 +74,8 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.DARK, expected.themeMode)
         assertEquals(lightColors, expected.appearance.lightColors)
         assertEquals(darkColors, expected.appearance.darkColors)
+        assertFalse(expected.appearance.monochromeControls)
+        assertFalse(expected.appearance.roundedBottomNavigation)
         viewModel.viewModelScope.cancel()
 
         val restored = SettingsViewModel(repository)

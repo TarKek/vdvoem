@@ -12,11 +12,16 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vdvoem.core.domain.settings.ThemeMode
 import app.vdvoem.core.sync.RealtimeSync
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.AdaptiveContainerContent
+import app.vdvoem.core.ui.theme.appBackgroundColor
+import app.vdvoem.core.ui.theme.contrastingContentColor
 import app.vdvoem.ui.VdvoemRoot
 import app.vdvoem.feature.settings.SettingsViewModel
 import app.vdvoem.widget.WidgetRefresher
@@ -45,22 +50,26 @@ class MainActivity : ComponentActivity(), KoinComponent {
                 ThemeMode.DARK -> true
             }
 
-            // Иконки статус-бара и навигации следуют выбранной теме, а не системной:
-            // иначе при светлой теме на тёмном телефоне они остаются белыми и пропадают.
-            val view = LocalView.current
-            SideEffect {
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
-                }
-            }
-
             VdvoemTheme(
                 darkTheme = darkTheme,
                 dynamicColor = settings.dynamicColor,
                 appearance = settings.appearance
             ) {
-                VdvoemRoot(settingsViewModel = settingsViewModel)
+                val view = LocalView.current
+                val background = appBackgroundColor()
+                val darkStatusIcons = contrastingContentColor(background) == Color.Black
+                @Suppress("DEPRECATION")
+                val navigationBackground = Color(window.navigationBarColor).compositeOver(background)
+                val darkNavigationIcons = contrastingContentColor(navigationBackground) == Color.Black
+                SideEffect {
+                    WindowCompat.getInsetsController(window, view).apply {
+                        isAppearanceLightStatusBars = darkStatusIcons
+                        isAppearanceLightNavigationBars = darkNavigationIcons
+                    }
+                }
+                AdaptiveContainerContent(background = appBackgroundColor()) {
+                    VdvoemRoot(settingsViewModel = settingsViewModel)
+                }
             }
         }
     }

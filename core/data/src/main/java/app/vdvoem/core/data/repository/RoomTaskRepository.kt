@@ -19,7 +19,7 @@ class RoomTaskRepository(
         dao.observeAllIncludingDeleted().map { list -> list.map { it.toDomain() } }
 
     override suspend fun save(task: SharedTask) {
-        dao.upsert(task.toEntity())
+        dao.upsertLocal(task.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

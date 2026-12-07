@@ -1,17 +1,21 @@
 package app.vdvoem.feature.store
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Edit
@@ -21,18 +25,19 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import app.vdvoem.core.ui.components.VdvoemSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.core.domain.module.AppModule
@@ -43,6 +48,8 @@ import app.vdvoem.core.domain.module.ModuleScope
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemSwitch as Switch
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
@@ -115,44 +122,28 @@ fun StoreScreen(
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
         item(key = "hero") {
-            VdvoemCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(VdvoemSizes.iconLg)
-                    )
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.md))
-                    Text(
-                        text = stringResource(R.string.store_hero_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                SectionHeader(
+                    title = stringResource(R.string.store_visible_count, visibleCount, available.size),
+                    trailing = {
+                        TextButton(
+                            onClick = { hiddenIds.forEach { onHiddenChange(it, false) } },
+                            enabled = hiddenIds.isNotEmpty()
+                        ) {
+                            Text(stringResource(R.string.store_show_all))
+                        }
+                    }
+                )
                 Text(
                     text = stringResource(R.string.store_hero_text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.size(VdvoemSpacing.md))
-                InfoPill(text = stringResource(R.string.store_visible_count, visibleCount, available.size))
-                Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
                 Text(
                     text = stringResource(R.string.store_order_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.size(VdvoemSpacing.md))
-                Button(
-                    onClick = { hiddenIds.forEach { onHiddenChange(it, false) } },
-                    enabled = hiddenIds.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.store_show_all))
-                }
             }
         }
 
@@ -165,7 +156,7 @@ fun StoreScreen(
 
             item(key = "scope_${scope.name}") {
                 Column(
-                    modifier = Modifier.padding(top = VdvoemSpacing.sm),
+                    modifier = Modifier.padding(top = VdvoemSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
                 ) {
                     SectionHeader(title = stringResource(scope.titleRes()))
@@ -213,6 +204,7 @@ fun StoreScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModuleRow(
     module: AppModule,
@@ -224,7 +216,7 @@ private fun ModuleRow(
     onVisibleChange: (Boolean) -> Unit
 ) {
     VdvoemCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             ModuleIcon(module.icon, muted = !visible)
             Spacer(modifier = Modifier.size(VdvoemSpacing.md))
             Column(
@@ -233,7 +225,7 @@ private fun ModuleRow(
             ) {
                 Text(
                     text = stringResource(module.manifest.titleRes),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (visible) {
                         MaterialTheme.colorScheme.onSurface
@@ -247,6 +239,31 @@ private fun ModuleRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = VdvoemSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
+        ) {
+            // На узком экране стрелки переносятся целиком: подпись переключателя не сжимается.
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+                    .clip(MaterialTheme.shapes.small)
+                    .toggleable(value = visible, role = Role.Switch, onValueChange = onVisibleChange),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.store_visibility_toggle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = visible, onCheckedChange = null)
+            }
             // Переставлять можно только показанные модули: скрытые в порядке не участвуют.
             if (visible) {
                 MoveButtons(
@@ -256,19 +273,6 @@ private fun ModuleRow(
                     onMoveDown = onMoveDown
                 )
             }
-        }
-        Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.store_visibility_toggle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Switch(checked = visible, onCheckedChange = onVisibleChange)
         }
     }
 }
@@ -281,11 +285,11 @@ private fun MoveButtons(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.Center) {
+    Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)) {
         IconButton(
             onClick = onMoveUp,
             enabled = canMoveUp,
-            modifier = Modifier.size(VdvoemSizes.avatarSm)
+            modifier = Modifier.size(VdvoemSizes.touchTarget.coerceAtLeast(VdvoemSizes.minimumTouchTarget))
         ) {
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowUp,
@@ -300,7 +304,7 @@ private fun MoveButtons(
         IconButton(
             onClick = onMoveDown,
             enabled = canMoveDown,
-            modifier = Modifier.size(VdvoemSizes.avatarSm)
+            modifier = Modifier.size(VdvoemSizes.touchTarget.coerceAtLeast(VdvoemSizes.minimumTouchTarget))
         ) {
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,
@@ -317,8 +321,8 @@ private fun MoveButtons(
 
 @Composable
 private fun PlannedModuleRow(planned: PlannedModule) {
-    VdvoemCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.padding(vertical = VdvoemSpacing.sm)) {
+        Row(verticalAlignment = Alignment.Top) {
             ModuleIcon(planned.icon, muted = true)
             Spacer(modifier = Modifier.size(VdvoemSpacing.md))
             Column(
@@ -337,8 +341,6 @@ private fun PlannedModuleRow(planned: PlannedModule) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-            InfoPill(text = stringResource(R.string.store_soon_badge))
         }
     }
 }
@@ -346,16 +348,18 @@ private fun PlannedModuleRow(planned: PlannedModule) {
 @Composable
 private fun ModuleIcon(icon: ImageVector, muted: Boolean = false) {
     Surface(
-        shape = CircleShape,
-        color = if (muted) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.size(VdvoemSizes.avatarMd)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(VdvoemSpacing.sm + VdvoemSpacing.xxs)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(VdvoemSizes.iconLg)
+            )
+        }
     }
 }
 
@@ -450,6 +454,8 @@ private val previewRegistry = ModuleRegistry(
 )
 
 @Preview(name = "Возможности", showBackground = true, heightDp = 1100)
+@Preview(name = "Возможности · шрифт 2×", showBackground = true, widthDp = 360, heightDp = 1100, fontScale = 2f, locale = "ru")
+@Preview(name = "Возможности · тёмная", showBackground = true, heightDp = 1100, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun StoreScreenPreview() {
     VdvoemTheme {
@@ -472,6 +478,7 @@ private fun MoveButtonsPreview() {
 }
 
 @Preview(name = "Скоро · светлая", showBackground = true, locale = "ru")
+@Preview(name = "Скоро · шрифт 2×", showBackground = true, locale = "ru", widthDp = 360, fontScale = 2f)
 @Preview(name = "Скоро · тёмная", showBackground = true, locale = "ru", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun PlannedModuleRowPreview() {

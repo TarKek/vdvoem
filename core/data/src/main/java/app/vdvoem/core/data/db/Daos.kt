@@ -5,30 +5,143 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import java.util.UUID
+
+/** Общие операции выполняются в транзакции вызывающего DAO, в том числе при первой записи. */
+interface PairOwnerDao {
+    @Query("SELECT * FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun currentPair(): PairEntity?
+
+    @Query("DELETE FROM pair WHERE id <> :id")
+    suspend fun deleteOtherPairs(id: String)
+
+    @Upsert
+    suspend fun upsertPair(pair: PairEntity)
+
+    @Query("UPDATE events SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignEvents(sourceId: String, targetId: String)
+
+    @Query("UPDATE wishes SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignWishes(sourceId: String, targetId: String)
+
+    @Query("UPDATE gifts SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignGifts(sourceId: String, targetId: String)
+
+    @Query("UPDATE pokes SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignPokes(sourceId: String, targetId: String)
+
+    @Query("UPDATE quiz_scores SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignQuizScores(sourceId: String, targetId: String)
+
+    @Query("UPDATE lessons SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignLessons(sourceId: String, targetId: String)
+
+    @Query("UPDATE tasks SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignTasks(sourceId: String, targetId: String)
+
+    @Query("UPDATE cycle_days SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignCycleDays(sourceId: String, targetId: String)
+
+    @Query("UPDATE cycle_settings SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignCycleSettings(sourceId: String, targetId: String)
+
+    @Query("UPDATE diary_entries SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignDiaryEntries(sourceId: String, targetId: String)
+
+    @Query("UPDATE diary_reminders SET pairId = :targetId WHERE pairId = :sourceId")
+    suspend fun reassignDiaryReminders(sourceId: String, targetId: String)
+
+    /** Не фильтруем tombstone и не меняем UUID, даты, полезную нагрузку или версии. */
+    @Transaction
+    suspend fun reassignPairRows(sourceId: String, targetId: String) {
+        if (sourceId == targetId) return
+        reassignEvents(sourceId, targetId)
+        reassignWishes(sourceId, targetId)
+        reassignGifts(sourceId, targetId)
+        reassignPokes(sourceId, targetId)
+        reassignQuizScores(sourceId, targetId)
+        reassignLessons(sourceId, targetId)
+        reassignTasks(sourceId, targetId)
+        reassignCycleDays(sourceId, targetId)
+        reassignCycleSettings(sourceId, targetId)
+        reassignDiaryEntries(sourceId, targetId)
+        reassignDiaryReminders(sourceId, targetId)
+    }
+
+    @Transaction
+    suspend fun repairLocalPairRows(targetId: String) {
+        require(targetId.isNotEmpty() && targetId != "local") { "A stable pair ID is required" }
+        reassignPairRows("local", targetId)
+        reassignPairRows("", targetId)
+    }
+
+    /** Возвращает существующую пару, не создавая профиль при простом открытии приложения. */
+    @Transaction
+    suspend fun currentPairWithRepair(): PairEntity? {
+        val existing = currentPair() ?: return null
+        if (existing.id.isEmpty() || existing.id == "local") return getOrCreateLocalPair()
+        repairLocalPairRows(existing.id)
+        return existing
+    }
+
+    @Transaction
+    suspend fun getOrCreateLocalPair(): PairEntity {
+        val existing = currentPair()
+        val pair = if (existing != null && existing.id.isNotEmpty() && existing.id != "local") {
+            existing
+        } else {
+            val id = UUID.randomUUID().toString()
+            val now = System.currentTimeMillis()
+            val created = existing?.copy(id = id, pairId = id) ?: PairEntity(
+                id = id,
+                pairId = id,
+                nameA = "Я",
+                nameB = "Партнёр",
+                sinceMillis = now,
+                birthdayA = null,
+                birthdayB = null,
+                updatedAt = now
+            )
+            deleteOtherPairs(id)
+            upsertPair(created)
+            created
+        }
+        repairLocalPairRows(pair.id)
+        return pair
+    }
+
+    /** Только прежние sentinel-значения: чужой произвольный pairId сохраняется. */
+    @Transaction
+    suspend fun normalizeLocalPairId(pairId: String): String =
+        if (pairId.isEmpty() || pairId == "local") getOrCreateLocalPair().id else pairId
+}
 
 @Dao
-interface PairDao {
+interface PairDao : PairOwnerDao {
     @Query("SELECT * FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
     fun observe(): Flow<PairEntity?>
 
-    @Query("SELECT * FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1")
-    suspend fun current(): PairEntity?
-
-    @Query("DELETE FROM pair WHERE id <> :id")
-    suspend fun deleteOthers(id: String)
-
-    @Upsert
-    suspend fun upsert(pair: PairEntity)
+    @Transaction
+    suspend fun current(): PairEntity? = currentPairWithRepair()
 
     @Transaction
     suspend fun replace(pair: PairEntity) {
-        deleteOthers(pair.id)
-        upsert(pair)
+        require(pair.deletedAt == null && pair.id.isNotEmpty() && pair.id != "local")
+        deleteOtherPairs(pair.id)
+        upsertPair(pair)
+        repairLocalPairRows(pair.id)
+    }
+
+    @Transaction
+    suspend fun promoteLocalPair(sourceId: String, replacement: PairEntity) {
+        require(replacement.deletedAt == null && replacement.id.isNotEmpty() && replacement.id != "local")
+        reassignPairRows(sourceId, replacement.id)
+        replace(replacement)
     }
 }
 
 @Dao
-interface EventDao {
+interface EventDao : PairOwnerDao {
     @Query("SELECT * FROM events WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY dateMillis ASC")
     fun observeAll(): Flow<List<EventEntity>>
 
@@ -38,12 +151,17 @@ interface EventDao {
     @Upsert
     suspend fun upsert(event: EventEntity)
 
+    @Transaction
+    suspend fun upsertLocal(event: EventEntity) {
+        upsert(event.copy(pairId = normalizeLocalPairId(event.pairId)))
+    }
+
     @Query("UPDATE events SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
-interface WishDao {
+interface WishDao : PairOwnerDao {
     @Query("SELECT * FROM wishes WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<WishEntity>>
 
@@ -54,12 +172,17 @@ interface WishDao {
     @Upsert
     suspend fun upsert(wish: WishEntity)
 
+    @Transaction
+    suspend fun upsertLocal(wish: WishEntity) {
+        upsert(wish.copy(pairId = normalizeLocalPairId(wish.pairId)))
+    }
+
     @Query("UPDATE wishes SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
-interface GiftDao {
+interface GiftDao : PairOwnerDao {
     @Query("SELECT * FROM gifts WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<GiftEntity>>
 
@@ -70,12 +193,17 @@ interface GiftDao {
     @Upsert
     suspend fun upsert(gift: GiftEntity)
 
+    @Transaction
+    suspend fun upsertLocal(gift: GiftEntity) {
+        upsert(gift.copy(pairId = normalizeLocalPairId(gift.pairId)))
+    }
+
     @Query("UPDATE gifts SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
-interface PokeDao {
+interface PokeDao : PairOwnerDao {
     @Query("SELECT * FROM pokes WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<PokeEntity>>
 
@@ -84,10 +212,15 @@ interface PokeDao {
 
     @Upsert
     suspend fun upsert(poke: PokeEntity)
+
+    @Transaction
+    suspend fun upsertLocal(poke: PokeEntity) {
+        upsert(poke.copy(pairId = normalizeLocalPairId(poke.pairId)))
+    }
 }
 
 @Dao
-interface QuizScoreDao {
+interface QuizScoreDao : PairOwnerDao {
     @Query("SELECT * FROM quiz_scores WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY passedAt DESC")
     fun observeAll(): Flow<List<QuizScoreEntity>>
 
@@ -96,10 +229,15 @@ interface QuizScoreDao {
 
     @Upsert
     suspend fun upsert(score: QuizScoreEntity)
+
+    @Transaction
+    suspend fun upsertLocal(score: QuizScoreEntity) {
+        upsert(score.copy(pairId = normalizeLocalPairId(score.pairId)))
+    }
 }
 
 @Dao
-interface LessonDao {
+interface LessonDao : PairOwnerDao {
     @Query("SELECT * FROM lessons WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY weekday, startMinute")
     fun observeAll(): Flow<List<LessonEntity>>
 
@@ -109,12 +247,17 @@ interface LessonDao {
     @Upsert
     suspend fun upsert(lesson: LessonEntity)
 
+    @Transaction
+    suspend fun upsertLocal(lesson: LessonEntity) {
+        upsert(lesson.copy(pairId = normalizeLocalPairId(lesson.pairId)))
+    }
+
     @Query("UPDATE lessons SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
-interface TaskDao {
+interface TaskDao : PairOwnerDao {
     @Query(
         "SELECT * FROM tasks WHERE deletedAt IS NULL " +
             "AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) " +
@@ -129,12 +272,17 @@ interface TaskDao {
     @Upsert
     suspend fun upsert(task: TaskEntity)
 
+    @Transaction
+    suspend fun upsertLocal(task: TaskEntity) {
+        upsert(task.copy(pairId = normalizeLocalPairId(task.pairId)))
+    }
+
     @Query("UPDATE tasks SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
-interface CycleDayDao {
+interface CycleDayDao : PairOwnerDao {
     @Query("SELECT * FROM cycle_days WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY dateMillis ASC")
     fun observeAll(): Flow<List<CycleDayEntity>>
 
@@ -145,12 +293,17 @@ interface CycleDayDao {
     @Upsert
     suspend fun upsert(day: CycleDayEntity)
 
+    @Transaction
+    suspend fun upsertLocal(day: CycleDayEntity) {
+        upsert(day.copy(pairId = normalizeLocalPairId(day.pairId)))
+    }
+
     @Query("UPDATE cycle_days SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
-interface CycleSettingsDao {
+interface CycleSettingsDao : PairOwnerDao {
     @Query("SELECT * FROM cycle_settings WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY updatedAt DESC LIMIT 1")
     fun observe(): Flow<CycleSettingsEntity?>
 
@@ -160,10 +313,15 @@ interface CycleSettingsDao {
 
     @Upsert
     suspend fun upsert(settings: CycleSettingsEntity)
+
+    @Transaction
+    suspend fun upsertLocal(settings: CycleSettingsEntity) {
+        upsert(settings.copy(pairId = normalizeLocalPairId(settings.pairId)))
+    }
 }
 
 @Dao
-interface DiaryDao {
+interface DiaryDao : PairOwnerDao {
     @Query("SELECT * FROM diary_entries WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY dateMillis DESC, updatedAt DESC")
     fun observeAll(): Flow<List<DiaryEntryEntity>>
 
@@ -173,6 +331,11 @@ interface DiaryDao {
 
     @Upsert
     suspend fun upsert(entry: DiaryEntryEntity)
+
+    @Transaction
+    suspend fun upsertLocal(entry: DiaryEntryEntity) {
+        upsert(entry.copy(pairId = normalizeLocalPairId(entry.pairId)))
+    }
 
     @Query("UPDATE diary_entries SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
@@ -185,7 +348,7 @@ interface DiaryDao {
  * выполненные исчезают с экрана. Синку и копии нужен [observeAllIncludingDeleted].
  */
 @Dao
-interface DiaryReminderDao {
+interface DiaryReminderDao : PairOwnerDao {
     @Query("SELECT * FROM diary_reminders WHERE deletedAt IS NULL AND doneAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY remindAt ASC")
     fun observeAll(): Flow<List<DiaryReminderEntity>>
 
@@ -195,6 +358,11 @@ interface DiaryReminderDao {
 
     @Upsert
     suspend fun upsert(reminder: DiaryReminderEntity)
+
+    @Transaction
+    suspend fun upsertLocal(reminder: DiaryReminderEntity) {
+        upsert(reminder.copy(pairId = normalizeLocalPairId(reminder.pairId)))
+    }
 
     @Query("UPDATE diary_reminders SET doneAt = :doneAt, updatedAt = :now WHERE id = :id")
     suspend fun setDone(id: String, doneAt: Long?, now: Long)

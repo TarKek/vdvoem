@@ -49,6 +49,7 @@
     <string name="gifts_search_empty_action">Сбросить поиск</string>
 
     <string name="gifts_sort">Сортировка</string>
+    <string name="gifts_sort_button">Сортировка: %1$s</string>
     <string name="gifts_sort_selected">Выбрано сейчас</string>
     <string name="gifts_sort_newest">Сначала новые</string>
     <string name="gifts_sort_budget">По бюджету</string>
@@ -56,6 +57,7 @@
 
     <string name="gifts_dialog_title">Новый подарок</string>
     <string name="gifts_edit_title">Изменить подарок</string>
+    <string name="gifts_card_edit_hint">Изменить: %1$s</string>
     <string name="gifts_field_title">Название</string>
     <string name="gifts_field_note">Заметка</string>
     <string name="gifts_field_budget">Бюджет, ₽</string>

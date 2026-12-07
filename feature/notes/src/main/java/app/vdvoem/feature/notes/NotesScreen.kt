@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,13 +14,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.core.ui.components.EmptyState
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemExtendedFloatingActionButton as ExtendedFloatingActionButton
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import app.vdvoem.feature.notes.data.Note
 import java.time.Instant
@@ -58,26 +59,25 @@ fun NotesScreen(
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        if (state.isEmpty) {
-            EmptyState(
-                icon = Icons.Filled.Edit,
-                title = stringResource(R.string.notes_empty_title),
-                message = stringResource(R.string.notes_empty_message),
-                actionLabel = stringResource(R.string.notes_add),
-                onAction = onAdd,
-                modifier = Modifier.padding(top = VdvoemSpacing.huge)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = VdvoemSpacing.screenHorizontal,
-                    end = VdvoemSpacing.screenHorizontal,
-                    top = VdvoemSpacing.sm,
-                    bottom = VdvoemSpacing.listBottom
-                ),
-                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-            ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = VdvoemSpacing.screenHorizontal,
+                end = VdvoemSpacing.screenHorizontal,
+                top = VdvoemSpacing.sm,
+                bottom = VdvoemSpacing.listBottom
+            ),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        ) {
+            if (state.isEmpty) {
+                item(key = "empty") {
+                    EmptyState(
+                        icon = Icons.Filled.Edit,
+                        title = stringResource(R.string.notes_empty_title),
+                        message = stringResource(R.string.notes_empty_message)
+                    )
+                }
+            } else {
                 items(state.notes, key = { it.id }) { note ->
                     NoteCard(note = note, onClick = { onEdit(note) })
                 }
@@ -87,7 +87,7 @@ fun NotesScreen(
         ExtendedFloatingActionButton(
             onClick = onAdd,
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.notes_add)) },
+            text = stringResource(R.string.notes_add),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(VdvoemSpacing.screenHorizontal)
@@ -111,11 +111,11 @@ fun NotesScreen(
             title = { Text(stringResource(R.string.notes_delete_confirm_title)) },
             text = { Text(stringResource(R.string.notes_delete_confirm_message)) },
             confirmButton = {
-                TextButton(onClick = onDeleteConfirm) {
-                    Text(
-                        text = stringResource(R.string.notes_delete_confirm_action),
-                        color = MaterialTheme.colorScheme.error
-                    )
+                TextButton(
+                    onClick = onDeleteConfirm,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(text = stringResource(R.string.notes_delete_confirm_action))
                 }
             },
             dismissButton = {
@@ -130,25 +130,13 @@ fun NotesScreen(
 @Composable
 private fun NoteCard(note: Note, onClick: () -> Unit) {
     VdvoemCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = note.title.ifBlank { stringResource(R.string.notes_untitled) },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = formatNoteDate(note.updatedAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = VdvoemSpacing.sm)
-            )
-        }
+        Text(
+            text = note.title.ifBlank { stringResource(R.string.notes_untitled) },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
         if (note.preview.isNotBlank()) {
             Text(
                 text = note.preview,
@@ -159,6 +147,12 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                 modifier = Modifier.padding(top = VdvoemSpacing.xs)
             )
         }
+        Text(
+            text = formatNoteDate(note.updatedAt),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = VdvoemSpacing.sm)
+        )
     }
 }
 
@@ -195,23 +189,27 @@ private fun NoteEditorDialog(
                     value = draft.body,
                     onValueChange = { value -> onUpdate { it.copy(body = value, error = null) } },
                     label = { Text(stringResource(R.string.notes_field_body)) },
-                    minLines = 4,
-                    maxLines = 10,
+                    isError = draft.error == R.string.notes_error_empty,
+                    supportingText = if (draft.error == R.string.notes_error_empty) {
+                        { Text(stringResource(R.string.notes_error_empty)) }
+                    } else null,
+                    minLines = 2,
+                    maxLines = 6,
                     modifier = Modifier.fillMaxWidth()
                 )
-                draft.error?.let { message ->
+                draft.error?.takeUnless { it == R.string.notes_error_empty }?.let { message ->
                     Text(
                         text = stringResource(message),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = adaptiveContentColor(MaterialTheme.colorScheme.error)
                     )
                 }
                 if (draft.id != null) {
-                    TextButton(onClick = onDeleteRequest) {
-                        Text(
-                            text = stringResource(R.string.notes_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
+                    TextButton(
+                        onClick = onDeleteRequest,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text(text = stringResource(R.string.notes_delete))
                     }
                 }
             }
@@ -239,6 +237,8 @@ private val DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.getDefault())
 
 @Preview(showBackground = true)
+@Preview(name = "Заметки — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Preview(name = "Заметки — горизонтально", showBackground = true, widthDp = 740, heightDp = 360, locale = "ru")
 @Composable
 private fun NotesPreview() {
     VdvoemTheme {
@@ -269,6 +269,20 @@ private fun NotesPreview() {
             onDeleteRequest = {},
             onDeleteConfirm = {},
             onDeleteCancel = {}
+        )
+    }
+}
+
+@Preview(name = "Редактор заметки — шрифт 2×", showBackground = true, widthDp = 360, heightDp = 740, fontScale = 2f, locale = "ru")
+@Composable
+private fun NoteEditorPreview() {
+    VdvoemTheme {
+        NoteEditorDialog(
+            draft = NoteDraft(error = R.string.notes_error_empty),
+            onDismiss = {},
+            onUpdate = {},
+            onSave = {},
+            onDeleteRequest = {}
         )
     }
 }

@@ -18,4 +18,7 @@
     <string name="notes_delete_confirm_action">Удалить</string>
     <string name="notes_untitled">Без названия</string>
     <string name="notes_error_empty">Заполни заголовок или текст</string>
+    <string name="notes_error_save">Не удалось сохранить изменения. Попробуй ещё раз.</string>
+    <string name="notes_error_loading">Заметки ещё загружаются. Сохрани изменения чуть позже.</string>
+    <string name="notes_error_missing">Исходная заметка удалена или недоступна. Твои правки остались в черновике.</string>
 </resources>

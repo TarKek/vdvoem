@@ -1,9 +1,11 @@
 package app.vdvoem.feature.gifts
 
-import androidx.compose.foundation.horizontalScroll
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -25,20 +29,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
+import app.vdvoem.core.ui.components.VdvoemDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,8 +59,12 @@ import app.vdvoem.core.ui.components.EmptyState
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemExtendedFloatingActionButton as ExtendedFloatingActionButton
+import app.vdvoem.core.ui.components.VdvoemFilterChip as FilterChip
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import java.text.NumberFormat
 import java.util.Locale
@@ -77,8 +82,9 @@ fun GiftsScreen(
     onSetBudget: (Long?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingGift by remember { mutableStateOf<Gift?>(null) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var editingGiftId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingGift = (state.ideas + state.bought + state.given).firstOrNull { it.id == editingGiftId }
     var deletingGift by remember { mutableStateOf<Gift?>(null) }
     val ideasTitle = stringResource(R.string.gifts_section_ideas)
     val ideasCaption = stringResource(R.string.gifts_section_ideas_caption)
@@ -124,7 +130,7 @@ fun GiftsScreen(
 
             if (state.hasGifts) {
                 item(key = "search") {
-                    SearchAndSortRow(
+                    GiftControls(
                         query = state.query,
                         onQueryChange = onQueryChange,
                         onResetQuery = onResetQuery,
@@ -163,7 +169,7 @@ fun GiftsScreen(
                         caption = ideasCaption,
                         emptyText = ideasEmpty,
                         gifts = state.ideas,
-                        onEdit = { editingGift = it },
+                        onEdit = { editingGiftId = it.id },
                         onSetStatus = onSetStatus,
                         onDeleteRequest = { deletingGift = it }
                     )
@@ -173,7 +179,7 @@ fun GiftsScreen(
                         caption = boughtCaption,
                         emptyText = boughtEmpty,
                         gifts = state.bought,
-                        onEdit = { editingGift = it },
+                        onEdit = { editingGiftId = it.id },
                         onSetStatus = onSetStatus,
                         onDeleteRequest = { deletingGift = it }
                     )
@@ -183,7 +189,7 @@ fun GiftsScreen(
                         caption = givenCaption,
                         emptyText = givenEmpty,
                         gifts = state.given,
-                        onEdit = { editingGift = it },
+                        onEdit = { editingGiftId = it.id },
                         onSetStatus = onSetStatus,
                         onDeleteRequest = { deletingGift = it }
                     )
@@ -200,7 +206,7 @@ fun GiftsScreen(
                     modifier = Modifier.size(VdvoemSizes.iconMd)
                 )
             },
-            text = { Text(stringResource(R.string.gifts_fab)) },
+            text = stringResource(R.string.gifts_fab),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(
@@ -225,10 +231,10 @@ fun GiftsScreen(
     if (editing != null) {
         GiftDialog(
             gift = editing,
-            onDismiss = { editingGift = null },
+            onDismiss = { editingGiftId = null },
             onConfirm = { title, note, budget, status ->
                 onUpdate(editing.id, title, note, budget, status)
-                editingGift = null
+                editingGiftId = null
             }
         )
     }
@@ -262,7 +268,7 @@ private fun GiftBudgetCard(
     onSetBudget: (Long?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
 
     VdvoemCard(modifier = modifier) {
         Row(
@@ -271,7 +277,7 @@ private fun GiftBudgetCard(
         ) {
             Text(
                 text = stringResource(R.string.gifts_budget_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
@@ -294,7 +300,10 @@ private fun GiftBudgetCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-            FilledTonalButton(onClick = { showDialog = true }) {
+            TextButton(
+                onClick = { showDialog = true },
+                contentPadding = PaddingValues(vertical = VdvoemSpacing.sm)
+            ) {
                 Text(
                     text = stringResource(R.string.gifts_budget_set),
                     style = MaterialTheme.typography.labelLarge
@@ -331,7 +340,7 @@ private fun GiftBudgetCard(
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = if (remaining < 0) {
-                    MaterialTheme.colorScheme.error
+                    adaptiveContentColor(MaterialTheme.colorScheme.error)
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
@@ -369,15 +378,22 @@ private fun BudgetDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.gifts_budget_title)) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { input -> if (input.all(Char::isDigit)) text = input },
-                label = { Text(stringResource(R.string.gifts_budget_field)) },
-                suffix = { Text(stringResource(R.string.gifts_currency)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { input -> if (input.all(Char::isDigit)) text = input },
+                    label = { Text(stringResource(R.string.gifts_budget_field)) },
+                    suffix = { Text(stringResource(R.string.gifts_currency)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (current != null) {
+                    TextButton(onClick = onClear) {
+                        Text(stringResource(R.string.gifts_budget_clear))
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(
@@ -386,17 +402,13 @@ private fun BudgetDialog(
             ) { Text(stringResource(R.string.gifts_save)) }
         },
         dismissButton = {
-            if (current == null) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.gifts_cancel)) }
-            } else {
-                TextButton(onClick = onClear) { Text(stringResource(R.string.gifts_budget_clear)) }
-            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.gifts_cancel)) }
         }
     )
 }
 
 @Composable
-private fun SearchAndSortRow(
+private fun GiftControls(
     query: String,
     onQueryChange: (String) -> Unit,
     onResetQuery: () -> Unit,
@@ -405,11 +417,12 @@ private fun SearchAndSortRow(
     modifier: Modifier = Modifier
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
+    val sortLabel = stringResource(sort.labelRes)
+    val sortDescription = stringResource(R.string.gifts_sort_button, sortLabel)
 
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
     ) {
         OutlinedTextField(
             value = query,
@@ -436,16 +449,22 @@ private fun SearchAndSortRow(
             label = { Text(stringResource(R.string.gifts_search_label)) },
             placeholder = { Text(stringResource(R.string.gifts_search_hint)) },
             textStyle = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth()
         )
 
         Box {
-            IconButton(onClick = { showSortMenu = true }) {
+            TextButton(
+                onClick = { showSortMenu = true },
+                modifier = Modifier.semantics { contentDescription = sortDescription },
+                contentPadding = PaddingValues(vertical = VdvoemSpacing.sm)
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.List,
-                    contentDescription = stringResource(R.string.gifts_sort),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    contentDescription = null,
+                    modifier = Modifier.size(VdvoemSizes.iconMd)
                 )
+                Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
+                Text(text = sortLabel)
             }
             DropdownMenu(
                 expanded = showSortMenu,
@@ -521,6 +540,7 @@ private fun LazyListScope.giftSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GiftCard(
     gift: Gift,
@@ -534,61 +554,63 @@ private fun GiftCard(
     // Метка-заглушка не должна дублировать пилюлю «Из желаний».
     val visibleNote = if (gift.note.trim() == NOTE_FROM_WISH) "" else gift.note
     VdvoemCard(onClick = onEdit) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        ) {
             Text(
                 text = gift.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = VdvoemSpacing.sm)
+                modifier = Modifier.weight(1f)
             )
-            InfoPill(text = stringResource(gift.status.labelRes))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.gifts_card_edit_hint, gift.title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(VdvoemSizes.iconMd)
+            )
         }
-
-        if (visibleNote.isNotBlank() || budget != null || fromWish) {
-            Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (fromWish) {
-                    InfoPill(
-                        text = stringResource(R.string.gifts_from_wish),
-                        modifier = Modifier.padding(end = VdvoemSpacing.sm)
-                    )
-                }
-                if (visibleNote.isNotBlank()) {
-                    Text(
-                        text = visibleNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (budget != null) {
-                    Text(
-                        text = formatRubles(budget),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(start = VdvoemSpacing.sm)
-                    )
-                }
+        Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            InfoPill(text = stringResource(gift.status.labelRes))
+            if (fromWish) InfoPill(text = stringResource(R.string.gifts_from_wish))
+            if (budget != null) {
+                Text(
+                    text = formatRubles(budget),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = adaptiveContentColor(MaterialTheme.colorScheme.secondary),
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                )
             }
         }
 
+        if (visibleNote.isNotBlank()) {
+            Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
+            Text(
+                text = visibleNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
         Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
         ) {
             val (actionLabel, nextStatus) = when (gift.status) {
                 GiftStatus.IDEA -> R.string.gifts_action_bought to GiftStatus.BOUGHT
                 GiftStatus.BOUGHT -> R.string.gifts_action_given to GiftStatus.GIVEN
                 GiftStatus.GIVEN -> R.string.gifts_action_to_bought to GiftStatus.BOUGHT
             }
-            FilledTonalButton(
+            TextButton(
                 onClick = { onSetStatus(gift.id, nextStatus) },
                 contentPadding = PaddingValues(
                     horizontal = VdvoemSpacing.md,
@@ -600,8 +622,7 @@ private fun GiftCard(
                     style = MaterialTheme.typography.labelLarge
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(onClick = onDeleteRequest) {
+            IconButton(onClick = onDeleteRequest, modifier = Modifier.align(Alignment.CenterVertically)) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = stringResource(R.string.gifts_delete),
@@ -627,6 +648,7 @@ private val GiftSort.labelRes: Int
     }
 
 /** Один диалог на добавление и правку: `gift == null` — режим создания. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GiftDialog(
     gift: Gift?,
@@ -650,7 +672,10 @@ private fun GiftDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -662,6 +687,8 @@ private fun GiftDialog(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text(stringResource(R.string.gifts_field_note)) },
+                    minLines = 2,
+                    maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -673,39 +700,43 @@ private fun GiftDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    text = stringResource(R.string.gifts_field_status),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-                ) {
-                    GiftStatus.entries.forEach { item ->
-                        FilterChip(
-                            selected = status == item,
-                            onClick = { status = item },
-                            label = { Text(stringResource(item.labelRes)) },
-                            leadingIcon = if (status == item) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(VdvoemSizes.iconSm)
-                                    )
+                // Новый подарок всегда создаётся как идея; выбор статуса доступен при правке.
+                if (gift != null) {
+                    Text(
+                        text = stringResource(R.string.gifts_field_status),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+                    ) {
+                        GiftStatus.entries.forEach { item ->
+                            FilterChip(
+                                selected = status == item,
+                                onClick = { status = item },
+                                label = { Text(stringResource(item.labelRes)) },
+                                leadingIcon = if (status == item) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(VdvoemSizes.iconSm)
+                                        )
+                                    }
+                                } else {
+                                    null
                                 }
-                            } else {
-                                null
-                            }
-                        )
+                            )
+                        }
                     }
+                    Text(
+                        text = stringResource(R.string.gifts_field_status_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = stringResource(R.string.gifts_field_status_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         },
         confirmButton = {
@@ -726,7 +757,13 @@ private fun formatRubles(value: Long): String =
 /** Метка, которую ставит модуль желаний, когда желание превращают в подарок. */
 private const val NOTE_FROM_WISH = "Из желаний"
 
-@Preview(showBackground = true)
+@Preview(name = "Светлая", showBackground = true, widthDp = 360, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Тёмная", showBackground = true, widthDp = 360, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Светлая · 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Тёмная · 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+private annotation class GiftsPreviewModes
+
+@GiftsPreviewModes
 @Composable
 private fun GiftsScreenPreview() {
     VdvoemTheme {
@@ -749,11 +786,14 @@ private fun GiftsScreenPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@GiftsPreviewModes
 @Composable
 private fun GiftBudgetCardPreview() {
     VdvoemTheme {
-        Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
+        Column(
+            modifier = Modifier.padding(VdvoemSpacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+        ) {
             GiftBudgetCard(budget = 50000, spent = 23500, onSetBudget = {})
             GiftBudgetCard(budget = 10000, spent = 12500, onSetBudget = {})
             GiftBudgetCard(budget = null, spent = 0, onSetBudget = {})
@@ -761,15 +801,61 @@ private fun GiftBudgetCardPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@GiftsPreviewModes
 @Composable
 private fun GiftCardPreview() {
     VdvoemTheme {
-        GiftCard(
-            gift = Gift("1", "local", "Сертификат в спа", "Из желаний", 8000),
-            onEdit = {},
-            onSetStatus = { _, _ -> },
-            onDeleteRequest = {}
+        Column(modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)) {
+            GiftCard(
+                gift = Gift("1", "local", "Сертификат на совместный отдых в спа", "Из желаний", 8000),
+                onEdit = {},
+                onSetStatus = { _, _ -> },
+                onDeleteRequest = {}
+            )
+        }
+    }
+}
+
+@GiftsPreviewModes
+@Composable
+private fun GiftControlsPreview() {
+    VdvoemTheme {
+        GiftControls(
+            query = "",
+            onQueryChange = {},
+            onResetQuery = {},
+            sort = GiftSort.BUDGET_DESC,
+            onSortChange = {},
+            modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)
+        )
+    }
+}
+
+@GiftsPreviewModes
+@Preview(name = "Форма · альбомная · 2×", showBackground = true, widthDp = 780, heightDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Форма · альбомная · тёмная · 2×", showBackground = true, widthDp = 780, heightDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun GiftDialogPreview() {
+    VdvoemTheme {
+        GiftDialog(
+            gift = Gift("1", "local", "Сертификат в спа", "На двоих", 8000),
+            onDismiss = {},
+            onConfirm = { _, _, _, _ -> }
+        )
+    }
+}
+
+@GiftsPreviewModes
+@Preview(name = "Бюджет · альбомная · 2×", showBackground = true, widthDp = 780, heightDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Бюджет · альбомная · тёмная · 2×", showBackground = true, widthDp = 780, heightDp = 360, fontScale = 2f, locale = "ru", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun BudgetDialogPreview() {
+    VdvoemTheme {
+        BudgetDialog(
+            current = 50000,
+            onDismiss = {},
+            onConfirm = {},
+            onClear = {}
         )
     }
 }

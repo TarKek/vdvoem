@@ -58,7 +58,8 @@ val tasksFeatureModule: Module = module {
         TasksViewModel(
             repository = get(),
             pairRepository = get(),
-            deviceIdentity = get()
+            deviceIdentity = get(),
+            savedStateHandle = get()
         )
     }
 }

@@ -70,5 +70,5 @@ val notesFeatureModule: Module = module {
         ).build()
     }
     single<NotesRepository> { RoomNotesRepository(dao = get<NotesDatabase>().noteDao()) }
-    viewModel { NotesViewModel(repository = get()) }
+    viewModel { NotesViewModel(repository = get(), savedStateHandle = get()) }
 }

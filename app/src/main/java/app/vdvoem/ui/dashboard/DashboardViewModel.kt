@@ -42,7 +42,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.UUID
 
 internal data class TodayItems<T>(val items: List<T>, val loadFailed: Boolean = false)
 
@@ -276,10 +275,10 @@ class DashboardViewModel(
         val first = nameA.trim().ifEmpty { "Я" }
         val second = nameB.trim().ifEmpty { "Партнёр" }
         viewModelScope.launch {
-            val existing = pairRepository.current()
+            val existing = pairRepository.getOrCreateLocal()
             pairRepository.save(
                 Pair(
-                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    id = existing.id,
                     nameA = first,
                     nameB = second,
                     sinceMillis = sinceMillis,

@@ -5,10 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,27 +35,23 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import app.vdvoem.core.ui.components.VdvoemDatePickerDialog as DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemModalBottomSheet as ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
+import app.vdvoem.core.ui.components.VdvoemSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -65,8 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,13 +86,20 @@ import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.core.domain.time.Dates
 import java.time.LocalDate
 import app.vdvoem.feature.notes.data.Note
-import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemScreenHeading
+import app.vdvoem.core.ui.components.VdvoemCheckbox as Checkbox
+import app.vdvoem.core.ui.components.VdvoemFilledTonalButton as FilledTonalButton
+import app.vdvoem.core.ui.components.VdvoemOutlinedButton as OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemRadioButton as RadioButton
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import app.vdvoem.core.ui.theme.readableContentColor
+import app.vdvoem.core.ui.theme.containerBackgroundColor
 import app.vdvoem.core.domain.cycle.CyclePhase
 import app.vdvoem.core.domain.cycle.CycleStats
 import app.vdvoem.data.CountdownConfig
@@ -189,6 +195,46 @@ fun DashboardScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
+        item(key = "home_heading") {
+            VdvoemScreenHeading(
+                title = stringResource(R.string.title_home),
+                leading = {
+                    val pairAction = stringResource(R.string.pair_account_action)
+                    val initials = listOfNotNull(
+                        pair?.nameA?.trim()?.firstOrNull(),
+                        pair?.nameB?.trim()?.firstOrNull()
+                    ).joinToString("").uppercase()
+                    IconButton(
+                        onClick = onOpenPairEditor,
+                        modifier = Modifier.semantics { contentDescription = pairAction }
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(VdvoemSizes.avatarAccount)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (initials.isEmpty()) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Person,
+                                        contentDescription = null,
+                                        tint = adaptiveContentColor(MaterialTheme.colorScheme.onPrimaryContainer),
+                                        modifier = Modifier.size(VdvoemSizes.iconMd)
+                                    )
+                                } else {
+                                    Text(
+                                        text = initials.take(2),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = adaptiveContentColor(MaterialTheme.colorScheme.onPrimaryContainer)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
         item(key = "pair") {
             PairCard(
                 pair = pair,
@@ -338,7 +384,7 @@ fun DashboardScreen(
     }
 }
 
-/** Большая карточка пары: аватары A и B с сердечком между ними и счётчик дней. */
+/** Компактная карточка пары: имена, дни вместе и два быстрых действия. */
 @Composable
 private fun PairCard(
     pair: Pair?,
@@ -352,165 +398,188 @@ private fun PairCard(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         onClick = onEditPair
     ) {
-        // Кнопка «Сегодня» — поверх правого верхнего угла карточки, рядом с аватарами.
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                AvatarColumn(
-                    letter = pair?.nameA?.firstOrNull()?.uppercase() ?: "?",
-                    name = pair?.nameA ?: stringResource(R.string.pair_field_you)
-                )
-                IconButton(
-                    onClick = onPoke,
-                    modifier = Modifier.padding(horizontal = VdvoemSpacing.sm)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Favorite,
-                        contentDescription = stringResource(R.string.dashboard_poke),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(VdvoemSizes.iconLg)
-                    )
-                }
-                AvatarColumn(
-                    letter = pair?.nameB?.firstOrNull()?.uppercase() ?: "?",
-                    name = pair?.nameB ?: stringResource(R.string.pair_field_partner)
-                )
-            }
-            if (pair != null) {
-                TodayButton(
-                    hasEvents = hasUpcomingEvents,
-                    onClick = onOpenToday,
-                    modifier = Modifier.align(Alignment.TopEnd)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.size(VdvoemSpacing.lg))
-
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
         ) {
-            if (pair == null) {
-                Text(
-                    text = stringResource(R.string.dashboard_hero_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
-                Text(
-                    text = stringResource(R.string.dashboard_hero_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    textAlign = TextAlign.Center
-                )
-            } else {
-                // sinceMillis == 0 бывает у пары, созданной до появления даты начала:
-                // считать «20 772 дня вместе с 1 января 1970» нельзя.
-                val hasSince = pair.sinceMillis > 0
-                if (hasSince) {
-                    val days = Dates.daysUntil(Dates.today(), Dates.toLocalDate(pair.sinceMillis))
-                    Text(
-                        text = days.toString(),
-                        style = MaterialTheme.typography.displayLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = pluralStringResource(R.plurals.dashboard_days_word, days.toInt()),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-                    Text(
-                        text = stringResource(
-                            R.string.dashboard_pair_since,
-                            Dates.format(Dates.toLocalDate(pair.sinceMillis))
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = pairContentColor(alpha = 0.8f),
-                        textAlign = TextAlign.Center
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.dashboard_pair_since_missing),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = pairContentColor(alpha = 0.8f),
-                        textAlign = TextAlign.Center
-                    )
-                }
-                if (!lastPoke.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-                    Text(
-                        text = stringResource(R.string.dashboard_poke_last, lastPoke),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = pairContentColor(alpha = 0.7f),
-                        textAlign = TextAlign.Center
-                    )
-                }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+            ) {
+                PairAvatar(name = pair?.nameA)
+                PairAvatar(name = pair?.nameB)
             }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+            ) {
+                if (pair != null) {
+                    Text(
+                        text = stringResource(R.string.pair_dialog_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = pairContentColor(alpha = 0.8f)
+                    )
+                }
+                Text(
+                    text = if (pair == null) {
+                        stringResource(R.string.dashboard_hero_title)
+                    } else {
+                        stringResource(
+                            R.string.dashboard_pair_names,
+                            pair.nameA.ifBlank { stringResource(R.string.pair_field_you) },
+                            pair.nameB.ifBlank { stringResource(R.string.pair_field_partner) }
+                        )
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = adaptiveContentColor(MaterialTheme.colorScheme.onPrimaryContainer)
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = pairContentColor(alpha = 0.8f),
+                modifier = Modifier.size(VdvoemSizes.iconSm)
+            )
         }
+
+        Spacer(modifier = Modifier.height(VdvoemSpacing.md))
 
         if (pair == null) {
-            Spacer(modifier = Modifier.size(VdvoemSpacing.lg))
-            FilledTonalButton(
-                onClick = onEditPair,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    contentColor = MaterialTheme.colorScheme.primaryContainer
-                )
+            Text(
+                text = stringResource(R.string.dashboard_pair_setup_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = pairContentColor(alpha = 0.8f)
+            )
+            Spacer(modifier = Modifier.height(VdvoemSpacing.md))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Edit,
-                    contentDescription = null,
-                    modifier = Modifier.size(VdvoemSizes.iconSm)
+                FilledTonalButton(
+                    onClick = onEditPair,
+                    modifier = Modifier.weight(1f, fill = false),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        contentColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Text(stringResource(R.string.dashboard_setup_pair))
+                }
+                PairPokeButton(onClick = onPoke)
+            }
+        } else {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val stackActions = maxWidth < VdvoemSizes.widgetWidth * LocalDensity.current.fontScale +
+                    VdvoemSizes.minimumTouchTarget * 2 + VdvoemSpacing.sm
+                if (stackActions) {
+                    Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                        PairDays(pair = pair)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PairPokeButton(onClick = onPoke)
+                            TodayButton(hasEvents = hasUpcomingEvents, onClick = onOpenToday)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                    ) {
+                        PairDays(pair = pair, modifier = Modifier.weight(1f))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PairPokeButton(onClick = onPoke)
+                            TodayButton(hasEvents = hasUpcomingEvents, onClick = onOpenToday)
+                        }
+                    }
+                }
+            }
+            if (!lastPoke.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
+                Text(
+                    text = stringResource(R.string.dashboard_poke_last, lastPoke),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = pairContentColor(alpha = 0.8f)
                 )
-                Spacer(modifier = Modifier.size(VdvoemSpacing.sm))
-                Text(stringResource(R.string.dashboard_setup_pair))
             }
         }
     }
 }
 
 @Composable
-private fun AvatarColumn(letter: String, name: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(VdvoemSizes.avatarLg)
-                .background(
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f),
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
+private fun PairAvatar(name: String?) {
+    Surface(
+        modifier = Modifier.size(VdvoemSizes.avatarSm),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            val letter = name?.trim()?.firstOrNull()?.uppercase()
+            if (letter == null) {
+                Icon(
+                    imageVector = Icons.Filled.Person,
+                    contentDescription = null,
+                    modifier = Modifier.size(VdvoemSizes.iconMd)
+                )
+            } else {
+                Text(
+                    text = letter,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PairDays(pair: Pair, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+    ) {
+        // У старых пар дата может отсутствовать: не считаем дни от 1 января 1970.
+        if (pair.sinceMillis > 0) {
+            val days = Dates.daysUntil(Dates.today(), Dates.toLocalDate(pair.sinceMillis))
             Text(
-                text = letter,
-                style = MaterialTheme.typography.headlineSmall,
+                text = pluralStringResource(R.plurals.dashboard_days_together, days.toInt(), days),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = adaptiveContentColor(MaterialTheme.colorScheme.onPrimaryContainer)
+            )
+            Text(
+                text = stringResource(
+                    R.string.dashboard_pair_since,
+                    Dates.format(Dates.toLocalDate(pair.sinceMillis))
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = pairContentColor(alpha = 0.8f)
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.dashboard_pair_since_missing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = pairContentColor(alpha = 0.8f)
             )
         }
-        Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodySmall,
-            color = pairContentColor(alpha = 0.8f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+    }
+}
+
+@Composable
+private fun PairPokeButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = Icons.Filled.Favorite,
+            contentDescription = stringResource(R.string.dashboard_poke),
+            tint = adaptiveContentColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier.size(VdvoemSizes.iconLg)
         )
     }
 }
 
 /**
- * Круглая кнопка «Сегодня» в углу карточки пары; точка есть только при событии.
+ * Круглая кнопка «Сегодня» рядом с аватарами; точка есть только при событии.
  */
 @Composable
 private fun TodayButton(
@@ -526,7 +595,7 @@ private fun TodayButton(
             append(stringResource(R.string.dashboard_today_cd_events))
         }
     }
-    Box(modifier = modifier.size(VdvoemSizes.touchTarget)) {
+    Box(modifier = modifier.size(VdvoemSizes.touchTarget.coerceAtLeast(VdvoemSizes.minimumTouchTarget))) {
         IconButton(onClick = onClick) {
             Box(
                 modifier = Modifier
@@ -540,7 +609,7 @@ private fun TodayButton(
                 Icon(
                     imageVector = Icons.Filled.DateRange,
                     contentDescription = description,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = adaptiveContentColor(MaterialTheme.colorScheme.onPrimaryContainer),
                     modifier = Modifier.size(VdvoemSizes.iconMd)
                 )
             }
@@ -652,7 +721,7 @@ private fun TodaySheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = stringResource(message),
-                            color = MaterialTheme.colorScheme.error,
+                            color = adaptiveContentColor(MaterialTheme.colorScheme.error),
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = onDismissTaskError) {
@@ -664,7 +733,7 @@ private fun TodaySheet(
                     Text(
                         text = stringResource(R.string.dashboard_today_tasks_load_error),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = adaptiveContentColor(MaterialTheme.colorScheme.error)
                     )
                 } else if (tasks.isEmpty()) {
                     Text(
@@ -684,7 +753,7 @@ private fun TodaySheet(
                     Text(
                         text = stringResource(R.string.dashboard_today_notes_load_error),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = adaptiveContentColor(MaterialTheme.colorScheme.error)
                     )
                 } else if (notes.isEmpty()) {
                     Text(
@@ -752,7 +821,7 @@ private fun TodayTaskRow(task: SharedTask, today: LocalDate, onToggle: () -> Uni
                         Dates.format(date)
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isOverdue) adaptiveContentColor(MaterialTheme.colorScheme.error) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -793,6 +862,55 @@ private fun TodayButtonPreview() {
             Row(modifier = Modifier.padding(VdvoemSpacing.md)) {
                 TodayButton(hasEvents = false, onClick = {})
                 TodayButton(hasEvents = true, onClick = {})
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru", widthDp = 400)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 800, heightDp = 360, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PairCardPreview() {
+    VdvoemTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)) {
+                PairCard(
+                    pair = Pair(
+                        id = "preview",
+                        nameA = "Александра",
+                        nameB = "Константин",
+                        sinceMillis = Dates.startOfDay(LocalDate.of(2024, 2, 14))
+                    ),
+                    lastPoke = null,
+                    hasUpcomingEvents = true,
+                    onEditPair = {},
+                    onPoke = {},
+                    onOpenToday = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru", widthDp = 360)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, fontScale = 2f)
+@Composable
+private fun EmptyPairCardPreview() {
+    VdvoemTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)) {
+                PairCard(
+                    pair = null,
+                    lastPoke = null,
+                    hasUpcomingEvents = false,
+                    onEditPair = {},
+                    onPoke = {},
+                    onOpenToday = {}
+                )
             }
         }
     }
@@ -842,7 +960,7 @@ private fun TodayEventRow(event: TodayEvent) {
         Icon(
             imageVector = if (event.isBirthday) Icons.Filled.Favorite else Icons.Filled.DateRange,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = adaptiveContentColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.size(VdvoemSizes.iconSm)
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -947,7 +1065,7 @@ private fun QuickCard(
     }
 }
 
-/** Сетка виджетов 2 колонки: состав задаёт пользователь, порядок — порядок в списке. */
+/** Число колонок учитывает доступную ширину и масштаб шрифта; порядок задаёт пользователь. */
 @Composable
 private fun WidgetGrid(
     widgets: List<HomeWidget>,
@@ -973,187 +1091,231 @@ private fun WidgetGrid(
     onAddWidget: () -> Unit,
     onConfigure: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
-        widgets.chunked(2).forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
-            ) {
-                row.forEach { widget ->
-                    when (widget.type) {
-                        HomePreferences.WIDGET_COUNTDOWN -> {
-                            val result = resolveCountdown(widget.config, events, pair)
-                            val autoTitle = when (widget.config.target) {
-                                CountdownConfig.TARGET_PAIR ->
-                                    stringResource(R.string.countdown_target_pair)
-                                CountdownConfig.TARGET_BIRTHDAY_A ->
-                                    if (pair != null) stringResource(R.string.countdown_target_birthday, pair.nameA) else null
-                                CountdownConfig.TARGET_BIRTHDAY_B ->
-                                    if (pair != null) stringResource(R.string.countdown_target_birthday, pair.nameB) else null
-                                CountdownConfig.TARGET_EVENT ->
-                                    events.firstOrNull { it.id == widget.config.eventId }?.title
-                                else -> null
-                            }
-                            val title = widget.config.title
-                                ?: result?.eventTitle
-                                ?: autoTitle
-                                ?: stringResource(R.string.widget_countdown_title)
-                            val days = result?.days
-                            WidgetCard(
-                                icon = Icons.Filled.DateRange,
-                                title = title,
-                                value = when {
-                                    days == null -> stringResource(R.string.dashboard_widget_empty)
-                                    days == 0L -> stringResource(R.string.dashboard_today)
-                                    widget.config.isSince -> pluralStringResource(
-                                        R.plurals.dashboard_days_short,
-                                        days.absoluteValue.toInt(),
-                                        days.absoluteValue
-                                    )
-                                    days < 0L -> pluralStringResource(
-                                        R.plurals.widget_days_passed,
-                                        (-days).toInt(),
-                                        -days
-                                    )
-                                    else -> pluralStringResource(
-                                        R.plurals.dashboard_days_short, days.toInt(), days
-                                    )
-                                },
-                                onClick = { onConfigure(widget.id) },
-                                caption = result?.let { countdown ->
-                                    if (widget.config.isSince) {
-                                        stringResource(
-                                            R.string.widget_countdown_since_date,
-                                            Dates.format(countdown.date)
-                                        )
-                                    } else {
-                                        Dates.format(countdown.date)
-                                    }
-                                },
-                                highlight = true,
-                                modifier = Modifier.weight(1f)
-                            )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val minimumCardWidth = (VdvoemSizes.widgetWidth - VdvoemSpacing.sm)
+            .coerceAtLeast(VdvoemSizes.minimumTouchTarget) * LocalDensity.current.fontScale
+        val columns = if (maxWidth >= minimumCardWidth * 2 + VdvoemSpacing.md) 2 else 1
+        // Содержательному превью нужен весь ряд; остальные плитки сохраняют порядок пользователя.
+        val rows = remember(widgets, columns) {
+            buildList<List<HomeWidget>> {
+                val pending = mutableListOf<HomeWidget>()
+                widgets.forEach { widget ->
+                    if (widget.type == HomePreferences.WIDGET_PRODUCTIVITY) {
+                        if (pending.isNotEmpty()) {
+                            add(pending.toList())
+                            pending.clear()
                         }
-                        HomePreferences.WIDGET_EVENT -> WidgetCard(
-                            icon = Icons.Filled.DateRange,
-                            title = stringResource(R.string.dashboard_upcoming_title),
-                            value = pluralStringResource(R.plurals.dashboard_events_count, eventCount, eventCount),
-                            onClick = onOpenCalendar,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomePreferences.WIDGET_WISHES -> WidgetCard(
-                            icon = Icons.Filled.Favorite,
-                            title = stringResource(R.string.dashboard_wishes_card),
-                            value = wishCount.toString(),
-                            onClick = onOpenWishes,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomePreferences.WIDGET_GIFTS -> WidgetCard(
-                            icon = Icons.Filled.ShoppingCart,
-                            title = stringResource(R.string.dashboard_gifts_card),
-                            value = giftCount.toString(),
-                            onClick = onOpenGifts,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomePreferences.WIDGET_TESTS -> WidgetCard(
-                            icon = Icons.Filled.Star,
-                            title = stringResource(R.string.dashboard_tests_card),
-                            value = stringResource(R.string.dashboard_tests_card_subtitle),
-                            onClick = onOpenQuizzes,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomePreferences.WIDGET_TOGETHER -> {
-                            val since = pair?.sinceMillis ?: 0L
-                            val days = if (since > 0L) {
-                                Dates.daysUntil(Dates.today(), Dates.toLocalDate(since))
-                            } else {
-                                0L
-                            }
-                            WidgetCard(
-                                icon = Icons.Filled.Favorite,
-                                title = stringResource(R.string.widget_together_title),
-                                value = if (since > 0L) {
-                                    pluralStringResource(
-                                        R.plurals.dashboard_days_word,
-                                        days.toInt().coerceAtLeast(0),
-                                        days.toInt().coerceAtLeast(0)
-                                    )
-                                } else {
-                                    stringResource(R.string.widget_together_empty)
-                                },
-                                onClick = onOpenPair,
-                                caption = if (since > 0L) {
-                                    stringResource(
-                                        R.string.widget_together_since,
-                                        Dates.format(Dates.toLocalDate(since))
-                                    )
-                                } else {
-                                    null
-                                },
-                                highlight = true,
-                                modifier = Modifier.weight(1f)
-                            )
+                        add(listOf(widget))
+                    } else {
+                        pending.add(widget)
+                        if (pending.size == columns) {
+                            add(pending.toList())
+                            pending.clear()
                         }
-                        HomePreferences.WIDGET_CYCLE -> {
-                            val info = cycleStats?.takeIf { it.lastPeriodStart != null }
-                            val caption = if (info == null) null else {
-                                val until = info.daysUntilNextPeriod ?: 0L
-                                when {
-                                    info.isLate -> stringResource(
-                                        R.string.widget_cycle_late,
-                                        (-until).toInt().coerceAtLeast(1)
-                                    )
-                                    until <= 0L -> stringResource(R.string.widget_cycle_period_now)
-                                    else -> stringResource(
-                                        R.string.widget_cycle_until_short,
-                                        until.toInt()
-                                    )
-                                }
-                            }
-                            WidgetCard(
-                                icon = Icons.Filled.Favorite,
-                                title = stringResource(R.string.widget_cycle_title),
-                                value = when {
-                                    info == null -> stringResource(R.string.widget_cycle_no_data)
-                                    else -> stringResource(R.string.widget_cycle_day, info.currentDay)
-                                },
-                                onClick = onOpenCycle,
-                                caption = caption,
-                                highlight = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        HomePreferences.WIDGET_MODULES -> WidgetCard(
-                            icon = Icons.Filled.Star,
-                            title = stringResource(R.string.dashboard_modules_title),
-                            value = enabledModules.toString(),
-                            onClick = onOpenStore,
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomePreferences.WIDGET_PRODUCTIVITY -> ProductivityWidgetCard(
-                            tasks = activeTasks,
-                            notes = notes,
-                            tasksLoadFailed = tasksLoadFailed,
-                            notesLoadFailed = notesLoadFailed,
-                            onClick = onOpenProductivity,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
-                if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+                if (pending.isNotEmpty()) add(pending.toList())
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
-            WidgetCard(
-                icon = Icons.Filled.Add,
-                title = stringResource(R.string.dashboard_widget_add),
-                titleLines = 2,
-                value = "",
+        Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+                ) {
+                    row.forEach { widget ->
+                        when (widget.type) {
+                            HomePreferences.WIDGET_COUNTDOWN -> {
+                                val result = resolveCountdown(widget.config, events, pair)
+                                val autoTitle = when (widget.config.target) {
+                                    CountdownConfig.TARGET_PAIR ->
+                                        stringResource(R.string.countdown_target_pair)
+                                    CountdownConfig.TARGET_BIRTHDAY_A ->
+                                        if (pair != null) stringResource(R.string.countdown_target_birthday, pair.nameA) else null
+                                    CountdownConfig.TARGET_BIRTHDAY_B ->
+                                        if (pair != null) stringResource(R.string.countdown_target_birthday, pair.nameB) else null
+                                    CountdownConfig.TARGET_EVENT ->
+                                        events.firstOrNull { it.id == widget.config.eventId }?.title
+                                    else -> null
+                                }
+                                val title = widget.config.title
+                                    ?: result?.eventTitle
+                                    ?: autoTitle
+                                    ?: stringResource(R.string.widget_countdown_title)
+                                val days = result?.days
+                                WidgetCard(
+                                    icon = Icons.Filled.DateRange,
+                                    title = title,
+                                    value = when {
+                                        days == null -> stringResource(R.string.dashboard_widget_empty)
+                                        days == 0L -> stringResource(R.string.dashboard_today)
+                                        widget.config.isSince -> pluralStringResource(
+                                            R.plurals.dashboard_days_short,
+                                            days.absoluteValue.toInt(),
+                                            days.absoluteValue
+                                        )
+                                        days < 0L -> pluralStringResource(
+                                            R.plurals.widget_days_passed,
+                                            (-days).toInt(),
+                                            -days
+                                        )
+                                        else -> pluralStringResource(
+                                            R.plurals.dashboard_days_short, days.toInt(), days
+                                        )
+                                    },
+                                    onClick = { onConfigure(widget.id) },
+                                    caption = result?.let { countdown ->
+                                        if (widget.config.isSince) {
+                                            stringResource(
+                                                R.string.widget_countdown_since_date,
+                                                Dates.format(countdown.date)
+                                            )
+                                        } else {
+                                            Dates.format(countdown.date)
+                                        }
+                                    },
+                                    highlight = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            HomePreferences.WIDGET_EVENT -> WidgetCard(
+                                icon = Icons.Filled.DateRange,
+                                title = stringResource(R.string.dashboard_upcoming_title),
+                                value = pluralStringResource(R.plurals.dashboard_events_count, eventCount, eventCount),
+                                onClick = onOpenCalendar,
+                                modifier = Modifier.weight(1f)
+                            )
+                            HomePreferences.WIDGET_WISHES -> WidgetCard(
+                                icon = Icons.Filled.Favorite,
+                                title = stringResource(R.string.dashboard_wishes_card),
+                                value = wishCount.toString(),
+                                onClick = onOpenWishes,
+                                modifier = Modifier.weight(1f)
+                            )
+                            HomePreferences.WIDGET_GIFTS -> WidgetCard(
+                                icon = Icons.Filled.ShoppingCart,
+                                title = stringResource(R.string.dashboard_gifts_card),
+                                value = giftCount.toString(),
+                                onClick = onOpenGifts,
+                                modifier = Modifier.weight(1f)
+                            )
+                            HomePreferences.WIDGET_TESTS -> WidgetCard(
+                                icon = Icons.Filled.Star,
+                                title = stringResource(R.string.dashboard_tests_card),
+                                value = stringResource(R.string.dashboard_tests_card_subtitle),
+                                onClick = onOpenQuizzes,
+                                modifier = Modifier.weight(1f)
+                            )
+                            HomePreferences.WIDGET_TOGETHER -> {
+                                val since = pair?.sinceMillis ?: 0L
+                                val days = if (since > 0L) {
+                                    Dates.daysUntil(Dates.today(), Dates.toLocalDate(since))
+                                } else {
+                                    0L
+                                }
+                                WidgetCard(
+                                    icon = Icons.Filled.Favorite,
+                                    title = stringResource(R.string.widget_together_title),
+                                    value = if (since > 0L) {
+                                        pluralStringResource(
+                                            R.plurals.dashboard_days_word,
+                                            days.toInt().coerceAtLeast(0),
+                                            days.toInt().coerceAtLeast(0)
+                                        )
+                                    } else {
+                                        stringResource(R.string.widget_together_empty)
+                                    },
+                                    onClick = onOpenPair,
+                                    caption = if (since > 0L) {
+                                        stringResource(
+                                            R.string.widget_together_since,
+                                            Dates.format(Dates.toLocalDate(since))
+                                        )
+                                    } else {
+                                        null
+                                    },
+                                    highlight = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            HomePreferences.WIDGET_CYCLE -> {
+                                val info = cycleStats?.takeIf { it.lastPeriodStart != null }
+                                val caption = if (info == null) null else {
+                                    val until = info.daysUntilNextPeriod ?: 0L
+                                    when {
+                                        info.isLate -> stringResource(
+                                            R.string.widget_cycle_late,
+                                            (-until).toInt().coerceAtLeast(1)
+                                        )
+                                        until <= 0L -> stringResource(R.string.widget_cycle_period_now)
+                                        else -> stringResource(
+                                            R.string.widget_cycle_until_short,
+                                            until.toInt()
+                                        )
+                                    }
+                                }
+                                WidgetCard(
+                                    icon = Icons.Filled.Favorite,
+                                    title = stringResource(R.string.widget_cycle_title),
+                                    value = when {
+                                        info == null -> stringResource(R.string.widget_cycle_no_data)
+                                        else -> stringResource(R.string.widget_cycle_day, info.currentDay)
+                                    },
+                                    onClick = onOpenCycle,
+                                    caption = caption,
+                                    highlight = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            HomePreferences.WIDGET_MODULES -> WidgetCard(
+                                icon = Icons.Filled.Star,
+                                title = stringResource(R.string.dashboard_modules_title),
+                                value = enabledModules.toString(),
+                                onClick = onOpenStore,
+                                modifier = Modifier.weight(1f)
+                            )
+                            HomePreferences.WIDGET_PRODUCTIVITY -> ProductivityWidgetCard(
+                                tasks = activeTasks,
+                                notes = notes,
+                                tasksLoadFailed = tasksLoadFailed,
+                                notesLoadFailed = notesLoadFailed,
+                                onClick = onOpenProductivity,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    if (row.size < columns && row.first().type != HomePreferences.WIDGET_PRODUCTIVITY) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            VdvoemCard(
                 onClick = onAddWidget,
-                dashed = true,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.weight(1f))
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(VdvoemSizes.iconMd)
+                    )
+                    Text(
+                        text = stringResource(R.string.dashboard_widget_add),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(VdvoemSizes.iconSm)
+                    )
+                }
+            }
         }
     }
 }
@@ -1197,7 +1359,7 @@ private fun ProductivityWidgetCard(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .widthIn(min = VdvoemSizes.touchTarget)
-            .heightIn(min = maxOf(VdvoemSizes.widgetHeight, VdvoemSizes.touchTarget))
+            .heightIn(min = VdvoemSizes.minimumTouchTarget)
             .semantics(mergeDescendants = true) {}
             .clickable(
                 role = Role.Button,
@@ -1211,10 +1373,8 @@ private fun ProductivityWidgetCard(
         ) {
             Text(
                 text = stringResource(R.string.widget_productivity_title),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Icon(
@@ -1239,7 +1399,7 @@ private fun ProductivityWidgetCard(
                 text = taskPreview,
                 style = MaterialTheme.typography.bodyMedium,
                 color = when {
-                    tasksLoadFailed -> MaterialTheme.colorScheme.error
+                    tasksLoadFailed -> adaptiveContentColor(MaterialTheme.colorScheme.error)
                     task == null -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 },
@@ -1265,7 +1425,7 @@ private fun ProductivityWidgetCard(
                 text = notePreview,
                 style = MaterialTheme.typography.bodyMedium,
                 color = when {
-                    notesLoadFailed -> MaterialTheme.colorScheme.error
+                    notesLoadFailed -> adaptiveContentColor(MaterialTheme.colorScheme.error)
                     note == null -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 },
@@ -1280,14 +1440,15 @@ private fun ProductivityWidgetCard(
 
 @Preview(showBackground = true, locale = "ru", widthDp = 400)
 @Preview(showBackground = true, locale = "ru", widthDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 1.5f)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ProductivityWidgetCardPreview() {
     VdvoemTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            Row(
+            Column(
                 modifier = Modifier.padding(VdvoemSpacing.screenHorizontal),
-                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
             ) {
                 ProductivityWidgetCard(
                     tasks = listOf(SharedTask(id = "preview", title = "Купить продукты")),
@@ -1301,23 +1462,20 @@ private fun ProductivityWidgetCardPreview() {
                         )
                     ),
                     onClick = {},
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 ProductivityWidgetCard(
                     tasks = emptyList(),
                     notes = emptyList(),
                     onClick = {},
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
     }
 }
 
-/**
- * Плитка виджета. Ширину задаёт сетка (вес колонки), высота фиксирована,
- * чтобы ряды не «прыгали» при разном объёме текста.
- */
+/** Плитка виджета: ширину задаёт сетка, высота растёт вместе с текстом. */
 @Composable
 private fun WidgetCard(
     icon: ImageVector,
@@ -1326,53 +1484,66 @@ private fun WidgetCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     caption: String? = null,
-    titleLines: Int = 1,
-    dashed: Boolean = false,
     highlight: Boolean = false
 ) {
     VdvoemCard(
-        containerColor = when {
-            highlight -> MaterialTheme.colorScheme.tertiaryContainer
-            dashed -> MaterialTheme.colorScheme.surfaceContainerLow
-            else -> MaterialTheme.colorScheme.surfaceContainer
+        containerColor = if (highlight) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
         },
         modifier = modifier
-            .height(VdvoemSizes.widgetHeight)
-            .clickable(onClick = onClick)
+            .fillMaxHeight()
+            .heightIn(min = VdvoemSizes.minimumTouchTarget),
+        onClick = onClick
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (highlight) {
-                MaterialTheme.colorScheme.onTertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(VdvoemSizes.iconMd)
-        )
-        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (highlight) {
+                    adaptiveContentColor(MaterialTheme.colorScheme.onTertiaryContainer)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(VdvoemSizes.iconMd)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (highlight) {
+                    adaptiveContentColor(MaterialTheme.colorScheme.onTertiaryContainer)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(VdvoemSizes.iconSm)
+            )
+        }
+        Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
         Text(
             text = title,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = if (highlight) {
-                MaterialTheme.colorScheme.onTertiaryContainer
+                adaptiveContentColor(MaterialTheme.colorScheme.onTertiaryContainer)
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = titleLines,
-            overflow = TextOverflow.Ellipsis
+            }
         )
 
         if (value.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Start,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 color = if (highlight) {
-                    MaterialTheme.colorScheme.onTertiaryContainer
+                    adaptiveContentColor(MaterialTheme.colorScheme.onTertiaryContainer)
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
@@ -1380,14 +1551,13 @@ private fun WidgetCard(
         }
 
         if (!caption.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
             Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 color = if (highlight) {
                     readableContentColor(
-                        background = MaterialTheme.colorScheme.tertiaryContainer.compositeOver(MaterialTheme.colorScheme.background),
+                        background = containerBackgroundColor(),
                         preferred = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f),
                         fallback = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -1399,9 +1569,72 @@ private fun WidgetCard(
     }
 }
 
+@Preview(showBackground = true, locale = "ru", widthDp = 360)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun WidgetCardPreview() {
+    VdvoemTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.padding(VdvoemSpacing.screenHorizontal)) {
+                WidgetCard(
+                    icon = Icons.Filled.Star,
+                    title = stringResource(R.string.dashboard_tests_card),
+                    value = stringResource(R.string.dashboard_tests_card_subtitle),
+                    onClick = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "ru", widthDp = 400, heightDp = 800)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, heightDp = 800, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 360, heightDp = 800, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DashboardScreenPreview() {
+    VdvoemTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            DashboardScreen(
+                modules = emptyList(),
+                pair = Pair(
+                    id = "preview",
+                    nameA = "Александра",
+                    nameB = "Константин",
+                    sinceMillis = Dates.startOfDay(LocalDate.of(2024, 2, 14))
+                ),
+                events = emptyList(),
+                eventCount = 0,
+                wishCount = 0,
+                giftCount = 0,
+                widgets = listOf(
+                    HomeWidget(id = "days", type = HomePreferences.WIDGET_TOGETHER),
+                    HomeWidget(id = "modules", type = HomePreferences.WIDGET_MODULES),
+                    HomeWidget(id = "countdown", type = HomePreferences.WIDGET_COUNTDOWN)
+                ),
+                lastPoke = null,
+                today = LocalDate.of(2026, 12, 7),
+                onWidgetsChange = {},
+                onAddWidget = {},
+                onSendPoke = {},
+                onOpenModule = {},
+                onOpenStore = {},
+                onOpenWishes = {},
+                onOpenGifts = {},
+                onOpenQuizzes = {},
+                onOpenCycle = {},
+                onOpenPairEditor = {},
+                onOpenCalendar = {}
+            )
+        }
+    }
+}
+
 @Composable
 private fun pairContentColor(alpha: Float): Color = readableContentColor(
-    background = MaterialTheme.colorScheme.primaryContainer.compositeOver(MaterialTheme.colorScheme.background),
+    background = containerBackgroundColor(),
     preferred = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = alpha),
     fallback = MaterialTheme.colorScheme.onPrimaryContainer
 )
@@ -1512,41 +1745,52 @@ private fun WidgetPickerSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             widgets.forEachIndexed { index, widget ->
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
                 ) {
-                    Text(
-                        text = "${index + 1}",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.width(VdvoemSizes.iconLg)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                    ) {
                         Text(
-                            text = widgetLabel(widget, events, pair),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
+                            text = "${index + 1}",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.widthIn(min = VdvoemSizes.iconLg)
                         )
-                        Text(
-                            text = widgetDescription(widget.type),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = widgetLabel(widget, events, pair),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = widgetDescription(widget.type),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    IconButton(
-                        onClick = { onChange(widgets.toMutableList().apply { add(index - 1, removeAt(index)) }) },
-                        enabled = index > 0
-                    ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.widget_move_up)) }
-                    IconButton(
-                        onClick = { onChange(widgets.toMutableList().apply { add(index + 1, removeAt(index)) }) },
-                        enabled = index < widgets.lastIndex
-                    ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.widget_move_down)) }
-                    IconButton(
-                        onClick = { onConfigure(widget.id) },
-                        enabled = widget.type == HomePreferences.WIDGET_COUNTDOWN
-                    ) { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.widget_configure)) }
-                    IconButton(onClick = { onChange(widgets.filterNot { it.id == widget.id }) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.widget_remove))
+                    Row(
+                        modifier = Modifier.align(Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+                    ) {
+                        IconButton(
+                            onClick = { onChange(widgets.toMutableList().apply { add(index - 1, removeAt(index)) }) },
+                            enabled = index > 0
+                        ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.widget_move_up)) }
+                        IconButton(
+                            onClick = { onChange(widgets.toMutableList().apply { add(index + 1, removeAt(index)) }) },
+                            enabled = index < widgets.lastIndex
+                        ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.widget_move_down)) }
+                        IconButton(
+                            onClick = { onConfigure(widget.id) },
+                            enabled = widget.type == HomePreferences.WIDGET_COUNTDOWN
+                        ) { Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.widget_configure)) }
+                        IconButton(onClick = { onChange(widgets.filterNot { it.id == widget.id }) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.widget_remove))
+                        }
                     }
                 }
             }
@@ -1860,7 +2104,7 @@ private fun PokeHistorySheet(
                             Icon(
                                 imageVector = Icons.Filled.Favorite,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = adaptiveContentColor(MaterialTheme.colorScheme.primary),
                                 modifier = Modifier.size(VdvoemSizes.iconSm)
                             )
                         }
@@ -1885,21 +2129,24 @@ fun PairDialog(
     onDismiss: () -> Unit,
     onConfirm: (nameA: String, nameB: String, sinceMillis: Long, birthdayA: Long?, birthdayB: Long?) -> Unit
 ) {
-    var nameA by remember { mutableStateOf(pair?.nameA.orEmpty()) }
-    var nameB by remember { mutableStateOf(pair?.nameB.orEmpty()) }
-    var sinceMillis by remember {
+    var nameA by rememberSaveable(pair?.id) { mutableStateOf(pair?.nameA.orEmpty()) }
+    var nameB by rememberSaveable(pair?.id) { mutableStateOf(pair?.nameB.orEmpty()) }
+    var sinceMillis by rememberSaveable(pair?.id) {
         mutableLongStateOf(pair?.sinceMillis ?: Dates.startOfDay(Dates.today()))
     }
-    var birthdayA by remember { mutableStateOf(pair?.birthdayA) }
-    var birthdayB by remember { mutableStateOf(pair?.birthdayB) }
-    var pickerTarget by remember { mutableStateOf<Int?>(null) }
+    var birthdayA by rememberSaveable(pair?.id) { mutableStateOf(pair?.birthdayA) }
+    var birthdayB by rememberSaveable(pair?.id) { mutableStateOf(pair?.birthdayB) }
+    var pickerTarget by rememberSaveable(pair?.id) { mutableStateOf<Int?>(null) }
     val canSave = nameA.isNotBlank() && nameB.isNotBlank()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pair_dialog_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+            ) {
                 OutlinedTextField(
                     value = nameA,
                     onValueChange = { nameA = it },
@@ -1998,6 +2245,29 @@ fun PairDialog(
             }
         }
     ) {
-        DatePicker(state = pickerState)
+        DatePicker(
+            state = pickerState,
+            modifier = Modifier.verticalScroll(rememberScrollState())
+        )
+    }
+}
+
+@Preview(showBackground = true, locale = "ru", widthDp = 400, heightDp = 800)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, heightDp = 800, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 800, heightDp = 360, fontScale = 2f)
+@Composable
+private fun PairDialogPreview() {
+    VdvoemTheme {
+        PairDialog(
+            pair = Pair(
+                id = "preview",
+                nameA = "Александра",
+                nameB = "Константин",
+                sinceMillis = Dates.startOfDay(LocalDate.of(2024, 2, 14))
+            ),
+            onDismiss = {},
+            onConfirm = { _, _, _, _, _ -> }
+        )
     }
 }

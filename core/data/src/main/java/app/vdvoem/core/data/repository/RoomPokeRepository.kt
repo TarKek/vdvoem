@@ -19,7 +19,7 @@ class RoomPokeRepository(
         dao.observeAllIncludingDeleted().map { list -> list.map { it.toDomain() } }
 
     override suspend fun save(poke: Poke) {
-        dao.upsert(poke.toEntity())
+        dao.upsertLocal(poke.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 }

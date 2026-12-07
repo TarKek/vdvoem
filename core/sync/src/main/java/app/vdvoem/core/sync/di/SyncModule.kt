@@ -9,6 +9,7 @@ import app.vdvoem.core.sync.SyncController
 import app.vdvoem.core.sync.SyncDeviceIdentity
 import app.vdvoem.core.sync.SyncEngine
 import app.vdvoem.core.sync.SyncScheduler
+import app.vdvoem.core.sync.SyncScheduling
 import app.vdvoem.core.sync.SyncSettingsStore
 import app.vdvoem.core.sync.SyncStatusHolder
 import org.koin.android.ext.koin.androidContext
@@ -51,7 +52,7 @@ val syncModule: Module = module {
         )
     }
 
-    single { SyncScheduler(context = androidContext()) }
+    single<SyncScheduling> { SyncScheduler(context = androidContext()) }
 
     // «Не отправлено N»: считается по lastPushedAt теми же репозиториями, что у движка.
     single {

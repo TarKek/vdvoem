@@ -19,7 +19,7 @@ class RoomDiaryReminderRepository(
         dao.observeAllIncludingDeleted().map { reminders -> reminders.map { it.toDomain() } }
 
     override suspend fun upsert(reminder: DiaryReminder) {
-        dao.upsert(reminder.toEntity())
+        dao.upsertLocal(reminder.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

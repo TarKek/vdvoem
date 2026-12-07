@@ -27,4 +27,6 @@
     <string name="tasks_error_load">Couldn’t load shared tasks. Please try again.</string>
     <string name="tasks_error_save">Couldn’t save your changes. Check device storage and try again.</string>
     <string name="tasks_error_dismiss">Got it</string>
+    <string name="tasks_error_loading">Tasks are still loading. Save your changes in a moment.</string>
+    <string name="tasks_error_missing">The original task was deleted or is unavailable. Your changes are still in the draft.</string>
 </resources>

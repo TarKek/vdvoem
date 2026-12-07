@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -101,6 +103,10 @@ fun VdvoemTheme(
     )
 
     CompositionLocalProvider(
+        LocalContainerBackgroundColor provides Color.Unspecified,
+        LocalAppBackgroundColor provides colorScheme.background.compositeOver(baseScheme.background),
+        LocalControlStyle provides controlStyleFor(darkTheme, appearance.monochromeControls),
+        LocalRoundedBottomNavigation provides appearance.roundedBottomNavigation,
         LocalBottomNavigationContainerColor provides baseScheme.bottomNavigationContainer(colorOverrides)
             .compositeOver(colorScheme.background.compositeOver(baseScheme.background)),
         LocalSpacingTokens provides spacing,
@@ -116,7 +122,21 @@ fun VdvoemTheme(
     }
 }
 
+private val LocalAppBackgroundColor = staticCompositionLocalOf { Color.Unspecified }
 private val LocalBottomNavigationContainerColor = staticCompositionLocalOf { Color.Unspecified }
+private val LocalRoundedBottomNavigation = staticCompositionLocalOf { true }
+
+/** Общая форма панели; отключение скругления не меняет остальные формы приложения. */
+@Composable
+fun bottomNavigationShape(): Shape =
+    if (LocalRoundedBottomNavigation.current) MaterialTheme.shapes.extraLarge else RectangleShape
+
+/** Общая непрозрачная подложка экрана и шапки, включая пользовательскую прозрачность. */
+@Composable
+fun appBackgroundColor(): Color =
+    LocalAppBackgroundColor.current.let {
+        if (it == Color.Unspecified) MaterialTheme.colorScheme.background else it
+    }
 
 /** Отдельная роль приложения: цвет плиток не меняет фон нижней панели. */
 internal fun ColorScheme.bottomNavigationContainer(overrides: Map<ColorRole, Long>): Color =
@@ -140,7 +160,7 @@ private fun AppearanceSettings.sizeDp(role: SizeRole, base: Dp): Dp =
 private fun AppearanceSettings.elevationDp(role: ElevationRole, base: Dp, scale: Float): Dp =
     ((elevation[role] ?: base.value) * scale).coerceAtLeast(0f).dp
 
-/** ARGB-перекрытия поверх базовой схемы; пустая карта — схему не трогаем. */
+/** ARGB-перекрытия с автоконтрастом всех пар; читаемые оттенки сохраняются, пустая карта — без изменений. */
 internal fun ColorScheme.withOverrides(overrides: Map<ColorRole, Long>): ColorScheme {
     if (overrides.isEmpty()) return this
     var scheme = this
@@ -186,32 +206,37 @@ internal fun ColorScheme.withOverrides(overrides: Map<ColorRole, Long>): ColorSc
             ColorRole.BOTTOM_NAVIGATION_BACKGROUND -> scheme
         }
     }
-    // Ручные цвета текста имеют приоритет; автоконтраст учитывает непрозрачную подложку темы.
-    val opaqueBackground = scheme.background.compositeOver(background)
+    // Сначала применяем все настройки, затем проверяем даже ручной текст на итоговом фоне.
+    val opaqueBackground = scheme.background.compositeOver(background.compositeOver(Color.White))
+    fun readable(container: Color, content: Color): Color =
+        automaticContainerContent(container.compositeOver(opaqueBackground), content)
+
     return scheme.copy(
-        onPrimaryContainer = if (ColorRole.PRIMARY_CONTAINER in overrides && ColorRole.ON_PRIMARY_CONTAINER !in overrides) {
-            automaticContainerContent(scheme.primaryContainer.compositeOver(opaqueBackground), scheme.onPrimaryContainer)
-        } else {
-            scheme.onPrimaryContainer
-        },
-        onTertiaryContainer = if (ColorRole.TERTIARY_CONTAINER in overrides && ColorRole.ON_TERTIARY_CONTAINER !in overrides) {
-            automaticContainerContent(scheme.tertiaryContainer.compositeOver(opaqueBackground), scheme.onTertiaryContainer)
-        } else {
-            scheme.onTertiaryContainer
-        }
+        onPrimary = readable(scheme.primary, scheme.onPrimary),
+        onSecondary = readable(scheme.secondary, scheme.onSecondary),
+        onTertiary = readable(scheme.tertiary, scheme.onTertiary),
+        onError = readable(scheme.error, scheme.onError),
+        onPrimaryContainer = readable(scheme.primaryContainer, scheme.onPrimaryContainer),
+        onSecondaryContainer = readable(scheme.secondaryContainer, scheme.onSecondaryContainer),
+        onTertiaryContainer = readable(scheme.tertiaryContainer, scheme.onTertiaryContainer),
+        onErrorContainer = readable(scheme.errorContainer, scheme.onErrorContainer),
+        inverseOnSurface = readable(scheme.inverseSurface, scheme.inverseOnSurface),
+        onBackground = automaticContainerContent(opaqueBackground, scheme.onBackground),
+        onSurface = readable(scheme.surface, scheme.onSurface),
+        onSurfaceVariant = readable(scheme.surfaceVariant, scheme.onSurfaceVariant)
     )
 }
 
-/** Скругления из настроек; брендовые дефолты 8/12/18/24/32 dp, диапазон 0..48. */
+/** Скругления из настроек; брендовые дефолты 8/12/14/20/28 dp, диапазон 0..48. */
 private fun appearanceShapes(corners: Map<CornerRole, Float>): Shapes {
     fun corner(role: CornerRole, default: Float) =
         RoundedCornerShape((corners[role] ?: default).coerceIn(0f, 48f).dp)
     return Shapes(
         extraSmall = corner(CornerRole.EXTRA_SMALL, 8f),
         small = corner(CornerRole.SMALL, 12f),
-        medium = corner(CornerRole.MEDIUM, 18f),
-        large = corner(CornerRole.LARGE, 24f),
-        extraLarge = corner(CornerRole.EXTRA_LARGE, 32f)
+        medium = corner(CornerRole.MEDIUM, 14f),
+        large = corner(CornerRole.LARGE, 20f),
+        extraLarge = corner(CornerRole.EXTRA_LARGE, 28f)
     )
 }
 

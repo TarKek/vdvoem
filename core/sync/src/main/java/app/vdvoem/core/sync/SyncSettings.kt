@@ -1,6 +1,8 @@
 package app.vdvoem.core.sync
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -11,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.util.UUID
 
@@ -47,10 +51,20 @@ private fun migrateProductionUrl(url: String): String = when (url.trim().trimEnd
 
 private val Context.syncDataStore by preferencesDataStore(name = "sync_prefs")
 
-/** DataStore-хранилище настроек синка (файл `sync_prefs`). */
-class SyncSettingsStore(private val context: Context) {
+/** Журнал перехода между Room и DataStore: незавершённое создание повторяется до первого pull. */
+@Serializable
+internal data class PendingPairCreation(
+    val sourceId: String,
+    val replacement: PairDto,
+    val credentials: PairCredentialsDto
+)
 
-    val settings: Flow<SyncSettings> = context.syncDataStore.data
+/** DataStore-хранилище настроек синка (файл `sync_prefs`). */
+class SyncSettingsStore internal constructor(private val dataStore: DataStore<Preferences>) {
+
+    constructor(context: Context) : this(context.syncDataStore)
+
+    val settings: Flow<SyncSettings> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
@@ -71,37 +85,37 @@ class SyncSettingsStore(private val context: Context) {
     suspend fun current(): SyncSettings = settings.first()
 
     suspend fun setServerUrl(url: String) {
-        context.syncDataStore.edit { it[KEY_SERVER_URL] = url.trim().trimEnd('/') }
+        dataStore.edit { it[KEY_SERVER_URL] = url.trim().trimEnd('/') }
     }
 
     suspend fun setDeviceToken(token: String) {
-        context.syncDataStore.edit { it[KEY_DEVICE_TOKEN] = token }
+        dataStore.edit { it[KEY_DEVICE_TOKEN] = token }
     }
 
     suspend fun setPairId(pairId: String) {
-        context.syncDataStore.edit { it[KEY_PAIR_ID] = pairId }
+        dataStore.edit { it[KEY_PAIR_ID] = pairId }
     }
 
     suspend fun setInviteCode(code: String) {
-        context.syncDataStore.edit { it[KEY_INVITE_CODE] = code }
+        dataStore.edit { it[KEY_INVITE_CODE] = code }
     }
 
     suspend fun setLastServerTime(time: Long) {
-        context.syncDataStore.edit { it[KEY_LAST_SERVER_TIME] = time }
+        dataStore.edit { it[KEY_LAST_SERVER_TIME] = time }
     }
 
     suspend fun setEnabled(enabled: Boolean) {
-        context.syncDataStore.edit { it[KEY_ENABLED] = enabled }
+        dataStore.edit { it[KEY_ENABLED] = enabled }
     }
 
     suspend fun setLastPushedAt(time: Long) {
-        context.syncDataStore.edit { it[KEY_LAST_PUSHED_AT] = time }
+        dataStore.edit { it[KEY_LAST_PUSHED_AT] = time }
     }
 
     /** Подтверждённые сервером версии записей; обратная сторона persistent outbox. */
     suspend fun acknowledgements(pairId: String): Map<String, Long> {
         val prefix = "$pairId/"
-        return decodeAcknowledgements(context.syncDataStore.data.first()[KEY_ACKNOWLEDGED].orEmpty())
+        return decodeAcknowledgements(dataStore.data.first()[KEY_ACKNOWLEDGED].orEmpty())
             .filterKeys { it.startsWith(prefix) }
     }
 
@@ -124,7 +138,7 @@ class SyncSettingsStore(private val context: Context) {
             }
         }
         if (stamps.isEmpty()) return
-        context.syncDataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = decodeAcknowledgements(prefs[KEY_ACKNOWLEDGED].orEmpty())
             prefs[KEY_ACKNOWLEDGED] = encodeAcknowledgements(current + stamps)
         }
@@ -150,7 +164,7 @@ class SyncSettingsStore(private val context: Context) {
         val saved = current().localDeviceId
         if (saved.isNotBlank()) return saved
         val generated = UUID.randomUUID().toString()
-        context.syncDataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             if (prefs[KEY_LOCAL_DEVICE_ID].isNullOrBlank()) prefs[KEY_LOCAL_DEVICE_ID] = generated
         }
         return current().localDeviceId.ifBlank { generated }
@@ -158,11 +172,41 @@ class SyncSettingsStore(private val context: Context) {
 
     /** Сохранить всё, что вернул сервер при создании/вступлении в пару. */
     suspend fun saveCredentials(pairId: String, deviceToken: String, inviteCode: String) {
-        context.syncDataStore.edit { prefs ->
+        dataStore.edit { prefs ->
+            if (prefs[KEY_PAIR_ID] != pairId) {
+                prefs.remove(KEY_LAST_SERVER_TIME)
+                prefs.remove(KEY_LAST_PUSHED_AT)
+            }
             prefs[KEY_PAIR_ID] = pairId
             prefs[KEY_DEVICE_TOKEN] = deviceToken
             prefs[KEY_INVITE_CODE] = inviteCode
             prefs[KEY_ENABLED] = true
+        }
+    }
+
+    internal suspend fun pendingPairCreation(): PendingPairCreation? =
+        dataStore.data.first()[KEY_PENDING_PAIR_CREATION]?.let {
+            Json.decodeFromString(PendingPairCreation.serializer(), it)
+        }
+
+    internal suspend fun stagePairCreation(creation: PendingPairCreation) {
+        dataStore.edit { prefs ->
+            check(prefs[KEY_PENDING_PAIR_CREATION] == null) { "Создание пары уже ожидает завершения" }
+            prefs[KEY_PENDING_PAIR_CREATION] = Json.encodeToString(PendingPairCreation.serializer(), creation)
+        }
+    }
+
+    /** Credentials и удаление журнала фиксируются одной записью после транзакции Room. */
+    internal suspend fun finishPairCreation(creation: PendingPairCreation) {
+        dataStore.edit { prefs ->
+            val credentials = creation.credentials
+            prefs[KEY_PAIR_ID] = credentials.pairId
+            prefs[KEY_DEVICE_TOKEN] = credentials.deviceToken
+            prefs[KEY_INVITE_CODE] = credentials.inviteCode
+            prefs[KEY_ENABLED] = true
+            prefs.remove(KEY_LAST_SERVER_TIME)
+            prefs.remove(KEY_LAST_PUSHED_AT)
+            prefs.remove(KEY_PENDING_PAIR_CREATION)
         }
     }
 
@@ -171,19 +215,20 @@ class SyncSettingsStore(private val context: Context) {
      * иначе после «Выйти из пары» поле адреса пустое и войти по коду нельзя.
      */
     suspend fun clearCredentials() {
-        context.syncDataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs.remove(KEY_DEVICE_TOKEN)
             prefs.remove(KEY_PAIR_ID)
             prefs.remove(KEY_INVITE_CODE)
             prefs.remove(KEY_LAST_SERVER_TIME)
             prefs.remove(KEY_LAST_PUSHED_AT)
+            prefs.remove(KEY_PENDING_PAIR_CREATION)
             prefs[KEY_ENABLED] = false
         }
     }
 
     /** Полный сброс: выход из пары, смена сервера, «забыть устройство». */
     suspend fun clear() {
-        context.syncDataStore.edit { prefs -> prefs.clear() }
+        dataStore.edit { prefs -> prefs.clear() }
     }
 
     private companion object {
@@ -196,6 +241,7 @@ class SyncSettingsStore(private val context: Context) {
         val KEY_ACKNOWLEDGED = stringPreferencesKey("acknowledged_sync_versions")
         val KEY_ENABLED = booleanPreferencesKey("enabled")
         val KEY_LOCAL_DEVICE_ID = stringPreferencesKey("local_device_id")
+        val KEY_PENDING_PAIR_CREATION = stringPreferencesKey("pending_pair_creation")
     }
 }
 

@@ -80,8 +80,11 @@ class ReminderWorker(
             .build()
 
         return try {
-            NotificationManagerCompat.from(context).notify(notificationId(eventId, inputData.getInt(KEY_OFFSET_DAYS, 0)), notification)
-            scheduler.scheduleNextAnnual(event, occurrence, preferences.settings.first())
+            val offsetDays = inputData.getInt(KEY_OFFSET_DAYS, 0)
+            NotificationManagerCompat.from(context).notify(notificationId(eventId, offsetDays), notification)
+            rescheduleAnnualAfterDelivery(offsetDays) {
+                scheduler.scheduleNextAnnual(event, occurrence, preferences.settings.first())
+            }
             Result.success()
         } catch (error: SecurityException) {
             // Разрешение отозвали между проверкой и показом — повторы не помогут.

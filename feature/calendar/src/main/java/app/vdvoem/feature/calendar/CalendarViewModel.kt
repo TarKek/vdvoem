@@ -52,7 +52,10 @@ data class CalendarUiState(
     val remindersEnabled: Boolean = false,
     /** За сколько дней и в котором часу приходит напоминание. */
     val reminders: ReminderSettings = ReminderSettings(),
-    val loading: Boolean = true
+    /** До первого совместного результата событий и профиля отсутствие записи ещё не означает удаление. */
+    val loading: Boolean = true,
+    /** Полный список для редактора: фильтр экрана не должен скрывать редактируемую запись. */
+    val editableEvents: List<EventUi> = events.filterNot { it.isBirthday }
 )
 
 class CalendarViewModel(
@@ -173,7 +176,7 @@ class CalendarViewModel(
         val clean = title.trim()
         if (clean.isEmpty()) return
         viewModelScope.launch {
-            val pairId = pairRepository.current()?.id ?: LOCAL_PAIR_ID
+            val pairId = pairRepository.getOrCreateLocal().id
             calendarRepository.upsert(
                 CalendarEvent(
                     id = id ?: UUID.randomUUID().toString(),
@@ -227,7 +230,8 @@ class CalendarViewModel(
             reminders = reminders,
             // Ближайшее событие показываем в hero независимо от выбранного порядка.
             next = byNearest.firstOrNull { it.daysLeft >= 0 },
-            loading = false
+            loading = false,
+            editableEvents = all.filterNot { it.isBirthday }
         )
     }
 
@@ -273,7 +277,6 @@ class CalendarViewModel(
     }
 
     private companion object {
-        const val LOCAL_PAIR_ID = "local"
         const val WEEK_FILTER_DAYS = 7L
     }
 }

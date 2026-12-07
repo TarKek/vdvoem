@@ -1,13 +1,16 @@
 package app.vdvoem.feature.notes
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vdvoem.feature.notes.data.Note
 import app.vdvoem.feature.notes.data.NotesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -30,37 +33,40 @@ data class NotesUiState(
 }
 
 class NotesViewModel(
-    private val repository: NotesRepository
+    private val repository: NotesRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
-    private val draft = MutableStateFlow<NoteDraft?>(null)
+    private val draft = MutableStateFlow(restoreDraft())
     private val pendingDelete = MutableStateFlow<Note?>(null)
-    private val _state = MutableStateFlow(NotesUiState())
+    private val _state = MutableStateFlow(NotesUiState(draft = draft.value))
+    private var loadedNotes: List<Note>? = null
 
     val state: StateFlow<NotesUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            combine(repository.observeAll(), draft, pendingDelete) { notes, editing, deleting ->
-                NotesUiState(notes = notes, draft = editing, pendingDelete = deleting)
+            val notes = repository.observeAll().onEach { loadedNotes = it }
+            combine(notes, draft, pendingDelete) { items, editing, deleting ->
+                NotesUiState(notes = items, draft = editing, pendingDelete = deleting)
             }.collect { _state.value = it }
         }
     }
 
     fun addNote() {
-        draft.value = NoteDraft()
+        setDraft(NoteDraft())
     }
 
     fun edit(note: Note) {
-        draft.value = NoteDraft(id = note.id, title = note.title, body = note.body)
+        setDraft(NoteDraft(id = note.id, title = note.title, body = note.body))
     }
 
     fun update(transform: (NoteDraft) -> NoteDraft) {
-        draft.value = draft.value?.let(transform)
+        setDraft(draft.value?.let(transform))
     }
 
     fun dismiss() {
-        draft.value = null
+        setDraft(null)
     }
 
     fun save() {
@@ -68,21 +74,35 @@ class NotesViewModel(
         val title = current.title.trim()
         val body = current.body.trim()
         if (title.isEmpty() && body.isEmpty()) {
-            draft.value = current.copy(error = R.string.notes_error_empty)
+            setDraft(current.copy(error = R.string.notes_error_empty))
+            return
+        }
+        if (current.id != null && loadedNotes == null) {
+            setDraft(current.copy(error = R.string.notes_error_loading))
+            return
+        }
+        val existing = current.id?.let { id -> loadedNotes?.firstOrNull { it.id == id } }
+        if (current.id != null && existing == null) {
+            setDraft(current.copy(error = R.string.notes_error_missing))
             return
         }
         val now = System.currentTimeMillis()
-        val existing = current.id?.let { id -> state.value.notes.firstOrNull { it.id == id } }
         val note = Note(
-            id = existing?.id ?: UUID.randomUUID().toString(),
+            id = current.id ?: UUID.randomUUID().toString(),
             title = title,
             body = body,
             createdAt = existing?.createdAt ?: now,
             updatedAt = now
         )
         viewModelScope.launch {
-            repository.save(note)
-            draft.value = null
+            try {
+                repository.save(note)
+                setDraft(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                setDraft(draft.value?.copy(error = R.string.notes_error_save))
+            }
         }
     }
 
@@ -101,9 +121,41 @@ class NotesViewModel(
     fun confirmDelete() {
         val note = pendingDelete.value ?: return
         viewModelScope.launch {
-            repository.delete(note.id)
-            pendingDelete.value = null
-            draft.value = null
+            try {
+                repository.delete(note.id)
+                pendingDelete.value = null
+                setDraft(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                pendingDelete.value = null
+                setDraft(draft.value?.copy(error = R.string.notes_error_save))
+            }
         }
+    }
+
+    private fun restoreDraft(): NoteDraft? {
+        if (savedStateHandle.get<Boolean>("note.draft.open") != true) return null
+        return NoteDraft(
+            id = savedStateHandle["note.draft.id"],
+            title = savedStateHandle["note.draft.title"] ?: "",
+            body = savedStateHandle["note.draft.body"] ?: "",
+            error = savedStateHandle["note.draft.error"]
+        )
+    }
+
+    private fun setDraft(value: NoteDraft?) {
+        if (value == null) {
+            savedStateHandle.keys().filter { it.startsWith("note.draft.") }
+                .forEach { savedStateHandle.remove<Any?>(it) }
+        } else {
+            savedStateHandle["note.draft.open"] = true
+            savedStateHandle["note.draft.id"] = value.id
+            savedStateHandle["note.draft.title"] = value.title
+            savedStateHandle["note.draft.body"] = value.body
+            savedStateHandle["note.draft.error"] = value.error
+        }
+        draft.value = value
+        _state.value = _state.value.copy(draft = value)
     }
 }

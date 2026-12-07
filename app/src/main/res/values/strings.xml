@@ -24,6 +24,7 @@
     <string name="dashboard_pair_names">%1$s и %2$s</string>
     <string name="dashboard_pair_since">Вместе с %1$s</string>
     <string name="dashboard_pair_since_missing">Дата начала не указана — нажми на карточку пары</string>
+    <string name="dashboard_pair_setup_hint">Добавьте имена и дату, с которой вы вместе.</string>
 
     <string name="pair_dialog_title">Наша пара</string>
     <string name="pair_field_you">Твоё имя</string>
@@ -172,6 +173,11 @@
     <string name="poke_quick_thinking">Думаю о тебе</string>
 
     <string name="more_title">Ещё</string>
+    <string name="more_application_section">Приложение</string>
+    <string name="more_store_summary">Разделы для ваших планов и увлечений</string>
+    <string name="more_pair_connection_summary">Настройки обмена данными</string>
+    <string name="more_nav_summary">Выбрать разделы для быстрого доступа</string>
+    <string name="more_update_installed_version">Версия %1$s</string>
     <string name="more_intro">Модули, которые не поместились в нижнюю панель. Нажмите на строку, чтобы открыть.</string>
         <string name="more_all_modules">Все разделы</string>
     <plurals name="more_modules_count">

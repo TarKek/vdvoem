@@ -27,12 +27,14 @@ import app.vdvoem.core.domain.repository.WishRepository
 import app.vdvoem.core.sync.SyncMappers.toDomain
 import app.vdvoem.core.sync.SyncMappers.toDto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Движок синхронизации: один проход = pull → применить (LWW) → push локальных изменений.
@@ -75,7 +77,66 @@ class SyncEngine(
         mutex.withLock { }
     }
 
+    /** Создание сериализовано с pull/push; локальная пара переезжает до включения новых credentials. */
+    internal suspend fun createServerPair(
+        nameA: String,
+        nameB: String,
+        sinceMillis: Long,
+        birthdayA: Long?,
+        birthdayB: Long?
+    ) = mutex.withLock {
+        // Повтор после ошибки DataStore завершает уже созданную пару без второго POST /pairs.
+        if (settingsStore.pendingPairCreation() != null) {
+            withContext(NonCancellable) { finishPendingPairCreation() }
+            return@withLock
+        }
+        val credentials = api.createPair(nameA, nameB, sinceMillis, birthdayA, birthdayB)
+        // После ответа сервера отмена не должна оставить Room и credentials в разных состояниях.
+        withContext(NonCancellable) {
+            val source = pairRepository.getOrCreateLocal()
+            val replacement = Pair(
+                id = credentials.pairId,
+                nameA = nameA,
+                nameB = nameB,
+                sinceMillis = sinceMillis,
+                birthdayA = birthdayA,
+                birthdayB = birthdayB
+            )
+            settingsStore.stagePairCreation(PendingPairCreation(source.id, replacement.toDto(), credentials))
+            finishPendingPairCreation()
+        }
+    }
+
+    /** Вступление меняет только credentials: чужая существующая пара не получает локальные записи. */
+    internal suspend fun useJoinedPair(credentials: PairCredentialsDto) = mutex.withLock {
+        withContext(NonCancellable) {
+            check(settingsStore.pendingPairCreation() == null) {
+                "Сначала завершите создание текущей пары повторной синхронизацией"
+            }
+            settingsStore.saveCredentials(credentials.pairId, credentials.deviceToken, credentials.inviteCode)
+        }
+    }
+
+    private suspend fun finishPendingPairCreation() {
+        val creation = settingsStore.pendingPairCreation() ?: return
+        val current = pairRepository.current()
+        if (current?.id != creation.replacement.id) {
+            check(current?.id == creation.sourceId) { "Локальная пара изменилась до завершения переноса" }
+            pairRepository.promoteLocalPair(creation.sourceId, creation.replacement.toDomain())
+        }
+        settingsStore.finishPairCreation(creation)
+    }
+
     suspend fun syncOnce(): SyncResult = mutex.withLock {
+        try {
+            withContext(NonCancellable) { finishPendingPairCreation() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val message = "Не удалось завершить перенос данных пары: ${error.message.orEmpty()}"
+            statusHolder.set(SyncStatus.Error(message))
+            return@withLock SyncResult.Error(message, error).also { _lastResult.value = it }
+        }
         val settings = settingsStore.current()
         if (!settings.isConfigured) {
             statusHolder.set(SyncStatus.Error(NOT_CONFIGURED))
@@ -174,7 +235,8 @@ class SyncEngine(
     private suspend fun applyPair(remote: PairDto?): Int {
         if (remote == null) return 0
         val local = pairRepository.current()
-        if (local == null || remote.updatedAt > local.updatedAt) {
+        // LWW сравнивает версии одного профиля; вступление в другую пару меняет сам профиль.
+        if (local == null || local.id != remote.id || remote.updatedAt > local.updatedAt) {
             pairRepository.save(remote.toDomain())
             return 1
         }
