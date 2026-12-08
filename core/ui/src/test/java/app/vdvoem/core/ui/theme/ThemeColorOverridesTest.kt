@@ -1,5 +1,6 @@
 package app.vdvoem.core.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import app.vdvoem.core.domain.settings.ColorRole
@@ -10,6 +11,26 @@ import kotlin.test.assertTrue
 
 class ThemeColorOverridesTest {
     private val schemes = listOf(VdvoemLightColors, VdvoemDarkColors)
+    private val contentPairs = listOf(
+        ContentPair(ColorRole.PRIMARY, ColorRole.ON_PRIMARY) { primary to onPrimary },
+        ContentPair(ColorRole.SECONDARY, ColorRole.ON_SECONDARY) { secondary to onSecondary },
+        ContentPair(ColorRole.TERTIARY, ColorRole.ON_TERTIARY) { tertiary to onTertiary },
+        ContentPair(ColorRole.ERROR, ColorRole.ON_ERROR) { error to onError },
+        ContentPair(ColorRole.PRIMARY_CONTAINER, ColorRole.ON_PRIMARY_CONTAINER) { primaryContainer to onPrimaryContainer },
+        ContentPair(ColorRole.SECONDARY_CONTAINER, ColorRole.ON_SECONDARY_CONTAINER) { secondaryContainer to onSecondaryContainer },
+        ContentPair(ColorRole.TERTIARY_CONTAINER, ColorRole.ON_TERTIARY_CONTAINER) { tertiaryContainer to onTertiaryContainer },
+        ContentPair(ColorRole.ERROR_CONTAINER, ColorRole.ON_ERROR_CONTAINER) { errorContainer to onErrorContainer },
+        ContentPair(ColorRole.INVERSE_SURFACE, ColorRole.INVERSE_ON_SURFACE) { inverseSurface to inverseOnSurface },
+        ContentPair(ColorRole.BACKGROUND, ColorRole.ON_BACKGROUND) { background to onBackground },
+        ContentPair(ColorRole.SURFACE, ColorRole.ON_SURFACE) { surface to onSurface },
+        ContentPair(ColorRole.SURFACE_VARIANT, ColorRole.ON_SURFACE_VARIANT) { surfaceVariant to onSurfaceVariant }
+    )
+
+    private data class ContentPair(
+        val backgroundRole: ColorRole,
+        val contentRole: ColorRole,
+        val colors: ColorScheme.() -> Pair<Color, Color>
+    )
 
     @Test
     fun `navigation background is independent of cards tiles and accents in both themes`() {
@@ -94,39 +115,84 @@ class ThemeColorOverridesTest {
     }
 
     @Test
-    fun `explicit text overrides win regardless of map order`() {
-        val entries = listOf(
-            ColorRole.PRIMARY_CONTAINER to 0xFF808080L,
-            ColorRole.ON_PRIMARY_CONTAINER to 0xFF888888L,
-            ColorRole.TERTIARY_CONTAINER to 0xFF777777L,
-            ColorRole.ON_TERTIARY_CONTAINER to 0xFF999999L
+    fun `all content roles repair unreadable explicit colors regardless of map order`() {
+        val backgrounds = listOf(
+            0xFF000000L, 0xFFFFFFFFL, 0xFFFFFF00L, 0xFF00FFFFL,
+            0xFF000080L, 0xFF800000L, 0xFF777777L
         )
         schemes.forEach { base ->
-            listOf(entries, entries.reversed()).forEach { ordered ->
-                val result = base.withOverrides(ordered.toMap())
-                assertEquals(Color(0xFF888888L), result.onPrimaryContainer)
-                assertEquals(Color(0xFF999999L), result.onTertiaryContainer)
+            contentPairs.forEach { pair ->
+                backgrounds.forEach { argb ->
+                    val entries = listOf(pair.backgroundRole to argb, pair.contentRole to argb)
+                    val result = base.withOverrides(entries.toMap())
+                    val (background, content) = pair.colors(result)
+
+                    assertEquals(Color(argb), background)
+                    assertTrue(contentContrast(content, background) >= 4.5f, "${pair.contentRole} on $background")
+                    assertEquals(pair.colors(result), pair.colors(base.withOverrides(entries.reversed().toMap())))
+                }
             }
         }
     }
 
     @Test
-    fun `transparent accent uses final background regardless of override order`() {
+    fun `readable explicit hues and alpha are preserved on every paired background`() {
+        val choices = listOf(0xFFFFFFFFL to 0xE6003366L, 0xFF000000L to 0xE6FFF0CCL)
         schemes.forEach { base ->
-            listOf(0xFF000000L, 0xFFFFFFFFL).forEach { background ->
-                val entries = listOf(
-                    ColorRole.PRIMARY_CONTAINER to 0x44808080L,
-                    ColorRole.TERTIARY_CONTAINER to 0x44808080L,
-                    ColorRole.BACKGROUND to background
-                )
-                val result = base.withOverrides(entries.toMap())
-                val reverse = base.withOverrides(entries.reversed().toMap())
-                assertEquals(Color(0x44808080L), result.primaryContainer)
-                assertTrue(contentContrast(result.onPrimaryContainer, result.primaryContainer.compositeOver(result.background)) >= 4.5f)
-                assertTrue(contentContrast(result.onTertiaryContainer, result.tertiaryContainer.compositeOver(result.background)) >= 4.5f)
-                assertEquals(result.onPrimaryContainer, reverse.onPrimaryContainer)
-                assertEquals(result.onTertiaryContainer, reverse.onTertiaryContainer)
+            contentPairs.forEach { pair ->
+                choices.forEach { (background, content) ->
+                    val entries = listOf(pair.backgroundRole to background, pair.contentRole to content)
+                    listOf(entries, entries.reversed()).forEach { ordered ->
+                        val result = base.withOverrides(ordered.toMap())
+                        assertEquals(Color(content), pair.colors(result).second, pair.contentRole.name)
+                    }
+                }
             }
+        }
+    }
+
+    @Test
+    fun `all translucent paired backgrounds use the final app underlay regardless of map order`() {
+        schemes.forEach { base ->
+            contentPairs.forEach { pair ->
+                listOf(0xFF000000L, 0xFFFFFFFFL).forEach { underlay ->
+                    listOf(0x00000000L, 0x40000000L, 0x40FFFFFFL).forEach { layer ->
+                        val entries = buildList {
+                            if (pair.backgroundRole != ColorRole.BACKGROUND) add(ColorRole.BACKGROUND to underlay)
+                            add(pair.backgroundRole to layer)
+                            add(pair.contentRole to 0x00000000L)
+                        }
+                        val result = base.withOverrides(entries.toMap())
+                        val (background, content) = pair.colors(result)
+                        val opaqueBackground = if (pair.backgroundRole == ColorRole.BACKGROUND) {
+                            background.compositeOver(base.background)
+                        } else {
+                            background.compositeOver(Color(underlay))
+                        }
+
+                        assertEquals(Color(layer), background)
+                        assertTrue(contentContrast(content, opaqueBackground) >= 4.5f, pair.contentRole.name)
+                        assertEquals(pair.colors(result), pair.colors(base.withOverrides(entries.reversed().toMap())))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `surface content follows surface rather than unrelated card containers`() {
+        schemes.forEach { base ->
+            val result = base.withOverrides(mapOf(
+                ColorRole.SURFACE to 0xFFFFFFFFL,
+                ColorRole.ON_SURFACE to 0xFF003366L,
+                ColorRole.SURFACE_VARIANT to 0xFF000000L,
+                ColorRole.ON_SURFACE_VARIANT to 0xFFFFF0CCL,
+                ColorRole.SURFACE_CONTAINER to 0xFF000000L,
+                ColorRole.SURFACE_CONTAINER_LOW to 0xFF000000L
+            ))
+
+            assertEquals(Color(0xFF003366L), result.onSurface)
+            assertEquals(Color(0xFFFFF0CCL), result.onSurfaceVariant)
         }
     }
 

@@ -27,4 +27,6 @@
     <string name="tasks_error_load">Не удалось загрузить общие дела. Попробуйте ещё раз.</string>
     <string name="tasks_error_save">Не удалось сохранить изменения. Проверьте хранилище и попробуйте ещё раз.</string>
     <string name="tasks_error_dismiss">Понятно</string>
+    <string name="tasks_error_loading">Дела ещё загружаются. Сохраните изменения чуть позже.</string>
+    <string name="tasks_error_missing">Исходное дело удалено или недоступно. Ваши правки остались в черновике.</string>
 </resources>

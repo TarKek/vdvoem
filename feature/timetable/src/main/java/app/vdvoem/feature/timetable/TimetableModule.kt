@@ -49,5 +49,5 @@ class TimetableModule : AppModule {
 
 val timetableFeatureModule: Module = module {
     single { TimetableModule() }
-    viewModel { TimetableViewModel(repository = get(), pairRepository = get()) }
+    viewModel { TimetableViewModel(repository = get(), pairRepository = get(), savedStateHandle = get()) }
 }

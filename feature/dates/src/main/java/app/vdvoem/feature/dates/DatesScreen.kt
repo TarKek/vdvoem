@@ -2,6 +2,8 @@ package app.vdvoem.feature.dates
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,11 +23,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemButton as Button
+import app.vdvoem.core.ui.components.VdvoemFilterChip as FilterChip
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
@@ -38,6 +42,7 @@ import app.vdvoem.core.ui.theme.VdvoemTheme
  *
  * Коллекция статичная и локальная: экран ничего не сохраняет и никуда не отправляет.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DatesScreen(
     state: DatesUiState,
@@ -59,8 +64,9 @@ fun DatesScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.dates_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Spacer(Modifier.height(VdvoemSpacing.xs))
                 Text(
@@ -72,19 +78,17 @@ fun DatesScreen(
         }
 
         item(key = "filters") {
-            LazyRow(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
-                contentPadding = PaddingValues(vertical = VdvoemSpacing.xs)
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
             ) {
-                item(key = "filter-all") {
-                    FilterChip(
-                        selected = state.budget == null,
-                        onClick = { onSelectBudget(null) },
-                        label = { Text(stringResource(R.string.dates_budget_all)) }
-                    )
-                }
-                items(Budget.entries.toList(), key = { it.name }) { budget ->
+                FilterChip(
+                    selected = state.budget == null,
+                    onClick = { onSelectBudget(null) },
+                    label = { Text(stringResource(R.string.dates_budget_all)) }
+                )
+                Budget.entries.forEach { budget ->
                     FilterChip(
                         selected = state.budget == budget,
                         onClick = { onSelectBudget(budget) },
@@ -107,10 +111,7 @@ fun DatesScreen(
                     modifier = Modifier.width(VdvoemSizes.iconMd)
                 )
                 Spacer(Modifier.width(VdvoemSpacing.sm))
-                Text(
-                    text = stringResource(R.string.dates_show_idea),
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text(text = stringResource(R.string.dates_show_idea))
             }
         }
 
@@ -145,10 +146,11 @@ private fun PromptCard() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "💡",
-                style = MaterialTheme.typography.headlineMedium
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.clearAndSetSemantics { }
             )
             Spacer(Modifier.width(VdvoemSpacing.md))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.dates_prompt_title),
                     style = MaterialTheme.typography.titleMedium,
@@ -171,12 +173,16 @@ private fun IdeaHighlightCard(idea: DateIdea, modifier: Modifier = Modifier) {
         containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = idea.emoji, style = MaterialTheme.typography.displaySmall)
+            Text(
+                text = idea.emoji,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.clearAndSetSemantics { }
+            )
             Spacer(Modifier.width(VdvoemSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(idea.titleRes),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(VdvoemSpacing.xs))
@@ -195,7 +201,11 @@ private fun IdeaHighlightCard(idea: DateIdea, modifier: Modifier = Modifier) {
 private fun IdeaCard(idea: DateIdea) {
     VdvoemCard {
         Row(verticalAlignment = Alignment.Top) {
-            Text(text = idea.emoji, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = idea.emoji,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.clearAndSetSemantics { }
+            )
             Spacer(Modifier.width(VdvoemSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -217,6 +227,8 @@ private fun IdeaCard(idea: DateIdea) {
 }
 
 @Preview(showBackground = true)
+@Preview(name = "Свидания — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Preview(name = "Свидания — горизонтально", showBackground = true, widthDp = 740, heightDp = 360, locale = "ru")
 @Composable
 private fun DatesScreenPreview() {
     VdvoemTheme {

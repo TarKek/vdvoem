@@ -24,18 +24,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import app.vdvoem.core.ui.components.VdvoemDatePickerDialog as DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,9 +58,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.vdvoem.R
 import app.vdvoem.core.domain.time.Dates
 import app.vdvoem.core.ui.components.SectionHeader
+import app.vdvoem.core.ui.components.VdvoemAlertDialog
+import app.vdvoem.core.ui.components.VdvoemButton as Button
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemOutlinedButton as OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import kotlinx.coroutines.delay
 
@@ -135,19 +137,21 @@ fun ConnectPairScreen(
 @Composable
 private fun HeroCard() {
     VdvoemCard {
-        Icon(
-            imageVector = Icons.Filled.Share,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(VdvoemSizes.iconLg)
-        )
-        Spacer(modifier = Modifier.height(VdvoemSpacing.md))
-        Text(
-            text = stringResource(R.string.connect_hero_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            Icon(
+                imageVector = Icons.Filled.Share,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(VdvoemSizes.iconMd)
+            )
+            Text(
+                text = stringResource(R.string.connect_hero_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+        }
         Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
         Text(
             text = stringResource(R.string.connect_hero_text),
@@ -200,14 +204,14 @@ private fun FormContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(VdvoemSpacing.md))
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
         ) {
             OutlinedTextField(
                 value = state.nameA,
                 onValueChange = { onNamesChange(it, state.nameB) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 enabled = !state.busy,
                 singleLine = true,
                 label = { Text(stringResource(R.string.pair_field_you)) }
@@ -215,7 +219,7 @@ private fun FormContent(
             OutlinedTextField(
                 value = state.nameB,
                 onValueChange = { onNamesChange(state.nameA, it) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 enabled = !state.busy,
                 singleLine = true,
                 label = { Text(stringResource(R.string.pair_field_partner)) }
@@ -317,7 +321,7 @@ private fun FormContent(
                 text = message,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                color = adaptiveContentColor(MaterialTheme.colorScheme.error)
             )
         }
     }
@@ -355,7 +359,10 @@ private fun FormContent(
                 }
             }
         ) {
-            DatePicker(state = pickerState)
+            DatePicker(
+                state = pickerState,
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            )
         }
     }
 }
@@ -516,7 +523,7 @@ private fun ConnectedContent(
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = adaptiveContentColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.size(VdvoemSizes.iconMd)
             )
             Spacer(modifier = Modifier.width(VdvoemSpacing.sm))
@@ -625,7 +632,7 @@ private fun ConnectedContent(
                 text = message,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                color = adaptiveContentColor(MaterialTheme.colorScheme.error)
             )
         }
     }
@@ -645,12 +652,12 @@ private fun ConnectedContent(
     ) {
         Text(
             text = stringResource(R.string.connect_leave),
-            color = MaterialTheme.colorScheme.error
+            color = adaptiveContentColor(MaterialTheme.colorScheme.error)
         )
     }
 
     if (confirmLeave) {
-        androidx.compose.material3.AlertDialog(
+        VdvoemAlertDialog(
             onDismissRequest = { confirmLeave = false },
             title = { Text(stringResource(R.string.connect_leave_title)) },
             text = { Text(stringResource(R.string.connect_leave_text)) },
@@ -681,6 +688,7 @@ private const val COPIED_FEEDBACK_MS = 2_000L
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F8, locale = "ru")
 @Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES, locale = "ru", name = "Dark")
+@Preview(showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru", name = "Шрифт 2×")
 @Composable
 private fun ConnectPairFormPreview() {
     VdvoemTheme {

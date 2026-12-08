@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import app.vdvoem.core.domain.module.ModuleCategory
 import app.vdvoem.core.domain.module.ModuleManifest
 import app.vdvoem.core.domain.module.ModuleScope
 import app.vdvoem.core.domain.time.Dates
+import app.vdvoem.core.ui.components.VdvoemSegmentedButton as SegmentedButton
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import app.vdvoem.feature.notes.NoteDraft

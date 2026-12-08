@@ -104,7 +104,7 @@ class GiftsViewModel(
             giftRepository.upsert(
                 Gift(
                     id = UUID.randomUUID().toString(),
-                    pairId = pairRepository.current()?.id ?: LOCAL_PAIR_ID,
+                    pairId = pairRepository.getOrCreateLocal().id,
                     title = cleanTitle,
                     note = note.trim(),
                     budget = budget,
@@ -184,9 +184,6 @@ class GiftsViewModel(
         )
     }
 
-    private companion object {
-        const val LOCAL_PAIR_ID = "local"
-    }
 }
 
 private fun Gift.isVisible(localDeviceId: String): Boolean =

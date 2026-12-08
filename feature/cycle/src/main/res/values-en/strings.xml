@@ -51,6 +51,8 @@
     <string name="cycle_legend_period">Period</string>
     <string name="cycle_legend_forecast">Forecast</string>
     <string name="cycle_legend_ovulation">Ovulation</string>
+    <string name="cycle_day_fertile">Fertile day</string>
+    <string name="cycle_day_has_record">Has an entry</string>
 
     <!-- History -->
     <string name="cycle_history_title">Cycle history</string>
@@ -96,7 +98,12 @@
     <string name="cycle_sheet_save">Save</string>
     <string name="cycle_sheet_cancel">Cancel</string>
     <string name="cycle_sheet_clear">Delete entry</string>
+    <string name="cycle_clear_confirm_title">Delete this day’s entry?</string>
+    <string name="cycle_clear_confirm_message">The entry for this day will be removed for both partners.</string>
     <string name="cycle_ok">Done</string>
+    <string name="cycle_error_save">Could not save changes. Please try again.</string>
+    <string name="cycle_error_loading">Entries are still loading. Save your changes in a moment.</string>
+    <string name="cycle_error_missing">The original entry was deleted or is unavailable. Your changes are still in the draft.</string>
 
     <!-- Symptoms -->
     <string name="cycle_symptom_cramps">Cramps</string>

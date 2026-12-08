@@ -6,22 +6,22 @@
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_section_appearance_hint">Тема применяется сразу после выбора.</string>
     <string name="settings_theme_system">Как в системе</string>
-    <string name="settings_theme_system_hint">Телефон сам переключает светлое и тёмное оформление</string>
+    <string name="settings_theme_system_hint">Следует светлой и тёмной теме телефона</string>
     <string name="settings_theme_light">Светлая</string>
     <string name="settings_theme_light_hint">Всегда светлое оформление</string>
     <string name="settings_theme_dark">Тёмная</string>
     <string name="settings_theme_dark_hint">Всегда тёмное оформление — легче для глаз вечером</string>
 
-    <string name="settings_dynamic_title">Цвета системы (Material You)</string>
-    <string name="settings_dynamic_subtitle">Приложение возьмёт цвета с ваших обоев. Работает на Android 12 и новее.</string>
+    <string name="settings_dynamic_title">Цвета обоев</string>
+    <string name="settings_dynamic_subtitle">Палитра Material You из обоев телефона, начиная с Android 12.</string>
     <string name="settings_dynamic_subtitle_unavailable">Недоступно: нужен Android 12 или новее. Сейчас используется фирменная палитра.</string>
 
     <string name="settings_section_data">Данные</string>
     <string name="settings_section_data_hint">Всё хранится только на этом телефоне.</string>
     <string name="settings_data_backup_title">Резервная копия</string>
-    <string name="settings_data_backup_text">Сохраняет общие данные пары в файл — пригодится при смене телефона. Раздел «Ещё» → «Сохранить данные в файл». Личные заметки в копию не входят.</string>
+    <string name="settings_data_backup_text">«Ещё» → «Сохранить данные в файл». Копия общих данных пары пригодится при смене телефона. Личные заметки в неё не входят.</string>
     <string name="settings_data_restore_title">Восстановление</string>
-    <string name="settings_data_restore_text">Загружает данные из файла: «⋮» → «Загрузить данные из файла». Общие записи пары при этом не теряются.</string>
+    <string name="settings_data_restore_text">«Ещё» → «Загрузить данные из файла». Записи из копии добавятся к текущим, общие данные пары сохранятся.</string>
     <string name="settings_data_storage_title">Где хранятся данные</string>
     <string name="settings_data_storage_text">Только на этом устройстве. Аккаунт и интернет не нужны.</string>
 
@@ -36,7 +36,11 @@
     <string name="appearance_back">Назад</string>
     <string name="appearance_editor_title">Тонкая настройка</string>
     <string name="appearance_colors_title">Цвета приложения</string>
-    <string name="appearance_colors_hint">Выбранная светлая или тёмная тема применяется ко всему приложению. Тема и подтверждённые цвета сохраняются на этом телефоне.</string>
+    <string name="appearance_colors_hint">Выберите тему, затем настройте цвета. Изменения сохраняются на этом телефоне и применяются ко всему приложению.</string>
+    <string name="appearance_monochrome_controls_title">Чёрно-белые элементы</string>
+    <string name="appearance_rounded_navigation_title">Скругление нижней панели</string>
+    <string name="appearance_rounded_navigation_summary">Выключите для прямых углов. Остальные скругления сохранятся.</string>
+    <string name="appearance_monochrome_controls_summary">В тёмной теме — чёрные, в светлой — белые. Выключите для цветных кнопок и переключателей. Ваша палитра сохранится.</string>
     <string name="appearance_entry_title">Тонкая настройка</string>
     <string name="appearance_entry_subtitle">Цвета, скругления, отступы, размеры и шрифты — вручную</string>
     <string name="appearance_reset_all">Сбросить всё</string>
@@ -44,10 +48,11 @@
     <string name="appearance_save_failed">Не удалось сохранить оформление. Повторите попытку.</string>
     <string name="appearance_reset_section">Сбросить</string>
     <string name="appearance_reset_role">Сбросить</string>
+    <string name="appearance_reset_named">Сбросить: %1$s</string>
     <string name="appearance_cancel">Отмена</string>
     <string name="appearance_ok">ОК</string>
     <string name="appearance_confirm_reset_title">Сбросить оформление?</string>
-    <string name="appearance_confirm_reset_text">Все ручные настройки цветов, скруглений, отступов, размеров, шрифтов и высот (теней) вернутся к значениям по умолчанию.</string>
+    <string name="appearance_confirm_reset_text">Все ручные настройки цветов, скруглений, отступов, размеров, шрифтов и высот (теней) вернутся к значениям по умолчанию. Чёрно-белые элементы и скругление нижней панели будут включены.</string>
     <string name="appearance_confirm_reset_colors_title">Сбросить цвета?</string>
     <string name="appearance_confirm_reset_colors_text">Цвета фона, карточек, виджетов и нижней панели в светлой и тёмной темах вернутся к исходным значениям. Остальные настройки оформления сохранятся.</string>
     <string name="appearance_light">Светлая</string>

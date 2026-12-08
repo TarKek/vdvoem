@@ -91,7 +91,11 @@ data class AppearanceSettings(
     val typeWeights: Map<TypeRole, Int> = emptyMap(),
     val typeLetterSpacing: Map<TypeRole, Float> = emptyMap(),
     val elevationScale: Float = 1f,
-    val elevation: Map<ElevationRole, Float> = emptyMap()
+    val elevation: Map<ElevationRole, Float> = emptyMap(),
+    /** Монохромные элементы управления; при отключении — стандартные цвета. */
+    val monochromeControls: Boolean = true,
+    /** Скругление фона нижней панели; отключается независимо от остальных форм. */
+    val roundedBottomNavigation: Boolean = true
 )
 
 data class AppSettings(

@@ -1,5 +1,6 @@
 package app.vdvoem.feature.cycle
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vdvoem.core.domain.cycle.CyclePhase
@@ -9,11 +10,14 @@ import app.vdvoem.core.domain.model.CycleDay
 import app.vdvoem.core.domain.model.CycleSettings
 import app.vdvoem.core.domain.model.Flow
 import app.vdvoem.core.domain.repository.CycleRepository
+import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.time.Dates
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -73,7 +77,8 @@ data class CycleDayDraft(
     val weight: String = "",
     val note: String = "",
     val hasRecord: Boolean = false,
-    val weightError: Boolean = false
+    val weightError: Boolean = false,
+    val id: String? = null
 )
 
 /** Открытая шторка: выбор месячных или запись конкретного дня. */
@@ -92,7 +97,8 @@ data class CycleUiState(
     val history: List<CycleHistoryItem> = emptyList(),
     val chart: CycleChart = CycleChart(),
     val sheet: CycleSheet? = null,
-    val isEmpty: Boolean = true
+    val isEmpty: Boolean = true,
+    val error: Int? = null
 ) {
     /** Число дней в показанном месяце. */
     val monthLength: Int
@@ -107,30 +113,37 @@ data class CycleUiState(
  * с партнёром.
  */
 class CycleViewModel(
-    private val repository: CycleRepository
+    private val repository: CycleRepository,
+    private val pairRepository: PairRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     private val month = MutableStateFlow(YearMonth.now())
-    private val sheet = MutableStateFlow<CycleSheet?>(null)
-    private val _state = MutableStateFlow(CycleUiState())
+    private val sheet = MutableStateFlow(restoreSheet())
+    private val error = MutableStateFlow(savedStateHandle.get<Int>("cycle.sheet.error"))
+    private val _state = MutableStateFlow(CycleUiState(sheet = sheet.value, error = error.value))
 
     val state: StateFlow<CycleUiState> = _state.asStateFlow()
 
     private var lastDays: List<CycleDay> = emptyList()
+    private var daysLoaded = false
     private var lastSettings: CycleSettings? = null
 
     init {
         viewModelScope.launch {
             combine(
-                repository.observeDays(),
+                repository.observeDays().onEach { days ->
+                    lastDays = days.filter { it.deletedAt == null }
+                    daysLoaded = true
+                },
                 repository.observeSettings(),
                 month,
-                sheet
-            ) { days, settings, visibleMonth, openedSheet ->
+                sheet,
+                error
+            ) { days, settings, visibleMonth, openedSheet, saveError ->
                 val active = days.filter { it.deletedAt == null }
-                lastDays = active
                 lastSettings = settings
-                buildState(active, settings, visibleMonth, openedSheet)
+                buildState(active, settings, visibleMonth, openedSheet).copy(error = saveError)
             }.collect { _state.value = it }
         }
     }
@@ -144,7 +157,7 @@ class CycleViewModel(
     }
 
     fun openPeriodSheet() {
-        sheet.value = CycleSheet.Period
+        setSheet(CycleSheet.Period)
     }
 
     /** Шторка симптомов всегда открывается на сегодняшнем дне. */
@@ -154,7 +167,7 @@ class CycleViewModel(
 
     fun openDay(date: LocalDate) {
         val record = lastDays.firstOrNull { Dates.toLocalDate(it.dateMillis) == date }
-        sheet.value = CycleSheet.Day(
+        setSheet(CycleSheet.Day(
             CycleDayDraft(
                 date = date,
                 period = record?.period == true,
@@ -163,23 +176,32 @@ class CycleViewModel(
                 mood = record?.mood.orEmpty(),
                 weight = record?.weight?.let(::formatWeight).orEmpty(),
                 note = record?.note.orEmpty(),
-                hasRecord = record != null
+                hasRecord = record != null,
+                id = record?.id
             )
-        )
+        ))
     }
 
     fun dismissSheet() {
-        sheet.value = null
+        setSheet(null)
     }
 
     fun updateDraft(transform: (CycleDayDraft) -> CycleDayDraft) {
         val current = sheet.value as? CycleSheet.Day ?: return
-        sheet.value = CycleSheet.Day(transform(current.draft))
+        setSheet(CycleSheet.Day(transform(current.draft)))
     }
 
     fun saveDraft() {
         val draft = (sheet.value as? CycleSheet.Day)?.draft ?: return
-        val existing = lastDays.firstOrNull { Dates.toLocalDate(it.dateMillis) == draft.date }
+        if ((draft.hasRecord || draft.id != null) && !daysLoaded) {
+            setError(R.string.cycle_error_loading)
+            return
+        }
+        val existing = existingDay(draft)
+        if ((draft.hasRecord || draft.id != null) && existing == null) {
+            setError(R.string.cycle_error_missing)
+            return
+        }
         val flow = if (draft.period) draft.flow else Flow.NONE
         val weightText = draft.weight.trim()
         val weight = weightText.replace(',', '.').toFloatOrNull()
@@ -187,33 +209,39 @@ class CycleViewModel(
             updateDraft { it.copy(weightError = true) }
             return
         }
-        val record = CycleDay(
-            id = existing?.id ?: UUID.randomUUID().toString(),
-            pairId = pairIdFor(existing),
-            dateMillis = Dates.startOfDay(draft.date),
-            period = draft.period,
-            flow = flow,
-            symptoms = draft.symptoms.toList().sorted(),
-            mood = draft.mood,
-            weight = weight,
-            note = draft.note.trim(),
-            updatedAt = System.currentTimeMillis()
-        )
-        viewModelScope.launch {
+        write {
+            val record = CycleDay(
+                id = draft.id ?: existing?.id ?: UUID.randomUUID().toString(),
+                pairId = pairIdFor(existing),
+                dateMillis = Dates.startOfDay(draft.date),
+                period = draft.period,
+                flow = flow,
+                symptoms = draft.symptoms.toList().sorted(),
+                mood = draft.mood,
+                weight = weight,
+                note = draft.note.trim(),
+                updatedAt = System.currentTimeMillis()
+            )
             when {
                 !record.isEmptyRecord() -> repository.saveDay(record)
                 existing != null -> repository.saveDay(existing.tombstone())
             }
-            sheet.value = null
         }
     }
 
     fun clearDay() {
         val draft = (sheet.value as? CycleSheet.Day)?.draft ?: return
-        val existing = lastDays.firstOrNull { Dates.toLocalDate(it.dateMillis) == draft.date }
-        viewModelScope.launch {
+        if (!daysLoaded) {
+            setError(R.string.cycle_error_loading)
+            return
+        }
+        val existing = existingDay(draft)
+        if ((draft.hasRecord || draft.id != null) && existing == null) {
+            setError(R.string.cycle_error_missing)
+            return
+        }
+        write {
             if (existing != null) repository.saveDay(existing.tombstone())
-            sheet.value = null
         }
     }
 
@@ -227,14 +255,13 @@ class CycleViewModel(
     }
 
     fun endPeriodToday() {
-        viewModelScope.launch {
+        write {
             val today = Dates.today()
             val periods = lastDays.filter { it.period }.sortedBy { it.dateMillis }
             val lastPeriod = periods.lastOrNull()
             val lastDate = lastPeriod?.let { Dates.toLocalDate(it.dateMillis) }
             if (lastPeriod == null || lastDate == null || lastDate.isBefore(today)) {
-                sheet.value = null
-                return@launch
+                return@write
             }
             val periodDates = periods.mapTo(HashSet()) { Dates.toLocalDate(it.dateMillis) }
             var length = 1
@@ -256,14 +283,13 @@ class CycleViewModel(
                 )
                 repository.saveSettings(updated)
             }
-            sheet.value = null
         }
     }
 
     private fun startPeriod(date: LocalDate) {
-        viewModelScope.launch {
+        write {
             val existing = lastDays.firstOrNull { Dates.toLocalDate(it.dateMillis) == date }
-            val base = existing ?: CycleDay(
+            val base = existing?.copy(pairId = pairIdFor(existing)) ?: CycleDay(
                 id = UUID.randomUUID().toString(),
                 pairId = pairIdFor(null),
                 dateMillis = Dates.startOfDay(date)
@@ -277,14 +303,81 @@ class CycleViewModel(
                     deletedAt = null
                 )
             )
-            sheet.value = null
         }
     }
 
-    private fun pairIdFor(existing: CycleDay?): String =
+    private suspend fun pairIdFor(existing: CycleDay?): String =
         existing?.pairId?.takeIf { it.isNotBlank() }
-            ?: lastSettings?.pairId?.takeIf { it.isNotBlank() }
-            ?: lastDays.firstOrNull()?.pairId.orEmpty()
+            ?: pairRepository.getOrCreateLocal().id
+
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+                setSheet(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                setError(R.string.cycle_error_save)
+            }
+        }
+    }
+
+    private fun existingDay(draft: CycleDayDraft): CycleDay? = lastDays.firstOrNull { day ->
+        Dates.toLocalDate(day.dateMillis) == draft.date && (draft.id == null || day.id == draft.id)
+    }
+
+    private fun setError(message: Int) {
+        savedStateHandle["cycle.sheet.error"] = message
+        error.value = message
+        _state.value = _state.value.copy(error = message)
+    }
+
+    private fun restoreSheet(): CycleSheet? = when (savedStateHandle.get<String>("cycle.sheet.type")) {
+        "period" -> CycleSheet.Period
+        "day" -> savedStateHandle.get<Long>("cycle.sheet.date")?.let { epochDay ->
+            CycleSheet.Day(CycleDayDraft(
+                date = LocalDate.ofEpochDay(epochDay),
+                period = savedStateHandle["cycle.sheet.period"] ?: false,
+                flow = savedStateHandle.get<String>("cycle.sheet.flow")
+                    ?.let { name -> Flow.entries.firstOrNull { it.name == name } } ?: Flow.NONE,
+                symptoms = savedStateHandle.get<ArrayList<String>>("cycle.sheet.symptoms")?.toSet().orEmpty(),
+                mood = savedStateHandle["cycle.sheet.mood"] ?: "",
+                weight = savedStateHandle["cycle.sheet.weight"] ?: "",
+                note = savedStateHandle["cycle.sheet.note"] ?: "",
+                hasRecord = savedStateHandle["cycle.sheet.hasRecord"] ?: false,
+                weightError = savedStateHandle["cycle.sheet.weightError"] ?: false,
+                id = savedStateHandle["cycle.sheet.id"]
+            ))
+        }
+        else -> null
+    }
+
+    private fun setSheet(value: CycleSheet?) {
+        savedStateHandle.keys().filter { it.startsWith("cycle.sheet.") }
+            .forEach { savedStateHandle.remove<Any?>(it) }
+        when (value) {
+            CycleSheet.Period -> savedStateHandle["cycle.sheet.type"] = "period"
+            is CycleSheet.Day -> {
+                val draft = value.draft
+                savedStateHandle["cycle.sheet.type"] = "day"
+                savedStateHandle["cycle.sheet.date"] = draft.date.toEpochDay()
+                savedStateHandle["cycle.sheet.id"] = draft.id
+                savedStateHandle["cycle.sheet.period"] = draft.period
+                savedStateHandle["cycle.sheet.flow"] = draft.flow.name
+                savedStateHandle["cycle.sheet.symptoms"] = ArrayList(draft.symptoms)
+                savedStateHandle["cycle.sheet.mood"] = draft.mood
+                savedStateHandle["cycle.sheet.weight"] = draft.weight
+                savedStateHandle["cycle.sheet.note"] = draft.note
+                savedStateHandle["cycle.sheet.hasRecord"] = draft.hasRecord
+                savedStateHandle["cycle.sheet.weightError"] = draft.weightError
+            }
+            null -> Unit
+        }
+        error.value = null
+        sheet.value = value
+        _state.value = _state.value.copy(sheet = value, error = null)
+    }
 
     private fun buildState(
         days: List<CycleDay>,

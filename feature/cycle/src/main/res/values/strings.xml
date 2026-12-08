@@ -61,6 +61,8 @@
     <string name="cycle_legend_period">Месячные</string>
     <string name="cycle_legend_forecast">Прогноз</string>
     <string name="cycle_legend_ovulation">Овуляция</string>
+    <string name="cycle_day_fertile">Фертильный день</string>
+    <string name="cycle_day_has_record">Есть запись</string>
 
     <!-- История -->
     <string name="cycle_history_title">История циклов</string>
@@ -106,7 +108,12 @@
     <string name="cycle_sheet_save">Сохранить</string>
     <string name="cycle_sheet_cancel">Отмена</string>
     <string name="cycle_sheet_clear">Удалить запись</string>
+    <string name="cycle_clear_confirm_title">Удалить запись за день?</string>
+    <string name="cycle_clear_confirm_message">Запись за этот день будет удалена у обоих партнёров.</string>
     <string name="cycle_ok">Готово</string>
+    <string name="cycle_error_save">Не удалось сохранить изменения. Попробуй ещё раз.</string>
+    <string name="cycle_error_loading">Записи ещё загружаются. Сохрани изменения чуть позже.</string>
+    <string name="cycle_error_missing">Исходная запись удалена или недоступна. Твои правки остались в черновике.</string>
 
     <!-- Симптомы -->
     <string name="cycle_symptom_cramps">Спазмы</string>

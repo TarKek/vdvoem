@@ -97,7 +97,7 @@ class WishesViewModel(
         val clean = title.trim()
         if (clean.isEmpty()) return
         viewModelScope.launch {
-            val pairId = pairRepository.current()?.id ?: LOCAL_PAIR_ID
+            val pairId = pairRepository.getOrCreateLocal().id
             wishRepository.upsert(
                 Wish(
                     id = UUID.randomUUID().toString(),
@@ -170,10 +170,4 @@ class WishesViewModel(
         else -> wish.ownerDeviceId == localDeviceId
     }
 
-    private companion object {
-        const val LOCAL_PAIR_ID = "local"
-
-        /** Метка «подарок пришёл из желаний»; нужна для совместимости со старыми данными. */
-        const val NOTE_FROM_WISH = "Из желаний"
-    }
 }

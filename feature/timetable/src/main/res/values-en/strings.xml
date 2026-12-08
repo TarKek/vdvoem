@@ -18,9 +18,14 @@
     <string name="timetable_save">Save</string>
     <string name="timetable_cancel">Cancel</string>
     <string name="timetable_delete">Delete lesson</string>
+    <string name="timetable_delete_confirm_title">Delete lesson?</string>
+    <string name="timetable_delete_confirm_message">The lesson will be removed from the shared timetable for both partners.</string>
     <string name="timetable_error_subject">Enter a subject</string>
     <string name="timetable_error_time">Time format 9:00</string>
     <string name="timetable_error_order">End must be after start</string>
+    <string name="timetable_error_save">Could not save changes. Please try again.</string>
+    <string name="timetable_error_loading">The timetable is still loading. Save your changes in a moment.</string>
+    <string name="timetable_error_missing">The original lesson was deleted or is unavailable. Your changes are still in the draft.</string>
     <string name="timetable_today">today</string>
     <string name="timetable_day_empty">No lessons on this day</string>
     <string name="timetable_textbook">Textbook taken by</string>

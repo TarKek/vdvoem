@@ -19,7 +19,7 @@ class RoomLessonRepository(
         dao.observeAllIncludingDeleted().map { list -> list.map { it.toDomain() } }
 
     override suspend fun save(lesson: Lesson) {
-        dao.upsert(lesson.toEntity())
+        dao.upsertLocal(lesson.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

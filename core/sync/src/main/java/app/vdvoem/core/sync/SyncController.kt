@@ -1,5 +1,6 @@
 package app.vdvoem.core.sync
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -11,7 +12,7 @@ class SyncController(
     private val settingsStore: SyncSettingsStore,
     private val api: SyncApi,
     private val engine: SyncEngine,
-    private val scheduler: SyncScheduler,
+    private val scheduler: SyncScheduling,
     private val statusHolder: SyncStatusHolder,
     private val pendingChanges: PendingChanges
 ) {
@@ -51,23 +52,19 @@ class SyncController(
         birthdayA: Long? = null,
         birthdayB: Long? = null
     ): SyncResult {
-        val credentials = try {
-            api.createPair(
+        try {
+            engine.createServerPair(
                 nameA = nameA,
                 nameB = nameB,
                 sinceMillis = sinceMillis,
                 birthdayA = birthdayA,
                 birthdayB = birthdayB
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             return SyncResult.Error(error.message ?: "Не удалось создать пару", error)
         }
-        engine.awaitIdle()
-        settingsStore.saveCredentials(
-            pairId = credentials.pairId,
-            deviceToken = credentials.deviceToken,
-            inviteCode = credentials.inviteCode
-        )
         scheduler.schedulePeriodic()
         return engine.syncOnce()
     }
@@ -76,15 +73,18 @@ class SyncController(
     suspend fun joinPair(code: String): SyncResult {
         val credentials = try {
             api.joinPair(code)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             return SyncResult.Error(error.message ?: "Не удалось вступить в пару", error)
         }
-        engine.awaitIdle()
-        settingsStore.saveCredentials(
-            pairId = credentials.pairId,
-            deviceToken = credentials.deviceToken,
-            inviteCode = credentials.inviteCode
-        )
+        try {
+            engine.useJoinedPair(credentials)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return SyncResult.Error(error.message ?: "Не удалось вступить в пару", error)
+        }
         scheduler.schedulePeriodic()
         return engine.syncOnce()
     }

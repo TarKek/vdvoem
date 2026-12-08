@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -25,6 +24,7 @@ import app.vdvoem.R
 import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.core.domain.module.ModuleCategory
 import app.vdvoem.core.domain.module.ModuleManifest
+import app.vdvoem.core.ui.components.VdvoemSegmentedButton as SegmentedButton
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.feature.gifts.GiftsModule
 import app.vdvoem.feature.wishes.WishesModule

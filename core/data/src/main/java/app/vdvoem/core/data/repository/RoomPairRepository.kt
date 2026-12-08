@@ -12,7 +12,11 @@ class RoomPairRepository(
     private val dao: PairDao
 ) : PairRepository {
 
-    override fun observe(): Flow<Pair?> = dao.observe().map { it?.toDomain() }
+    override fun observe(): Flow<Pair?> = dao.observe().map { pair ->
+        // Чтение существующего профиля восстанавливает старые sentinel-строки.
+        // Пустой экран пары остаётся пустым до первой записи или явного создания профиля.
+        if (pair == null) null else dao.current()?.toDomain()
+    }
 
     override suspend fun save(pair: Pair) {
         dao.replace(pair.toEntity())
@@ -20,6 +24,17 @@ class RoomPairRepository(
     }
 
     override suspend fun current(): Pair? = dao.current()?.toDomain()
+
+    override suspend fun getOrCreateLocal(): Pair {
+        val pair = dao.getOrCreateLocalPair().toDomain()
+        LocalChangeSignal.notifyLocalWrite()
+        return pair
+    }
+
+    override suspend fun promoteLocalPair(sourceId: String, replacement: Pair) {
+        dao.promoteLocalPair(sourceId, replacement.toEntity())
+        LocalChangeSignal.notifyLocalWrite()
+    }
 }
 
 private fun PairEntity.toDomain() = Pair(

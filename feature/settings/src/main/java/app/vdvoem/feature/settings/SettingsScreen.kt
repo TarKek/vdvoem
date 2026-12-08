@@ -11,23 +11,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +37,8 @@ import app.vdvoem.core.domain.settings.AppSettings
 import app.vdvoem.core.domain.settings.ThemeMode
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemRadioButton as RadioButton
+import app.vdvoem.core.ui.components.VdvoemSwitch as Switch
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
@@ -74,13 +76,14 @@ fun SettingsScreen(
 
         item(key = "appearance") {
             VdvoemCard {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    if (index > 0) RowDivider()
-                    ThemeOptionRow(
-                        mode = mode,
-                        selected = state.themeMode == mode,
-                        onClick = { onThemeModeChange(mode) }
-                    )
+                Column(modifier = Modifier.selectableGroup()) {
+                    ThemeMode.entries.forEach { mode ->
+                        ThemeOptionRow(
+                            mode = mode,
+                            selected = state.themeMode == mode,
+                            onClick = { onThemeModeChange(mode) }
+                        )
+                    }
                 }
                 RowDivider()
                 DynamicColorRow(
@@ -94,9 +97,9 @@ fun SettingsScreen(
         }
 
         item(key = "data_header") {
-            SettingsSectionHeader(
+            SectionHeader(
                 title = stringResource(R.string.settings_section_data),
-                caption = stringResource(R.string.settings_section_data_hint)
+                modifier = Modifier.padding(top = VdvoemSpacing.lg)
             )
         }
 
@@ -106,12 +109,10 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_data_backup_title),
                     text = stringResource(R.string.settings_data_backup_text)
                 )
-                RowDivider()
                 InfoRow(
                     title = stringResource(R.string.settings_data_restore_title),
                     text = stringResource(R.string.settings_data_restore_text)
                 )
-                RowDivider()
                 InfoRow(
                     title = stringResource(R.string.settings_data_storage_title),
                     text = stringResource(R.string.settings_data_storage_text)
@@ -120,9 +121,9 @@ fun SettingsScreen(
         }
 
         item(key = "about_header") {
-            SettingsSectionHeader(
+            SectionHeader(
                 title = stringResource(R.string.settings_section_about),
-                caption = stringResource(R.string.settings_section_about_hint)
+                modifier = Modifier.padding(top = VdvoemSpacing.lg)
             )
         }
 
@@ -157,30 +158,35 @@ private fun ThemeOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clip(MaterialTheme.shapes.small)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
                 onClick = onClick
             )
             .padding(vertical = VdvoemSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = VdvoemSpacing.sm)
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
         ) {
             Text(
                 text = stringResource(mode.labelRes()),
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
             )
-            Text(
-                text = stringResource(mode.hintRes()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (mode == ThemeMode.SYSTEM) {
+                Text(
+                    text = stringResource(mode.hintRes()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+        RadioButton(selected = selected, onClick = null)
     }
 }
 
@@ -194,7 +200,14 @@ private fun DynamicColorRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(vertical = VdvoemSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -226,7 +239,7 @@ private fun DynamicColorRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled
         )
     }
@@ -238,20 +251,16 @@ private fun AppearanceEntryRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = VdvoemSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.Filled.Build,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(VdvoemSizes.iconLg)
-        )
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = VdvoemSpacing.sm)
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
         ) {
             Text(
                 text = stringResource(R.string.appearance_entry_title),
@@ -282,12 +291,12 @@ private fun InfoRow(title: String, text: String) {
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -301,7 +310,7 @@ private fun RowDivider() {
 @Composable
 private fun AboutCard() {
     val version = rememberAppVersion()
-    VdvoemCard {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.settings_app_name),
             style = MaterialTheme.typography.titleMedium,
@@ -351,7 +360,9 @@ private fun ThemeMode.hintRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.settings_theme_dark_hint
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFFF8F8)
+@Preview(name = "Settings Light", showBackground = true)
+@Preview(name = "Settings Dark", showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Settings Large text", showBackground = true, fontScale = 2f)
 @Composable
 private fun SettingsScreenPreview() {
     VdvoemTheme {

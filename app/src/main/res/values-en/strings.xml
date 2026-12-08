@@ -24,6 +24,7 @@
     <string name="dashboard_pair_names">%1$s and %2$s</string>
     <string name="dashboard_pair_since">Together since %1$s</string>
     <string name="dashboard_pair_since_missing">No start date yet — tap the couple card</string>
+    <string name="dashboard_pair_setup_hint">Add your names and the date you got together.</string>
 
     <string name="pair_dialog_title">Our couple</string>
     <string name="pair_field_you">Your name</string>
@@ -162,6 +163,11 @@
     <string name="poke_quick_thinking">Thinking of you</string>
 
     <string name="more_title">More</string>
+    <string name="more_application_section">Application</string>
+    <string name="more_store_summary">Sections for your plans and interests</string>
+    <string name="more_pair_connection_summary">Data sharing settings</string>
+    <string name="more_nav_summary">Choose sections for quick access</string>
+    <string name="more_update_installed_version">Version %1$s</string>
     <string name="more_intro">Modules that didn\'t fit in the bottom bar. Tap a row to open it.</string>
         <string name="more_all_modules">All sections</string>
     <plurals name="more_modules_count">

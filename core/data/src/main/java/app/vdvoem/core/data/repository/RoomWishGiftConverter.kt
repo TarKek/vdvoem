@@ -28,7 +28,11 @@ class RoomWishGiftConverter(
             giftRepository.upsert(
                 Gift(
                     id = UUID.randomUUID().toString(),
-                    pairId = current.pairId.ifBlank { pairRepository.current()?.id ?: "local" },
+                    pairId = if (current.pairId.isEmpty() || current.pairId == "local") {
+                        pairRepository.getOrCreateLocal().id
+                    } else {
+                        current.pairId
+                    },
                     title = current.title,
                     note = "Из желаний",
                     budget = current.priceEstimate,

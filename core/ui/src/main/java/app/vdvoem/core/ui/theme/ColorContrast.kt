@@ -18,14 +18,20 @@ internal fun contentContrast(foreground: Color, background: Color): Float {
         (minOf(foregroundLuminance, backgroundLuminance) + 0.05f)
 }
 
+/** Максимальный контраст чёрного или белого с уже скомпонованным непрозрачным фоном. */
+fun contrastingContentColor(background: Color): Color {
+    require(background.alpha == 1f) { "Фон должен быть непрозрачным: сначала наложите его на подложку." }
+    return if (contentContrast(Color.Black, background) >= contentContrast(Color.White, background)) {
+        Color.Black
+    } else {
+        Color.White
+    }
+}
+
 /** Подбирает читаемый текст, сохраняя исходный оттенок при достаточном контрасте. */
 fun automaticContainerContent(background: Color, preferred: Color): Color =
     readableContentColor(
         background = background,
         preferred = preferred,
-        fallback = if (contentContrast(Color.Black, background) >= contentContrast(Color.White, background)) {
-            Color.Black
-        } else {
-            Color.White
-        }
+        fallback = contrastingContentColor(background.compositeOver(Color.White))
     )

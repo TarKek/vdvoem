@@ -44,11 +44,18 @@ class SyncWorker(
     }
 }
 
+/** Граница постановки фоновых задач; контроллер не зависит от WorkManager. */
+interface SyncScheduling {
+    fun schedulePeriodic()
+    fun cancelPeriodic()
+    fun syncNow()
+}
+
 /** Постановка задач синхронизации в WorkManager. */
-class SyncScheduler(private val context: Context) {
+class SyncScheduler(private val context: Context) : SyncScheduling {
 
     /** Периодическая синхронизация: 15 минут — минимальный интервал WorkManager. */
-    fun schedulePeriodic() {
+    override fun schedulePeriodic() {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(PERIOD_MINUTES, TimeUnit.MINUTES)
             .setConstraints(connectedConstraints())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
@@ -62,12 +69,12 @@ class SyncScheduler(private val context: Context) {
         )
     }
 
-    fun cancelPeriodic() {
+    override fun cancelPeriodic() {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
     }
 
     /** Разовый проход по кнопке «Синхронизировать сейчас» или после правки данных. */
-    fun syncNow() {
+    override fun syncNow() {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(connectedConstraints())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)

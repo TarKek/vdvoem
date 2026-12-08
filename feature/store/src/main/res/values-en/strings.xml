@@ -3,11 +3,11 @@
     <string name="store_module_title">Features</string>
     <string name="store_module_description">What to show in the app</string>
     <string name="store_hero_title">App features</string>
-    <string name="store_hero_text">Everything is already built in — nothing to turn on. Remove what you don\'t need from the navigation: the data stays in place and comes back with the item.</string>
+    <string name="store_hero_text">Choose which sections appear in navigation. Everything is built in; hiding a section keeps its data.</string>
     <string name="store_visible_count">%1$d of %2$d shown</string>
-    <string name="store_order_hint">The arrows change the order of the items — the same order is used for the app tabs.</string>
+    <string name="store_order_hint">Arrows reorder visible sections within a group and in the app tabs.</string>
     <string name="store_show_all">Show all</string>
-    <string name="store_visibility_toggle">Show in navigation</string>
+    <string name="store_visibility_toggle">In navigation</string>
     <string name="store_move_up">Move up</string>
     <string name="store_move_down">Move down</string>
     <string name="store_scope_shared">Shared with your partner</string>

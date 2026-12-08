@@ -52,7 +52,8 @@ class PendingChanges(
     private val cycleRepository: CycleRepository,
     private val diaryRepository: DiaryRepository,
     private val diaryReminderRepository: DiaryReminderRepository,
-    private val statusHolder: SyncStatusHolder
+    private val statusHolder: SyncStatusHolder,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 ) {
 
     private val _pending = MutableStateFlow(0)
@@ -61,8 +62,6 @@ class PendingChanges(
     val pending: StateFlow<Int> = _pending.asStateFlow()
 
     private val mutex = Mutex()
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
         scope.launch {

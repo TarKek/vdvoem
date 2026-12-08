@@ -1,17 +1,19 @@
 package app.vdvoem.feature.tasks
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vdvoem.core.domain.device.DeviceIdentity
 import app.vdvoem.core.domain.model.SharedTask
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.repository.TaskRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -40,19 +42,23 @@ data class TasksUiState(
 class TasksViewModel(
     private val repository: TaskRepository,
     private val pairRepository: PairRepository,
-    private val deviceIdentity: DeviceIdentity
+    private val deviceIdentity: DeviceIdentity,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
-    private val draft = MutableStateFlow<TaskDraft?>(null)
+    private val draft = MutableStateFlow(restoreDraft())
     private val pendingDelete = MutableStateFlow<SharedTask?>(null)
     private val error = MutableStateFlow<Int?>(null)
-    private val _state = MutableStateFlow(TasksUiState())
+    private val _state = MutableStateFlow(TasksUiState(draft = draft.value))
+    private var loadedTasks: List<SharedTask>? = null
 
     val state: StateFlow<TasksUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val tasks = repository.observe().catch {
+            val tasks = repository.observe().onEach { items ->
+                loadedTasks = items.filter { it.deletedAt == null }
+            }.catch {
                 error.value = R.string.tasks_error_load
                 emit(emptyList())
             }
@@ -69,25 +75,25 @@ class TasksViewModel(
     }
 
     fun addTask() {
-        draft.value = TaskDraft()
+        setDraft(TaskDraft())
     }
 
     fun edit(task: SharedTask) {
-        draft.value = TaskDraft(
+        setDraft(TaskDraft(
             id = task.id,
             title = task.title,
             note = task.note,
             dueAt = task.dueAt,
             isCompleted = task.isCompleted
-        )
+        ))
     }
 
     fun update(transform: (TaskDraft) -> TaskDraft) {
-        draft.value = draft.value?.let(transform)
+        setDraft(draft.value?.let(transform))
     }
 
     fun dismiss() {
-        draft.value = null
+        setDraft(null)
     }
 
     fun dismissError() {
@@ -98,15 +104,22 @@ class TasksViewModel(
         val current = draft.value ?: return
         val title = current.title.trim()
         if (title.isEmpty()) {
-            draft.value = current.copy(error = R.string.tasks_error_empty_title)
+            setDraft(current.copy(error = R.string.tasks_error_empty_title))
             return
         }
         viewModelScope.launch {
             runCatching {
-                val existing = current.id?.let { id -> _state.value.tasks.firstOrNull { it.id == id } }
+                if (current.id != null && loadedTasks == null) {
+                    setDraft(current.copy(error = R.string.tasks_error_loading))
+                    return@launch
+                }
+                val existing = current.id?.let { id -> loadedTasks?.firstOrNull { it.id == id } }
+                if (current.id != null && existing == null) {
+                    setDraft(current.copy(error = R.string.tasks_error_missing))
+                    return@launch
+                }
                 val pairId = existing?.pairId?.takeIf { it.isNotBlank() }
-                    ?: pairRepository.current()?.id.orEmpty()
-                check(pairId.isNotBlank()) { "pair is not configured" }
+                    ?: pairRepository.getOrCreateLocal().id
                 val now = System.currentTimeMillis()
                 val task = if (existing == null) {
                     SharedTask.create(
@@ -119,13 +132,14 @@ class TasksViewModel(
                         now = now
                     )
                 } else {
-                    existing.edit(title = title, note = current.note, dueAt = current.dueAt, now = now)
+                    existing.copy(pairId = pairId).edit(title = title, note = current.note, dueAt = current.dueAt, now = now)
                 }
                 repository.save(task)
             }.onSuccess {
-                draft.value = null
+                setDraft(null)
             }.onFailure {
-                draft.value = draft.value?.copy(error = R.string.tasks_error_save)
+                if (it is CancellationException) throw it
+                setDraft(draft.value?.copy(error = R.string.tasks_error_save))
             }
         }
     }
@@ -156,9 +170,38 @@ class TasksViewModel(
             runCatching { repository.delete(task) }
                 .onSuccess {
                     pendingDelete.value = null
-                    draft.value = null
+                    setDraft(null)
                 }
                 .onFailure { error.value = R.string.tasks_error_save }
         }
+    }
+
+    private fun restoreDraft(): TaskDraft? {
+        if (savedStateHandle.get<Boolean>("task.draft.open") != true) return null
+        return TaskDraft(
+            id = savedStateHandle["task.draft.id"],
+            title = savedStateHandle["task.draft.title"] ?: "",
+            note = savedStateHandle["task.draft.note"] ?: "",
+            dueAt = savedStateHandle["task.draft.dueAt"],
+            isCompleted = savedStateHandle["task.draft.completed"] ?: false,
+            error = savedStateHandle["task.draft.error"]
+        )
+    }
+
+    private fun setDraft(value: TaskDraft?) {
+        if (value == null) {
+            savedStateHandle.keys().filter { it.startsWith("task.draft.") }
+                .forEach { savedStateHandle.remove<Any?>(it) }
+        } else {
+            savedStateHandle["task.draft.open"] = true
+            savedStateHandle["task.draft.id"] = value.id
+            savedStateHandle["task.draft.title"] = value.title
+            savedStateHandle["task.draft.note"] = value.note
+            savedStateHandle["task.draft.dueAt"] = value.dueAt
+            savedStateHandle["task.draft.completed"] = value.isCompleted
+            savedStateHandle["task.draft.error"] = value.error
+        }
+        draft.value = value
+        _state.value = _state.value.copy(draft = value)
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,8 +41,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -49,10 +50,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import app.vdvoem.core.ui.components.VdvoemSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,14 +103,20 @@ import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
 import app.vdvoem.core.ui.components.VdvoemNavigationBar
 import app.vdvoem.core.ui.components.vdvoemNavigationBarItemColors
+import app.vdvoem.core.ui.components.VdvoemButton as Button
+import app.vdvoem.core.ui.components.VdvoemSlider as Slider
+import app.vdvoem.core.ui.components.VdvoemSwitch as Switch
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.ElevationTokens
 import app.vdvoem.core.ui.theme.SizeTokens
 import app.vdvoem.core.ui.theme.SpacingTokens
 import app.vdvoem.core.ui.theme.ThemeChoiceColors
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
 import app.vdvoem.core.ui.theme.automaticContainerContent
+import app.vdvoem.core.ui.theme.controlStyle
 import app.vdvoem.core.ui.theme.bottomNavigationContainerColor
 
 /**
@@ -188,28 +193,34 @@ fun AppearanceEditorScreen(
             contentColor = MaterialTheme.colorScheme.onBackground
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = VdvoemSpacing.screenHorizontal, vertical = VdvoemSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.appearance_back)
+            Row(
+                modifier = Modifier.align(Alignment.CenterVertically),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.appearance_back)
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        if (colorsOnly) R.string.appearance_colors_title else R.string.appearance_editor_title
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(start = VdvoemSpacing.xs)
                 )
             }
-            Text(
-                text = stringResource(
-                    if (colorsOnly) R.string.appearance_colors_title else R.string.appearance_editor_title
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = VdvoemSpacing.xs)
-            )
             TextButton(
                 onClick = { confirmResetAll = true },
                 contentPadding = PaddingValues(horizontal = VdvoemSpacing.sm)
@@ -268,8 +279,10 @@ fun AppearanceEditorScreen(
                     appearance = panelAppearance
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)) {
-                        VdvoemCard {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+                        ) {
                                 FilterChip(
                                     selected = !editDark,
                                     onClick = {
@@ -322,16 +335,21 @@ fun AppearanceEditorScreen(
                                     ),
                                     border = BorderStroke(VdvoemSizes.borderThin, ThemeChoiceColors.onDarkContainer)
                                 )
-                            }
+                        }
+                        VdvoemCard {
+                            MonochromeControlsCard(
+                                checked = draft.monochromeControls,
+                                onCheckedChange = { commit(draft.copy(monochromeControls = it)) }
+                            )
+                            Spacer(modifier = Modifier.height(VdvoemSpacing.md))
+                            RoundedBottomNavigationCard(
+                                checked = draft.roundedBottomNavigation,
+                                onCheckedChange = { commit(draft.copy(roundedBottomNavigation = it)) }
+                            )
                         }
                         if (colorsOnly) {
                             VdvoemCard {
-                                quickColorGroups.flatMap { it.roles }.forEachIndexed { index, role ->
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(vertical = VdvoemSpacing.xxs)
-                                        )
-                                    }
+                                quickColorGroups.flatMap { it.roles }.forEach { role ->
                                     ColorRoleRow(
                                         role = role,
                                         draft = draft,
@@ -346,12 +364,7 @@ fun AppearanceEditorScreen(
                             }
                         } else {
                             VdvoemCard {
-                                ColorRole.entries.forEachIndexed { index, role ->
-                                    if (index > 0) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(vertical = VdvoemSpacing.xxs)
-                                        )
-                                    }
+                                ColorRole.entries.forEach { role ->
                                     ColorRoleRow(
                                         role = role,
                                         draft = draft,
@@ -688,7 +701,77 @@ fun AppearanceEditorScreen(
     }
 }
 
+/** Одна доступная область переключения; пояснение занимает всю ширину группы. */
+@Composable
+private fun MonochromeControlsCard(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    AppearanceToggleCard(
+        title = stringResource(R.string.appearance_monochrome_controls_title),
+        summary = stringResource(R.string.appearance_monochrome_controls_summary),
+        checked = checked,
+        onCheckedChange = onCheckedChange
+    )
+}
+
+@Composable
+private fun RoundedBottomNavigationCard(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    AppearanceToggleCard(
+        title = stringResource(R.string.appearance_rounded_navigation_title),
+        summary = stringResource(R.string.appearance_rounded_navigation_summary),
+        checked = checked,
+        onCheckedChange = onCheckedChange
+    )
+}
+
+@Composable
+private fun AppearanceToggleCard(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(vertical = VdvoemSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget)),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(checked = checked, onCheckedChange = null)
+        }
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 /** Живой предпросмотр: карточка, кнопка, пилюля и типографика в черновой теме. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean, dynamicColor: Boolean) {
     VdvoemTheme(darkTheme = dark, dynamicColor = dynamicColor, appearance = appearance) {
@@ -696,10 +779,10 @@ private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean, dyn
             color = MaterialTheme.colorScheme.background,
             shape = MaterialTheme.shapes.large
         ) {
-            VdvoemCard(modifier = Modifier.padding(VdvoemSpacing.sm)) {
+            VdvoemCard(modifier = Modifier.padding(VdvoemSpacing.xs)) {
                 Text(
                     text = stringResource(R.string.appearance_preview_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
@@ -708,19 +791,22 @@ private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean, dyn
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
                 ) {
                     Button(onClick = {}) {
                         Text(stringResource(R.string.appearance_preview_button))
                     }
-                    InfoPill(text = stringResource(R.string.appearance_preview_pill))
+                    InfoPill(
+                        text = stringResource(R.string.appearance_preview_pill),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
                 }
                 Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
                 Text(
                     text = stringResource(R.string.appearance_preview_label),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 BottomNavigationPreview()
@@ -730,6 +816,7 @@ private fun AppearancePreview(appearance: AppearanceSettings, dark: Boolean, dyn
 }
 
 /** Предпросмотр фона, нейтральных карточек и двух акцентов главного экрана. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorOnlyPreview(
     appearance: AppearanceSettings,
@@ -751,65 +838,69 @@ private fun ColorOnlyPreview(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                VdvoemCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_card),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(VdvoemSpacing.xxs))
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_text),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_secondary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                VdvoemCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_widget),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(VdvoemSpacing.xxs))
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_text),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_secondary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                VdvoemCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                    Text(
-                        text = stringResource(R.string.appearance_quick_pair),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_secondary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                VdvoemCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer) {
-                    Text(
-                        text = stringResource(R.string.appearance_quick_accent_widgets),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.appearance_colors_preview_secondary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                    maxItemsInEachRow = if (LocalDensity.current.fontScale * appearance.fontScale >= 1.3f) 1 else 2
+                ) {
+                    VdvoemCard(
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appearance_colors_preview_card),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(VdvoemSpacing.xxs))
+                        Text(
+                            text = stringResource(R.string.appearance_colors_preview_text),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.appearance_colors_preview_secondary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    VdvoemCard(
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appearance_colors_preview_widget),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(VdvoemSpacing.xxs))
+                        Text(
+                            text = stringResource(R.string.appearance_colors_preview_secondary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    VdvoemCard(
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appearance_quick_pair),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    VdvoemCard(
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appearance_quick_accent_widgets),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
                 }
                 BottomNavigationPreview()
             }
@@ -819,7 +910,8 @@ private fun ColorOnlyPreview(
 
 @Composable
 private fun BottomNavigationPreview() {
-    VdvoemNavigationBar {
+    // Образец внутри карточки не резервирует место под системную навигацию телефона.
+    VdvoemNavigationBar(windowInsets = WindowInsets(0, 0, 0, 0)) {
         NavigationBarItem(
             selected = true,
             onClick = {},
@@ -841,6 +933,7 @@ private fun BottomNavigationPreview() {
 private fun SectionWithReset(title: String, onReset: () -> Unit) {
     SectionHeader(
         title = title,
+        modifier = Modifier.padding(top = VdvoemSpacing.sm),
         trailing = {
             TextButton(onClick = onReset) {
                 Text(stringResource(R.string.appearance_reset_section))
@@ -878,6 +971,7 @@ private fun ColorRoleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clip(MaterialTheme.shapes.small)
             .semantics(mergeDescendants = true) { contentDescription = accessibleDescription }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = VdvoemSpacing.xs),
@@ -885,7 +979,7 @@ private fun ColorRoleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(maxOf(VdvoemSizes.avatarMd, VdvoemSizes.minimumTouchTarget))
+                .size(VdvoemSizes.avatarSm)
                 .clip(CircleShape)
                 .border(VdvoemSizes.borderThin * 2, MaterialTheme.colorScheme.onSurface, CircleShape)
                 .padding(VdvoemSizes.borderThin * 2)
@@ -907,7 +1001,7 @@ private fun ColorRoleRow(
             Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (controlStyle().monochrome) controlStyle().content else adaptiveContentColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.size(VdvoemSizes.iconSm)
             )
         }
@@ -1062,7 +1156,8 @@ private fun ColorPickerDialog(
         (LocalConfiguration.current.screenHeightDp.dp - VdvoemSizes.colorDialogFixedVerticalSpace)
             .coerceAtLeast(VdvoemSizes.colorDialogMinContentHeight)
     )
-    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+    val landscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp &&
+        LocalDensity.current.fontScale < 1.3f
 
     fun applyHsv(h: Float, s: Float, v: Float) {
         hue = h
@@ -1078,16 +1173,17 @@ private fun ColorPickerDialog(
     }
 
     val comparison: @Composable (Modifier) -> Unit = { comparisonModifier ->
-                Row(
+                FlowRow(
                     modifier = comparisonModifier,
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
                 ) {
                     ColorSwatchWithCaption(color = initial, caption = stringResource(R.string.appearance_before))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     ColorSwatchWithCaption(color = current, caption = stringResource(R.string.appearance_after))
                 }
@@ -1129,7 +1225,7 @@ private fun ColorPickerDialog(
                             Text(
                                 text = stringResource(R.string.appearance_low_contrast_warning),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = adaptiveContentColor(MaterialTheme.colorScheme.error)
                             )
                         }
                     }
@@ -1206,7 +1302,10 @@ private fun SavedColorClipboard(
                         android.graphics.Color.colorToHSV(color.toArgb(), it)
                     }
                     val onSurface = MaterialTheme.colorScheme.onSurface
-                    val checkTint = listOf(onSurface, MaterialTheme.colorScheme.inverseOnSurface)
+                    val style = controlStyle()
+                    val checkColors = if (style.monochrome) listOf(style.content, style.container)
+                        else listOf(onSurface, MaterialTheme.colorScheme.inverseOnSurface)
+                    val checkTint = checkColors
                         .maxBy { contrastRatio(it, color) }
                     val sampleDescription = stringResource(
                         R.string.appearance_color_clipboard_sample,
@@ -1233,7 +1332,8 @@ private fun SavedColorClipboard(
                                 .background(color)
                                 .border(
                                     width = VdvoemSizes.borderThin,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                    color = if (selected && style.monochrome) style.content
+                                    else if (selected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.outlineVariant,
                                     shape = CircleShape
                                 ),
@@ -1566,7 +1666,8 @@ private fun ScaleSliderRow(
     )
 }
 
-/** Строка токена: название, текущее значение, слайдер и сброс перекрытия. */
+/** Строка токена: название и значение сверху, дорожка со стабильным местом для сброса. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditorSliderRow(
     label: String,
@@ -1584,39 +1685,53 @@ private fun EditorSliderRow(
             .fillMaxWidth()
             .padding(vertical = VdvoemSpacing.xxs)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
+        ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
-            if (overridden && onReset != null) {
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            Slider(
+                value = value.coerceIn(valueRange),
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = (((valueRange.endInclusive - valueRange.start) / step).roundToInt() - 1).coerceAtLeast(0),
+                onValueChangeFinished = onFinished,
+                modifier = Modifier.weight(1f).semantics {
+                    contentDescription = label
+                    stateDescription = valueText
+                }
+            )
+            if (onReset != null) {
                 IconButton(
                     onClick = onReset,
-                    modifier = Modifier.size(maxOf(VdvoemSizes.roundButton, VdvoemSizes.minimumTouchTarget))
+                    enabled = overridden,
+                    modifier = Modifier.size(maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.appearance_reset_role),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        contentDescription = stringResource(R.string.appearance_reset_named, label),
                         modifier = Modifier.size(VdvoemSizes.iconSm)
                     )
                 }
             }
         }
-        Slider(
-            value = value.coerceIn(valueRange),
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            steps = (((valueRange.endInclusive - valueRange.start) / step).roundToInt() - 1).coerceAtLeast(0),
-            onValueChangeFinished = onFinished,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
@@ -1625,9 +1740,9 @@ private fun EditorSliderRow(
 private fun cornerDefault(role: CornerRole): Float = when (role) {
     CornerRole.EXTRA_SMALL -> 8f
     CornerRole.SMALL -> 12f
-    CornerRole.MEDIUM -> 18f
-    CornerRole.LARGE -> 24f
-    CornerRole.EXTRA_LARGE -> 32f
+    CornerRole.MEDIUM -> 14f
+    CornerRole.LARGE -> 20f
+    CornerRole.EXTRA_LARGE -> 28f
 }
 
 private fun SpacingTokens.baseOf(role: SpacingRole): Dp = when (role) {
@@ -1839,7 +1954,43 @@ private fun ElevationRole.labelRes(): Int = when (this) {
     ElevationRole.SHEET -> R.string.appearance_elevation_sheet
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFFF8F8)
+@Preview(name = "Чёрно-белые элементы · светлая", showBackground = true, widthDp = 360, locale = "ru")
+@Preview(name = "Чёрно-белые элементы · шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Composable
+private fun MonochromeControlsCardPreview() {
+    VdvoemTheme(darkTheme = false) {
+        MonochromeControlsCard(checked = true, onCheckedChange = {})
+    }
+}
+
+@Preview(name = "Чёрно-белые элементы · тёмная", showBackground = true, widthDp = 360, locale = "ru")
+@Composable
+private fun MonochromeControlsCardDarkPreview() {
+    VdvoemTheme(darkTheme = true) {
+        MonochromeControlsCard(checked = true, onCheckedChange = {})
+    }
+}
+
+@Preview(name = "Скругление панели · светлая", showBackground = true, widthDp = 360, locale = "ru")
+@Preview(name = "Скругление панели · шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Composable
+private fun RoundedBottomNavigationCardPreview() {
+    VdvoemTheme(darkTheme = false) {
+        RoundedBottomNavigationCard(checked = true, onCheckedChange = {})
+    }
+}
+
+@Preview(name = "Скругление панели · тёмная", showBackground = true, widthDp = 360, locale = "ru")
+@Composable
+private fun RoundedBottomNavigationCardDarkPreview() {
+    VdvoemTheme(darkTheme = true) {
+        RoundedBottomNavigationCard(checked = false, onCheckedChange = {})
+    }
+}
+
+@Preview(name = "Редактор · светлая", showBackground = true, locale = "ru")
+@Preview(name = "Редактор · шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Preview(name = "Редактор · тёмная", showBackground = true, locale = "ru", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun AppearanceEditorScreenPreview() {
     VdvoemTheme {

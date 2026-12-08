@@ -31,4 +31,6 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("io.insert-koin:koin-android:4.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
 }

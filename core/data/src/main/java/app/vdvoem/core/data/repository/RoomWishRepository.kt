@@ -20,7 +20,7 @@ class RoomWishRepository(
         dao.observeAllIncludingDeleted().map { wishes -> wishes.map { it.toDomain() } }
 
     override suspend fun upsert(wish: Wish) {
-        dao.upsert(wish.toEntity())
+        dao.upsertLocal(wish.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

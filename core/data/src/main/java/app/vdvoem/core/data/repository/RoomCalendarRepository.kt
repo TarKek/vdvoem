@@ -19,7 +19,7 @@ class RoomCalendarRepository(
         dao.observeAllIncludingDeleted().map { events -> events.map { it.toDomain() } }
 
     override suspend fun upsert(event: CalendarEvent) {
-        dao.upsert(event.toEntity())
+        dao.upsertLocal(event.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

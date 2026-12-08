@@ -20,7 +20,7 @@ class RoomDiaryRepository(
         dao.observeAllIncludingDeleted().map { entries -> entries.map { it.toDomain() } }
 
     override suspend fun upsert(entry: DiaryEntry) {
-        dao.upsert(entry.toEntity())
+        dao.upsertLocal(entry.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

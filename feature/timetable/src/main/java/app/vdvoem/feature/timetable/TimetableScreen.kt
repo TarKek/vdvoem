@@ -1,8 +1,12 @@
 package app.vdvoem.feature.timetable
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,34 +25,46 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import app.vdvoem.core.ui.components.VdvoemAlertDialog as AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import app.vdvoem.core.ui.components.VdvoemSurface as Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.ui.components.EmptyState
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemExtendedFloatingActionButton as ExtendedFloatingActionButton
+import app.vdvoem.core.ui.components.VdvoemFilterChip as FilterChip
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
+import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.controlStyle
 import java.time.LocalDate
 
 /**
@@ -78,72 +95,57 @@ fun TimetableScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            DayStrip(
-                dates = dates,
-                selected = state.selectedDate,
-                today = today,
-                onSelect = onSelectDate
-            )
-            Text(
-                text = dayTitle(state.selectedDate),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(
-                    start = VdvoemSpacing.screenHorizontal,
-                    end = VdvoemSpacing.screenHorizontal,
-                    top = VdvoemSpacing.sm,
-                    bottom = VdvoemSpacing.sm
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = VdvoemSpacing.listBottom),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        ) {
+            item(key = "dates") {
+                DayStrip(
+                    dates = dates,
+                    selected = state.selectedDate,
+                    today = today,
+                    onSelect = onSelectDate
                 )
-            )
+            }
+            item(key = "day-title") {
+                Text(
+                    text = dayTitle(state.selectedDate),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier
+                        .padding(horizontal = VdvoemSpacing.screenHorizontal)
+                        .semantics { heading() }
+                )
+            }
             when {
-                state.isEmpty -> LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = VdvoemSpacing.screenHorizontal,
-                        end = VdvoemSpacing.screenHorizontal,
-                        bottom = VdvoemSpacing.listBottom
+                state.isEmpty -> item(key = "empty") {
+                    EmptyState(
+                        icon = Icons.Filled.DateRange,
+                        title = stringResource(R.string.timetable_empty_title),
+                        message = stringResource(R.string.timetable_empty_message),
+                        actionLabel = stringResource(R.string.timetable_add),
+                        onAction = onAdd,
+                        modifier = Modifier.padding(horizontal = VdvoemSpacing.screenHorizontal)
                     )
-                ) {
-                    item {
-                        EmptyState(
-                            icon = Icons.Filled.DateRange,
-                            title = stringResource(R.string.timetable_empty_title),
-                            message = stringResource(R.string.timetable_empty_message),
-                            actionLabel = stringResource(R.string.timetable_add),
-                            onAction = onAdd,
-                            modifier = Modifier.padding(top = VdvoemSpacing.lg)
-                        )
-                    }
                 }
 
-                state.dayLessons.isEmpty() -> LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = VdvoemSpacing.screenHorizontal,
-                        end = VdvoemSpacing.screenHorizontal,
-                        bottom = VdvoemSpacing.listBottom
+                state.dayLessons.isEmpty() -> item(key = "day-empty") {
+                    Text(
+                        text = stringResource(R.string.timetable_day_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = VdvoemSpacing.screenHorizontal,
+                                vertical = VdvoemSpacing.xxl
+                            )
                     )
-                ) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.timetable_day_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = VdvoemSpacing.xxl)
-                        )
-                    }
                 }
 
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = VdvoemSpacing.screenHorizontal,
-                        end = VdvoemSpacing.screenHorizontal,
-                        bottom = VdvoemSpacing.listBottom
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-                ) {
-                    items(state.dayLessons, key = { it.id }) { lesson ->
+                else -> items(state.dayLessons, key = { it.id }) { lesson ->
+                    Box(modifier = Modifier.padding(horizontal = VdvoemSpacing.screenHorizontal)) {
                         LessonCard(lesson = lesson, onClick = { onEdit(lesson) })
                     }
                 }
@@ -153,7 +155,7 @@ fun TimetableScreen(
         ExtendedFloatingActionButton(
             onClick = onAdd,
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.timetable_add)) },
+            text = stringResource(R.string.timetable_add),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(VdvoemSpacing.screenHorizontal)
@@ -182,7 +184,7 @@ private fun DayStrip(
 ) {
     val listState = rememberLazyListState()
     // Если выбранный день ушёл за край — подкручиваем ленту, чтобы он был виден.
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, dates) {
         val index = dates.indexOf(selected)
         if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
             listState.animateScrollToItem(index)
@@ -216,22 +218,37 @@ private fun DayChip(
     today: Boolean,
     onClick: () -> Unit
 ) {
+    val style = controlStyle()
     val container = when {
+        style.monochrome && selected -> style.container
+        style.monochrome -> if (today) style.highlightedContainer else style.inactiveContainer
         selected -> MaterialTheme.colorScheme.primary
         today -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val content = when {
+        style.monochrome -> style.content
         selected -> MaterialTheme.colorScheme.onPrimary
         today -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val dateDescription = dayTitle(date)
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
         color = container,
         contentColor = content,
-        modifier = Modifier.widthIn(min = VdvoemSpacing.huge + VdvoemSpacing.lg)
+        border = if (style.monochrome && selected) {
+            BorderStroke(VdvoemSizes.borderThin, style.content)
+        } else {
+            null
+        },
+        modifier = Modifier
+            .widthIn(min = VdvoemSpacing.huge + VdvoemSpacing.lg)
+            .semantics {
+                this.selected = selected
+                contentDescription = dateDescription
+            }
     ) {
         Column(
             modifier = Modifier.padding(
@@ -300,6 +317,7 @@ private fun LessonCard(lesson: Lesson, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LessonDialog(
     draft: LessonDraft,
@@ -309,6 +327,7 @@ private fun LessonDialog(
     onDelete: () -> Unit
 ) {
     val weekdays = stringArrayResource(R.array.timetable_weekdays)
+    var confirmDelete by rememberSaveable(draft.id) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -337,34 +356,48 @@ private fun LessonDialog(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                LazyRow(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+                    horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
                 ) {
-                    items(weekdays.size) { index ->
+                    weekdays.forEachIndexed { index, label ->
                         val day = index + 1
                         FilterChip(
                             selected = draft.weekday == day,
                             onClick = { onUpdate { it.copy(weekday = day) } },
-                            label = { Text(weekdays[index]) }
+                            label = { Text(label) }
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
-                    OutlinedTextField(
-                        value = draft.start,
-                        onValueChange = { value -> onUpdate { it.copy(start = value, error = null) } },
-                        label = { Text(stringResource(R.string.timetable_start)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = draft.end,
-                        onValueChange = { value -> onUpdate { it.copy(end = value, error = null) } },
-                        label = { Text(stringResource(R.string.timetable_end)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val minFieldWidth = VdvoemSizes.timeColumn + VdvoemSpacing.huge
+                    val fieldWidth = if (
+                        maxWidth / LocalDensity.current.fontScale >= minFieldWidth * 2 + VdvoemSpacing.sm
+                    ) {
+                        (maxWidth - VdvoemSpacing.sm) / 2
+                    } else {
+                        maxWidth
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+                    ) {
+                        OutlinedTextField(
+                            value = draft.start,
+                            onValueChange = { value -> onUpdate { it.copy(start = value, error = null) } },
+                            label = { Text(stringResource(R.string.timetable_start)) },
+                            singleLine = true,
+                            modifier = Modifier.width(fieldWidth)
+                        )
+                        OutlinedTextField(
+                            value = draft.end,
+                            onValueChange = { value -> onUpdate { it.copy(end = value, error = null) } },
+                            label = { Text(stringResource(R.string.timetable_end)) },
+                            singleLine = true,
+                            modifier = Modifier.width(fieldWidth)
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = draft.room,
@@ -391,15 +424,15 @@ private fun LessonDialog(
                     Text(
                         text = stringResource(message),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = adaptiveContentColor(MaterialTheme.colorScheme.error)
                     )
                 }
                 if (draft.id != null) {
-                    TextButton(onClick = onDelete) {
-                        Text(
-                            text = stringResource(R.string.timetable_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text(text = stringResource(R.string.timetable_delete))
                     }
                 }
             }
@@ -415,6 +448,30 @@ private fun LessonDialog(
             }
         }
     )
+
+    if (confirmDelete && draft.id != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.timetable_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.timetable_delete_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.timetable_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(R.string.timetable_cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -434,6 +491,8 @@ private fun dayTitle(date: LocalDate): String {
 }
 
 @Preview(showBackground = true)
+@Preview(name = "Расписание — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Preview(name = "Расписание — горизонтально", showBackground = true, widthDp = 740, heightDp = 360, fontScale = 2f, locale = "ru")
 @Composable
 private fun TimetablePreview() {
     VdvoemTheme {
@@ -460,6 +519,20 @@ private fun TimetablePreview() {
             onDelete = {},
             onSelectDate = {},
             onRefreshToday = {}
+        )
+    }
+}
+
+@Preview(name = "Урок — шрифт 2×", showBackground = true, widthDp = 360, heightDp = 740, fontScale = 2f, locale = "ru")
+@Composable
+private fun LessonDialogPreview() {
+    VdvoemTheme {
+        LessonDialog(
+            draft = LessonDraft(subject = "Математика", weekday = 5),
+            onDismiss = {},
+            onUpdate = {},
+            onSave = {},
+            onDelete = {}
         )
     }
 }

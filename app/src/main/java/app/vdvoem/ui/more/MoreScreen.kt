@@ -8,23 +8,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.vdvoem.core.ui.components.VdvoemModalBottomSheet as ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,9 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.R
@@ -43,9 +48,14 @@ import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.data.HomePreferences
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemScreenHeading
+import app.vdvoem.core.ui.components.VdvoemCheckbox as Checkbox
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.automaticContainerContent
+import app.vdvoem.core.ui.theme.containerBackgroundColor
 
 /**
  * Вкладка «Ещё»: сюда попадают всё, что не влезло в нижнюю панель
@@ -106,26 +116,8 @@ fun MoreScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
-        if (overflowModules.isNotEmpty()) {
-            item(key = "more_modules") {
-                ModuleRow(
-                    title = stringResource(R.string.more_all_modules),
-                    description = pluralStringResource(
-                        R.plurals.more_modules_count,
-                        overflowModules.size,
-                        overflowModules.size
-                    ),
-                    onClick = { modulesSheetOpen = true },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.List,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(VdvoemSizes.iconMd)
-                        )
-                    }
-                )
-            }
+        item(key = "more_heading") {
+            VdvoemScreenHeading(title = stringResource(R.string.more_title))
         }
 
         item(key = "more_store_header") {
@@ -136,19 +128,28 @@ fun MoreScreen(
         }
 
         item(key = "more_store") {
-            ModuleRow(
-                title = stringResource(R.string.more_store_title),
-                description = stringResource(R.string.more_store_text),
-                onClick = onOpenStore,
-                icon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
+            VdvoemCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                    if (overflowModules.isNotEmpty()) {
+                        MoreRow(
+                            title = stringResource(R.string.more_all_modules),
+                            description = pluralStringResource(
+                                R.plurals.more_modules_count,
+                                overflowModules.size,
+                                overflowModules.size
+                            ),
+                            onClick = { modulesSheetOpen = true },
+                            icon = Icons.AutoMirrored.Filled.List
+                        )
+                    }
+                    MoreRow(
+                        title = stringResource(R.string.more_store_title),
+                        description = stringResource(R.string.more_store_summary),
+                        onClick = onOpenStore,
+                        icon = Icons.Filled.Star
                     )
                 }
-            )
+            }
         }
 
         item(key = "more_sync_header") {
@@ -157,47 +158,25 @@ fun MoreScreen(
                 modifier = Modifier.padding(top = VdvoemSpacing.sm)
             )
         }
-        if (pendingCount > 0) {
-            item(key = "more_sync_now") {
-                ModuleRow(
-                    title = stringResource(R.string.more_sync_now),
-                    description = stringResource(R.string.more_sync_pending_hint),
-                    onClick = onSyncNow,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.List,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(VdvoemSizes.iconMd)
+        item(key = "more_sync") {
+            VdvoemCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                    MoreRow(
+                        title = pairLabel ?: stringResource(R.string.more_sync_title),
+                        description = stringResource(R.string.more_pair_connection_summary),
+                        onClick = onOpenConnect,
+                        icon = Icons.Filled.Favorite
+                    )
+                    if (pendingCount > 0) {
+                        MoreRow(
+                            title = stringResource(R.string.more_sync_now),
+                            description = stringResource(R.string.more_sync_pending, pendingCount),
+                            onClick = onSyncNow,
+                            icon = Icons.Filled.Refresh
                         )
                     }
-                )
-            }
-        }
-        item(key = "more_sync") {
-            ModuleRow(
-                title = pairLabel ?: stringResource(R.string.more_sync_title),
-                description = if (pairLabel != null) {
-                    stringResource(R.string.more_sync_connected_text)
-                } else {
-                    stringResource(R.string.more_sync_text)
-                },
-                // Настройки пары доступны всегда, отправка вынесена в отдельную строку.
-                footer = if (pendingCount > 0) {
-                    stringResource(R.string.more_sync_pending, pendingCount)
-                } else {
-                    null
-                },
-                onClick = onOpenConnect,
-                icon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
-                    )
                 }
-            )
+            }
         }
 
         item(key = "more_data_header") {
@@ -207,113 +186,62 @@ fun MoreScreen(
             )
         }
 
-        item(key = "more_export") {
-            ModuleRow(
-                title = stringResource(R.string.backup_export),
-                description = stringResource(R.string.more_export_text),
-                onClick = onExport,
-                icon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
+        item(key = "more_data") {
+            VdvoemCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                    MoreRow(
+                        title = stringResource(R.string.backup_export),
+                        description = stringResource(R.string.more_export_text),
+                        onClick = onExport,
+                        icon = Icons.Filled.KeyboardArrowUp
+                    )
+                    MoreRow(
+                        title = stringResource(R.string.backup_import),
+                        description = stringResource(R.string.more_import_text),
+                        onClick = onImport,
+                        icon = Icons.Filled.KeyboardArrowDown
                     )
                 }
-            )
+            }
         }
 
-        item(key = "more_import") {
-            ModuleRow(
-                title = stringResource(R.string.backup_import),
-                description = stringResource(R.string.more_import_text),
-                onClick = onImport,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
-                    )
-                }
-            )
-        }
-
-        item(key = "more_nav_header") {
+        item(key = "more_application_header") {
             SectionHeader(
-                title = stringResource(R.string.more_nav_section),
+                title = stringResource(R.string.more_application_section),
                 modifier = Modifier.padding(top = VdvoemSpacing.sm)
             )
         }
 
-        item(key = "more_nav") {
+        item(key = "more_application") {
             val current = bottomModules.map { stringResource(it.manifest.titleRes) }.joinToString(", ")
-            ModuleRow(
-                title = stringResource(R.string.more_nav_title),
-                description = stringResource(R.string.more_nav_text, current),
-                onClick = { navSheetOpen = true },
-                icon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
-                    )
-                }
-            )
-        }
-
-        item(key = "more_update_header") {
-            SectionHeader(
-                title = stringResource(R.string.more_update_section),
-                modifier = Modifier.padding(top = VdvoemSpacing.sm)
-            )
-        }
-
-        item(key = "more_update") {
-            val description = when {
+            val updateDescription = when {
                 updateDownloading -> stringResource(R.string.more_update_downloading)
                 updateChecking -> stringResource(R.string.more_update_checking)
                 updateFailed -> stringResource(R.string.more_update_error)
                 updateVersion != null -> stringResource(R.string.more_update_available, updateVersion)
-                else -> stringResource(R.string.more_update_current, appVersion)
+                else -> stringResource(R.string.more_update_installed_version, appVersion)
             }
-            ModuleRow(
-                title = stringResource(R.string.more_update_title),
-                description = description,
-                onClick = onUpdateClick,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
+            VdvoemCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                    MoreRow(
+                        title = stringResource(R.string.more_nav_title),
+                        description = current.ifBlank { stringResource(R.string.more_nav_summary) },
+                        onClick = { navSheetOpen = true },
+                        icon = Icons.AutoMirrored.Filled.List
+                    )
+                    MoreRow(
+                        title = stringResource(R.string.more_appearance_title),
+                        onClick = onOpenAppearanceEditor,
+                        icon = Icons.Filled.Settings
+                    )
+                    MoreRow(
+                        title = stringResource(R.string.more_update_title),
+                        description = updateDescription,
+                        onClick = onUpdateClick,
+                        icon = Icons.Filled.Refresh
                     )
                 }
-            )
-        }
-
-        item(key = "more_appearance_header") {
-            SectionHeader(
-                title = stringResource(R.string.more_appearance_section),
-                modifier = Modifier.padding(top = VdvoemSpacing.sm)
-            )
-        }
-
-        item(key = "more_appearance") {
-            ModuleRow(
-                title = stringResource(R.string.more_appearance_title),
-                description = stringResource(R.string.more_appearance_text),
-                onClick = onOpenAppearanceEditor,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Filled.Build,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconMd)
-                    )
-                }
-            )
+            }
         }
     }
 }
@@ -340,50 +268,14 @@ private fun AllModulesSheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = VdvoemSpacing.screenHorizontal)
             )
-            Text(
-                text = stringResource(R.string.more_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(horizontal = VdvoemSpacing.screenHorizontal)
-                    .padding(top = VdvoemSpacing.xs, bottom = VdvoemSpacing.md)
-            )
             modules.forEach { module ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpen(module) }
-                        .padding(
-                            horizontal = VdvoemSpacing.screenHorizontal,
-                            vertical = VdvoemSpacing.md
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = module.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(VdvoemSizes.iconLg)
-                    )
-                    Spacer(modifier = Modifier.size(VdvoemSpacing.md))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(module.manifest.titleRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(module.manifest.descriptionRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                MoreRow(
+                    title = stringResource(module.manifest.titleRes),
+                    description = stringResource(module.manifest.descriptionRes),
+                    onClick = { onOpen(module) },
+                    icon = module.icon,
+                    modifier = Modifier.padding(horizontal = VdvoemSpacing.screenHorizontal)
+                )
             }
         }
     }
@@ -401,6 +293,7 @@ private fun NavTabsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = VdvoemSpacing.screenHorizontal,
                     end = VdvoemSpacing.screenHorizontal,
@@ -424,8 +317,9 @@ private fun NavTabsSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            // Больше двух нельзя: новый раздел вытесняет самый старый выбор.
+                        .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+                        .toggleable(value = checked, role = Role.Checkbox) {
+                            // При заполнении панели новый раздел вытесняет самый старый выбор.
                             val next = if (checked) {
                                 selected - route
                             } else {
@@ -450,14 +344,7 @@ private fun NavTabsSheet(
                     )
                     Checkbox(
                         checked = checked,
-                        onCheckedChange = {
-                            val next = if (checked) {
-                                selected - route
-                            } else {
-                                (selected + route).takeLast(HomePreferences.NAV_SLOTS)
-                            }
-                            onChange(next)
-                        }
+                        onCheckedChange = null
                     )
                 }
             }
@@ -475,68 +362,64 @@ private fun NavTabsSheet(
 }
 
 @Composable
-private fun ModuleRow(
+private fun MoreRow(
     title: String,
-    description: String,
     onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-    footer: String? = null,
-    hint: String? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    footerColor: Color = MaterialTheme.colorScheme.primary
+    icon: ImageVector,
+    description: String? = null,
+    modifier: Modifier = Modifier
 ) {
-    VdvoemCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-        containerColor = containerColor
+    val readableSupporting = automaticContainerContent(
+        containerBackgroundColor(),
+        MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = maxOf(VdvoemSizes.touchTarget, VdvoemSizes.minimumTouchTarget))
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = VdvoemSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = readableSupporting,
+            modifier = Modifier.size(VdvoemSizes.iconLg)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xxs)
         ) {
-            icon()
-            Spacer(modifier = Modifier.size(VdvoemSpacing.md))
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = supportingColor
+                    color = readableSupporting
                 )
-                if (footer != null) {
-                    Text(
-                        text = footer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = footerColor
-                    )
-                }
-                if (hint != null) {
-                    Text(
-                        text = hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = supportingColor
-                    )
-                }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = supportingColor
-            )
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = readableSupporting,
+            modifier = Modifier.size(VdvoemSizes.iconSm)
+        )
     }
 }
 
 @Preview(showBackground = true, locale = "ru")
 @Preview(showBackground = true, locale = "ru", uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 2f)
+@Preview(showBackground = true, locale = "ru", widthDp = 400, fontScale = 2f, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, locale = "ru", widthDp = 800, heightDp = 360, fontScale = 2f)
 @Composable
 private fun MoreScreenPreview() {
     VdvoemTheme {

@@ -1,8 +1,13 @@
 package app.vdvoem.feature.quizzes
 
 import android.content.Intent
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,32 +25,37 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import app.vdvoem.core.domain.model.QuizScore
 import app.vdvoem.core.ui.components.InfoPill
 import app.vdvoem.core.ui.components.SectionHeader
 import app.vdvoem.core.ui.components.VdvoemCard
+import app.vdvoem.core.ui.components.VdvoemButton as Button
+import app.vdvoem.core.ui.components.VdvoemOutlinedButton as OutlinedButton
+import app.vdvoem.core.ui.components.VdvoemRadioButton as RadioButton
+import app.vdvoem.core.ui.components.VdvoemTextButton as TextButton
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.controlStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -110,10 +120,10 @@ private fun QuizList(
         contentPadding = PaddingValues(
             start = VdvoemSpacing.screenHorizontal,
             end = VdvoemSpacing.screenHorizontal,
-            top = VdvoemSpacing.lg,
+            top = VdvoemSpacing.sm,
             bottom = VdvoemSpacing.listBottom
         ),
-        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
+        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
     ) {
         item(key = "hero") {
             QuizzesHero()
@@ -157,16 +167,15 @@ private fun QuizzesHero() {
                 text = stringResource(R.string.quizzes_hero_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.weight(1f)
             )
         }
         Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
         Text(
             text = stringResource(R.string.quizzes_hero_text),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            color = MaterialTheme.colorScheme.onTertiaryContainer
         )
     }
 }
@@ -191,9 +200,7 @@ private fun QuizCard(
                 Text(
                     text = stringResource(quiz.descriptionRes),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
                 Text(
@@ -214,7 +221,7 @@ private fun QuizCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = adaptiveContentColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.size(VdvoemSizes.iconLg)
             )
         }
@@ -243,6 +250,7 @@ private fun QuizCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuizQuestionView(
     quiz: Quiz,
@@ -258,11 +266,15 @@ private fun QuizQuestionView(
     val selected = answers.getOrNull(questionIndex) ?: -1
     val isLast = questionIndex == quiz.questions.lastIndex
     val isFirst = questionIndex == 0
+    // Новый вопрос начинается сверху; поворот сохраняет позицию текущего вопроса.
+    val scrollState = rememberSaveable(quiz.id, questionIndex, saver = ScrollState.Saver) {
+        ScrollState(0)
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(
                 start = VdvoemSpacing.screenHorizontal,
                 end = VdvoemSpacing.screenHorizontal,
@@ -271,15 +283,16 @@ private fun QuizQuestionView(
             ),
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
         ) {
             Text(
                 text = stringResource(quiz.titleRes),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
             TextButton(onClick = onExit) {
                 Icon(
@@ -306,8 +319,8 @@ private fun QuizQuestionView(
 
         Text(
             text = stringResource(question.textRes),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(top = VdvoemSpacing.sm)
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(top = VdvoemSpacing.sm).semantics { heading() }
         )
         Text(
             text = stringResource(R.string.quizzes_question_hint),
@@ -324,30 +337,38 @@ private fun QuizQuestionView(
         }
 
         Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-        ) {
-            OutlinedButton(
-                onClick = if (isFirst) onExit else onBack,
-                modifier = Modifier.weight(1f)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val minActionWidth = VdvoemSizes.touchTarget * 2 + VdvoemSpacing.xxl
+            val columns = if (
+                maxWidth / LocalDensity.current.fontScale >= minActionWidth * 2 + VdvoemSpacing.sm
+            ) 2 else 1
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
+                maxItemsInEachRow = columns
             ) {
-                Text(
-                    stringResource(
-                        if (isFirst) R.string.quizzes_action_back_to_list else R.string.quizzes_action_prev
+                OutlinedButton(
+                    onClick = if (isFirst) onExit else onBack,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        stringResource(
+                            if (isFirst) R.string.quizzes_action_back_to_list else R.string.quizzes_action_prev
+                        )
                     )
-                )
-            }
-            Button(
-                onClick = onNext,
-                enabled = selected >= 0,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = stringResource(
-                        if (isLast) R.string.quizzes_action_finish else R.string.quizzes_action_next
+                }
+                Button(
+                    onClick = onNext,
+                    enabled = selected >= 0,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isLast) R.string.quizzes_action_finish else R.string.quizzes_action_next
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -359,16 +380,27 @@ private fun QuizOptionRow(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val style = controlStyle()
     VdvoemCard(
         modifier = Modifier.selectable(
             selected = selected,
             role = Role.RadioButton,
             onClick = onClick
+        ).then(
+            if (style.monochrome && selected) {
+                Modifier.border(
+                    width = VdvoemSizes.borderThin,
+                    color = style.content,
+                    shape = MaterialTheme.shapes.large
+                )
+            } else {
+                Modifier
+            }
         ),
-        containerColor = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = when {
+            style.monochrome && selected -> style.container
+            selected -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
         }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -380,10 +412,10 @@ private fun QuizOptionRow(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
+                color = when {
+                    style.monochrome && selected -> style.content
+                    selected -> MaterialTheme.colorScheme.onSecondaryContainer
+                    else -> MaterialTheme.colorScheme.onSurface
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -539,6 +571,7 @@ private fun formatPassedAt(epochMillis: Long): String =
         .format(passedAtFormatter)
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F8)
+@Preview(name = "Тесты — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
 @Composable
 private fun QuizListPreview() {
     VdvoemTheme {
@@ -558,6 +591,8 @@ private fun QuizListPreview() {
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F8)
+@Preview(name = "Вопрос — шрифт 2×", showBackground = true, widthDp = 360, fontScale = 2f, locale = "ru")
+@Preview(name = "Вопрос — горизонтально", showBackground = true, widthDp = 740, heightDp = 360, fontScale = 2f, locale = "ru")
 @Composable
 private fun QuizQuestionPreview() {
     VdvoemTheme {

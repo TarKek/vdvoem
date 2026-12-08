@@ -20,7 +20,7 @@ class RoomGiftRepository(
         dao.observeAllIncludingDeleted().map { gifts -> gifts.map { it.toDomain() } }
 
     override suspend fun upsert(gift: Gift) {
-        dao.upsert(gift.toEntity())
+        dao.upsertLocal(gift.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 

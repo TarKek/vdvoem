@@ -19,7 +19,7 @@ class RoomQuizScoreRepository(
         dao.observeAllIncludingDeleted().map { list -> list.map { it.toDomain() } }
 
     override suspend fun save(score: QuizScore) {
-        dao.upsert(score.toEntity())
+        dao.upsertLocal(score.toEntity())
         LocalChangeSignal.notifyLocalWrite()
     }
 }

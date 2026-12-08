@@ -3,7 +3,7 @@
     <string name="calendar_module_title">Calendar</string>
     <string name="calendar_module_description">Shared events, anniversaries and reminders</string>
 
-    <string name="calendar_hero_title">Shared dates and anniversaries</string>
+    <string name="calendar_hero_title">Next event</string>
     <string name="calendar_hero_next">%1$s · %2$s</string>
     <string name="calendar_hero_empty">Empty for now — add an upcoming date and we\'ll show how many days are left</string>
     <string name="calendar_add">Add event</string>
@@ -40,6 +40,8 @@
 
     <string name="calendar_dialog_title">New event</string>
     <string name="calendar_dialog_edit_title">Edit event</string>
+    <string name="calendar_edit_missing_title">Event unavailable</string>
+    <string name="calendar_edit_missing_message">This event was deleted or is no longer available. Close the editor and choose another.</string>
     <string name="calendar_action_delete">Delete event</string>
     <string name="calendar_delete_title">Delete this event?</string>
     <string name="calendar_delete_message">“%1$s” will disappear from the calendar for both of you. This can\'t be undone.</string>
@@ -54,6 +56,8 @@
     <string name="calendar_ok">OK</string>
 
     <string name="calendar_reminder_title">Reminders</string>
+    <string name="calendar_reminder_off">Off</string>
+    <string name="calendar_reminder_setting_description">%1$s: %2$s</string>
     <string name="calendar_reminder_hint">7 days before and on the day</string>
     <string name="calendar_reminder_hint_custom">%1$d days before and on the day, %2$d:00</string>
     <string name="calendar_reminder_lead_title">Notify in advance</string>
