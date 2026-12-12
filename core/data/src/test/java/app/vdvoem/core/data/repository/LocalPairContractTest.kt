@@ -238,7 +238,9 @@ class LocalPairContractTest {
         override suspend fun reassignLessons(sourceId: String, targetId: String) = Unit
         override suspend fun reassignTasks(sourceId: String, targetId: String) = Unit
         override suspend fun reassignCycleDays(sourceId: String, targetId: String) = Unit
+        override suspend fun reassignCyclePeriods(sourceId: String, targetId: String) = Unit
         override suspend fun reassignCycleSettings(sourceId: String, targetId: String) = Unit
+        override suspend fun reassignCycleForecastSettings(sourceId: String, targetId: String) = Unit
         override suspend fun reassignDiaryEntries(sourceId: String, targetId: String) = Unit
         override suspend fun reassignDiaryReminders(sourceId: String, targetId: String) = Unit
     }

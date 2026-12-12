@@ -1,8 +1,43 @@
 plugins {
+    id("org.jetbrains.kotlin.multiplatform")
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21"
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+kotlin {
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+    iosArm64()
+    iosSimulatorArm64()
+    iosX64()
+
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":core:domain"))
+            api("androidx.datastore:datastore-preferences-core:1.1.7")
+            api("androidx.room:room-runtime:2.7.2")
+            implementation("androidx.sqlite:sqlite-bundled:2.5.2")
+            implementation("io.insert-koin:koin-core:4.1.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+            implementation("com.squareup.okio:okio:3.9.0")
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+        }
+        androidUnitTest {
+            kotlin.srcDir("src/test/java")
+            dependencies {
+                implementation(kotlin("test-junit"))
+                implementation("junit:junit:4.13.2")
+            }
+        }
+    }
 }
 
 android {
@@ -18,19 +53,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 }
 
 dependencies {
-    implementation(project(":core:domain"))
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
-    implementation("io.insert-koin:koin-android:4.0.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+    add("kspAndroid", "androidx.room:room-compiler:2.7.2")
+    add("kspIosArm64", "androidx.room:room-compiler:2.7.2")
+    add("kspIosSimulatorArm64", "androidx.room:room-compiler:2.7.2")
+    add("kspIosX64", "androidx.room:room-compiler:2.7.2")
+}
 
-    testImplementation("junit:junit:4.13.2")
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }

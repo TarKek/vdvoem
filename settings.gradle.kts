@@ -23,6 +23,7 @@ dependencyResolutionManagement {
 rootProject.name = "Vdvoem"
 
 include(":app")
+include(":composeApp")
 include(":core:ui")
 include(":core:domain")
 include(":core:data")

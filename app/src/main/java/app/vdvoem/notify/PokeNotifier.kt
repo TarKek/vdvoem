@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.vdvoem.MainActivity
 import app.vdvoem.R
+import app.vdvoem.VdvoemApplication
 import app.vdvoem.core.domain.model.Poke
 import app.vdvoem.core.sync.IncomingPokeHandler
 

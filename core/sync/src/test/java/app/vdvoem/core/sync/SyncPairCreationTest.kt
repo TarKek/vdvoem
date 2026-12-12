@@ -4,6 +4,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import app.vdvoem.core.domain.model.CalendarEvent
+import app.vdvoem.core.domain.model.CycleDay
+import app.vdvoem.core.domain.model.CycleSettings
+import app.vdvoem.core.domain.model.Flow as PeriodFlow
 import app.vdvoem.core.domain.model.Gift
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.SharedTask
@@ -44,12 +47,110 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 
 class SyncPairCreationTest {
+
+    @Test
+    fun `first local promotion keeps cycle data and tombstones while stripping outgoing deleted payload`() = runBlocking {
+        PairSyncFixture().use { fixture ->
+            fixture.seedLocalRecords()
+            fixture.seedCycleRecords()
+            val original = fixture.cycle.observeDaysIncludingDeleted().first()
+            val originalSettings = fixture.cycle.observeSettingsIncludingDeleted().first()
+
+            assertIs<SyncResult.Success>(fixture.controller.createPair("Анна", "Виктор"))
+
+            assertEquals(original.map { it.copy(pairId = SERVER_PAIR) }, fixture.cycle.observeDaysIncludingDeleted().first())
+            assertEquals(originalSettings.map { it.copy(pairId = SERVER_PAIR) }, fixture.cycle.observeSettingsIncludingDeleted().first())
+            val outgoing = fixture.pushes.single()
+            assertEquals(setOf("cycle-active", "cycle-deleted"), outgoing.cycleDays.map { it.id }.toSet())
+            assertEquals("Нужен отдых", outgoing.cycleDays.single { it.id == "cycle-active" }.note)
+            assertEquals("", outgoing.cycleDays.single { it.id == "cycle-deleted" }.note)
+        }
+    }
+
+    @Test
+    fun `leave then create retains old cycle and group rows under the old scope and never sends them`() = runBlocking {
+        PairSyncFixture().use { fixture ->
+            fixture.seedLocalRecords()
+            fixture.seedCycleRecords()
+            fixture.settings.saveCredentials(LOCAL_PAIR, "old-device-token", "OLD")
+            val oldDays = fixture.cycle.observeDaysIncludingDeleted().first()
+            val oldSettings = fixture.cycle.observeSettingsIncludingDeleted().first()
+            fixture.beforePromotion = { error("A former server pair must never be promoted") }
+
+            fixture.controller.leavePair()
+            assertIs<SyncResult.Success>(fixture.controller.createPair("Анна", "Виктор"))
+
+            assertEquals(SERVER_PAIR, fixture.pairs.current()?.id)
+            assertEquals(oldDays, fixture.cycle.observeDaysIncludingDeleted().first())
+            assertEquals(oldSettings, fixture.cycle.observeSettingsIncludingDeleted().first())
+            assertTrue(fixture.cycle.observeDays().first().isEmpty())
+            assertNull(fixture.cycle.observeSettings().first())
+            assertEquals(listOf(LOCAL_PAIR, LOCAL_PAIR, LOCAL_PAIR, LOCAL_PAIR), fixture.recordPairIds())
+            assertTrue(fixture.visibleIds().isEmpty())
+            val outgoing = fixture.pushes.single()
+            assertEquals(1, outgoing.size)
+            assertEquals(SERVER_PAIR, outgoing.pair?.id)
+        }
+    }
+
+    @Test
+    fun `failed leave still protects old history and profile replacement failure is retryable`() = runBlocking {
+        PairSyncFixture().use { fixture ->
+            fixture.seedLocalRecords()
+            fixture.seedCycleRecords()
+            fixture.settings.saveCredentials(LOCAL_PAIR, "old-device-token", "OLD")
+            val oldDays = fixture.cycle.observeDaysIncludingDeleted().first()
+            fixture.leaveError = true
+
+            assertFailsWith<SyncException> { fixture.controller.leavePair() }
+            assertTrue(fixture.settings.wasServerPair(LOCAL_PAIR))
+            fixture.beforeSave = { error("Room write failed") }
+            assertIs<SyncResult.Error>(fixture.controller.createPair("Анна", "Виктор"))
+            assertEquals(1, fixture.createRequests)
+            assertTrue(fixture.pushes.isEmpty())
+            assertEquals(LOCAL_PAIR, fixture.pairs.current()?.id)
+
+            fixture.beforeSave = null
+            assertIs<SyncResult.Success>(fixture.controller.createPair("Анна", "Виктор"))
+
+            assertEquals(1, fixture.createRequests)
+            assertEquals(oldDays, fixture.cycle.observeDaysIncludingDeleted().first())
+            assertTrue(fixture.pushes.single().cycleDays.isEmpty())
+            assertTrue(fixture.pushes.single().cycleSettings.isEmpty())
+        }
+    }
+
+    @Test
+    fun `failed credentials write after protected profile replacement replays without moving old history`() = runBlocking {
+        PairSyncFixture().use { fixture ->
+            fixture.seedLocalRecords()
+            fixture.seedCycleRecords()
+            fixture.settings.saveCredentials(LOCAL_PAIR, "old-device-token", "OLD")
+            fixture.controller.leavePair()
+            val oldDays = fixture.cycle.observeDaysIncludingDeleted().first()
+            fixture.afterSave = { fixture.preferences.writeError = IOException("Preferences write failed") }
+
+            assertIs<SyncResult.Error>(fixture.controller.createPair("Анна", "Виктор"))
+            assertEquals(SERVER_PAIR, fixture.pairs.current()?.id)
+            assertEquals(oldDays, fixture.cycle.observeDaysIncludingDeleted().first())
+            assertTrue(fixture.pushes.isEmpty())
+
+            fixture.preferences.writeError = null
+            fixture.afterSave = null
+            assertIs<SyncResult.Success>(fixture.controller.createPair("Анна", "Виктор"))
+
+            assertEquals(1, fixture.createRequests)
+            assertEquals(oldDays, fixture.cycle.observeDaysIncludingDeleted().first())
+            assertEquals(1, fixture.pushes.single().size)
+        }
+    }
 
     @Test
     fun `creating a server pair keeps local records visible and sends them with the new pair id`() = runBlocking {
@@ -275,7 +376,7 @@ private const val SERVER_PAIR = "server-pair"
 private class PairSyncFixture : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val preferences = MemorySyncPreferences()
-    val settings = SyncSettingsStore(preferences)
+    val settings = SyncSettingsStore(preferences, InMemoryTokenVault())
     private val records = MemoryPairRecords()
     val pairs = records.pairs
     var beforePromotion: (suspend () -> Unit)?
@@ -284,14 +385,23 @@ private class PairSyncFixture : AutoCloseable {
     var afterPromotion: (() -> Unit)?
         get() = records.afterPromotion
         set(value) { records.afterPromotion = value }
+    var beforeSave: (() -> Unit)?
+        get() = records.beforeSave
+        set(value) { records.beforeSave = value }
+    var afterSave: (() -> Unit)?
+        get() = records.afterSave
+        set(value) { records.afterSave = value }
     val pushes = mutableListOf<ChangesDto>()
     var visibleAtFirstPull: List<String>? = null
     var createRequests = 0
     var createError = false
     var pullError = false
+    var leaveError = false
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val server = PairSyncHttpServer { method, path, body ->
-        if (path.startsWith("/v1/pairs")) {
+        if (path == "/v1/pairs/leave") {
+            (if (leaveError) 500 else 200) to "{}"
+        } else if (path.startsWith("/v1/pairs")) {
             if (!path.endsWith("/join")) createRequests++
             (if (createError) 500 else 200) to json.encodeToString(
                 PairCredentialsDto.serializer(),
@@ -319,7 +429,7 @@ private class PairSyncFixture : AutoCloseable {
     private val pokes = emptyRepository<PokeRepository>()
     private val quizzes = emptyRepository<QuizScoreRepository>()
     private val lessons = emptyRepository<LessonRepository>()
-    private val cycle = emptyRepository<CycleRepository>()
+    val cycle = records.cycle
     private val diary = emptyRepository<DiaryRepository>()
     private val reminders = emptyRepository<DiaryReminderRepository>()
     private val pending = PendingChanges(settings, pairs, records.calendar, records.wishes,
@@ -341,6 +451,16 @@ private class PairSyncFixture : AutoCloseable {
         records.gifts.upsert(Gift("gift", LOCAL_PAIR, "Подарок", wishId = "wish", updatedAt = 12))
         records.tasks.save(SharedTask("task", LOCAL_PAIR, "Купить билеты", createdAt = 10,
             updatedAt = 13, version = 7))
+    }
+
+    suspend fun seedCycleRecords() {
+        cycle.saveDay(CycleDay("cycle-active", LOCAL_PAIR, 1_700_006_400_000L,
+            period = true, flow = PeriodFlow.HEAVY, symptoms = listOf("cramps"),
+            mood = "anxious", weight = 61.4f, note = "Нужен отдых", updatedAt = 14))
+        cycle.saveDay(CycleDay("cycle-deleted", LOCAL_PAIR, 1_700_092_800_000L,
+            period = true, flow = PeriodFlow.MEDIUM, symptoms = listOf("headache"),
+            mood = "sad", weight = 62f, note = "Удалённая медицинская запись", updatedAt = 16, deletedAt = 15))
+        cycle.saveSettings(CycleSettings("cycle-settings", LOCAL_PAIR, 30, 6, updatedAt = 17))
     }
 
     suspend fun visibleIds(): List<String> = records.calendar.observeEvents().first().map { it.id } +
@@ -373,15 +493,23 @@ private class MemorySyncPreferences : DataStore<Preferences> {
 private class MemoryPairRecords {
     var beforePromotion: (suspend () -> Unit)? = null
     var afterPromotion: (() -> Unit)? = null
+    var beforeSave: (() -> Unit)? = null
+    var afterSave: (() -> Unit)? = null
     private val profile = MutableStateFlow<Pair?>(null)
     private val eventRows = mutableListOf<CalendarEvent>()
     private val wishRows = mutableListOf<Wish>()
     private val giftRows = mutableListOf<Gift>()
     private val taskRows = mutableListOf<SharedTask>()
+    private val cycleDays = mutableListOf<CycleDay>()
+    private val cycleSettings = mutableListOf<CycleSettings>()
     val pairs = object : PairRepository {
         override fun observe(): Flow<Pair?> = profile
         override suspend fun current(): Pair? = profile.value
-        override suspend fun save(pair: Pair) { profile.value = pair }
+        override suspend fun save(pair: Pair) {
+            beforeSave?.invoke()
+            profile.value = pair
+            afterSave?.invoke()
+        }
         override suspend fun promoteLocalPair(sourceId: String, replacement: Pair) {
             beforePromotion?.invoke()
             check(profile.value?.id == sourceId)
@@ -389,8 +517,22 @@ private class MemoryPairRecords {
             wishRows.replaceAll { if (it.pairId == sourceId) it.copy(pairId = replacement.id) else it }
             giftRows.replaceAll { if (it.pairId == sourceId) it.copy(pairId = replacement.id) else it }
             taskRows.replaceAll { if (it.pairId == sourceId) it.copy(pairId = replacement.id) else it }
+            cycleDays.replaceAll { if (it.pairId == sourceId) it.copy(pairId = replacement.id) else it }
+            cycleSettings.replaceAll { if (it.pairId == sourceId) it.copy(pairId = replacement.id) else it }
             profile.value = replacement
             afterPromotion?.invoke()
+        }
+    }
+    val cycle = object : CycleRepository {
+        override fun observeDays() = profile.map { pair -> cycleDays.filter { it.pairId == pair?.id && it.deletedAt == null } }
+        override fun observeDaysIncludingDeleted() = flowOf(cycleDays.toList())
+        override fun observeSettings() = profile.map { pair -> cycleSettings.firstOrNull { it.pairId == pair?.id && it.deletedAt == null } }
+        override fun observeSettingsIncludingDeleted() = flowOf(cycleSettings.toList())
+        override suspend fun saveDay(day: CycleDay) {
+            cycleDays.removeAll { it.id == day.id }; cycleDays += day
+        }
+        override suspend fun saveSettings(settings: CycleSettings) {
+            cycleSettings.removeAll { it.id == settings.id }; cycleSettings += settings
         }
     }
     val calendar = object : CalendarRepository {

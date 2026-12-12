@@ -1,0 +1,58 @@
+name: iOS arm64 unsigned build (manual)
+
+on:
+  push:
+    branches: [ ci/kmp-runtime-validation ]
+    paths:
+      - '.github/workflows/ios-arm64-build.yml'
+      - 'scripts/ci/ios-arm64-build.sh'
+      - 'iosApp/**'
+      - 'composeApp/**'
+      - 'core/**'
+      - 'feature/**'
+      - 'build.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-arm64-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    # The build has its own 40-minute deadline; allow time for setup and evidence.
+    timeout-minutes: 55
+    env:
+      EXPECTED_XCODE_VERSION: '26.0.1'
+      EXPECTED_ARCHITECTURE: x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Cache Kotlin Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-${{ hashFiles('build.gradle.kts', 'core/**/build.gradle.kts', 'composeApp/build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-
+      - name: Check pinned toolchain and compile unsigned iOS arm64 app
+        run: bash scripts/ci/ios-arm64-build.sh
+      - name: Upload build logs and scope
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-arm64-build-evidence
+          # Keep the large app, framework and DerivedData out of the artifact.
+          path: build/ci/ios-arm64/evidence/*.txt
+          if-no-files-found: warn
+          retention-days: 14

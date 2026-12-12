@@ -6,6 +6,7 @@ import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.repository.CalendarRepository
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.time.Dates
+import app.vdvoem.core.domain.time.plusDays
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
