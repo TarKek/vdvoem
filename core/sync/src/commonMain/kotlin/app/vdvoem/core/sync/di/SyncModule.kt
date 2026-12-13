@@ -1,6 +1,8 @@
 package app.vdvoem.core.sync.di
 
 import app.vdvoem.core.domain.device.DeviceIdentity
+import app.vdvoem.core.domain.repository.PreferenceSession
+import app.vdvoem.core.sync.SyncPreferenceSession
 import app.vdvoem.core.data.platform.PlatformContext
 import app.vdvoem.core.sync.IncomingPokeHandler
 import app.vdvoem.core.sync.PendingChanges
@@ -31,6 +33,7 @@ val syncModule: Module = module {
     }
 
     single<DeviceIdentity> { SyncDeviceIdentity(settingsStore = get()) }
+    single<PreferenceSession> { SyncPreferenceSession(get()) }
 
     single { SyncApi(settings = get()) }
 
@@ -52,7 +55,8 @@ val syncModule: Module = module {
             diaryRepository = get(),
             diaryReminderRepository = get(),
             statusHolder = get(),
-            pokeReceiver = { pokes -> get<IncomingPokeHandler>().onIncoming(pokes) }
+            pokeReceiver = { pokes -> get<IncomingPokeHandler>().onIncoming(pokes) },
+            preferencesRepository = get()
         )
     }
 
@@ -73,7 +77,8 @@ val syncModule: Module = module {
             cycleRepository = get(),
             diaryRepository = get(),
             diaryReminderRepository = get(),
-            statusHolder = get()
+            statusHolder = get(),
+            preferencesRepository = get()
         )
     }
 

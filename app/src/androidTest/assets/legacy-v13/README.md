@@ -5,6 +5,12 @@
 замороженная схема старой реализации; не обновлять её из KMP entities, нового
 generated Kotlin или `core/data/schemas/**/13.json`.
 
+Текущая конечная версия — v17. `CurrentMigrationSchema` сохраняет frozen v13 как oracle
+всех legacy-таблиц. Exported v14 предоставляет только две новые локальные таблицы
+цикла, exported v17 — только `partner_preferences` и текущий identity. Новая таблица
+после миграции должна быть пустой. Её десять строковых полей, sync metadata и
+уникальный индекс `(pairId, ownerDeviceId)` проверяются отдельным явным контрактом.
+
 ## Происхождение
 
 Исследован `HEAD` **faad86bcdd9037402434ef407d6106c76bdf9ba1**. В нём

@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import app.vdvoem.core.domain.platform.randomUuid
 import androidx.datastore.core.IOException
 
@@ -58,18 +60,25 @@ interface TokenVault {
     fun readStaged(): String
     fun writeStaged(token: String)
     fun clearStaged()
+    fun readPreferenceKey(): String = ""
+    fun writePreferenceKey(key: String) { error("Preference identity storage is unavailable") }
+    fun clearPreferenceKey() = Unit
 }
 
 /** Только для JVM/common тестов; production DI обязан дать Keystore/Keychain vault. */
 class InMemoryTokenVault(initial: String = "") : TokenVault {
     private var value = initial
     private var staged = ""
+    private var preferenceKey = ""
     override fun read(): String = value
     override fun write(token: String) { value = token }
     override fun clear() { value = "" }
     override fun readStaged(): String = staged
     override fun writeStaged(token: String) { staged = token }
     override fun clearStaged() { staged = "" }
+    override fun readPreferenceKey(): String = preferenceKey
+    override fun writePreferenceKey(key: String) { preferenceKey = key }
+    override fun clearPreferenceKey() { preferenceKey = "" }
 }
 
 /** Журнал перехода между Room и DataStore: незавершённое создание повторяется до первого pull. */
@@ -85,6 +94,7 @@ class SyncSettingsStore internal constructor(
     private val dataStore: DataStore<Preferences>,
     private val tokenVault: TokenVault = InMemoryTokenVault()
 ) {
+    private val preferenceKeyLock = Mutex()
 
     constructor(context: PlatformContext, tokenVault: TokenVault) : this(
         preferencesDataStore(context, "sync_prefs"), tokenVault
@@ -97,7 +107,9 @@ class SyncSettingsStore internal constructor(
         .map { prefs ->
             SyncSettings(
                 serverUrl = migrateProductionUrl(prefs[KEY_SERVER_URL].orEmpty()),
-                deviceToken = tokenVault.read().ifBlank { prefs[KEY_DEVICE_TOKEN].orEmpty() },
+                deviceToken = if (prefs[KEY_PENDING_PAIR_JOIN] != null ||
+                    prefs[KEY_PENDING_PAIR_CREATION] != null || prefs[KEY_PENDING_PREFERENCE_DETACH] == true) ""
+                    else tokenVault.read().ifBlank { prefs[KEY_DEVICE_TOKEN].orEmpty() },
                 pairId = prefs[KEY_PAIR_ID].orEmpty(),
                 inviteCode = prefs[KEY_INVITE_CODE].orEmpty(),
                 lastServerTime = prefs[KEY_LAST_SERVER_TIME] ?: 0L,
@@ -167,6 +179,9 @@ class SyncSettingsStore internal constructor(
             changes.quizScores.forEach { put(syncAckKey(pairId, "quiz", it.id), it.updatedAt) }
             changes.lessons.forEach { put(syncAckKey(pairId, "lesson", it.id), it.updatedAt) }
             changes.tasks.forEach { put(syncAckKey(pairId, "task", it.id), it.updatedAt) }
+            changes.partnerPreferences.forEach {
+                if (it.hasAllPreferenceFields) put(syncAckKey(pairId, "preferences", it.id), it.updatedAt)
+            }
             changes.cycleDays.forEach { put(syncAckKey(pairId, "cycleDay", it.id), it.updatedAt) }
             changes.cycleSettings.forEach { put(syncAckKey(pairId, "cycleSettings", it.id), it.updatedAt) }
             changes.diaryEntries.forEach { put(syncAckKey(pairId, "diary", it.id), it.updatedAt) }
@@ -209,16 +224,14 @@ class SyncSettingsStore internal constructor(
 
     /** Сохранить всё, что вернул сервер при создании/вступлении в пару. */
     suspend fun saveCredentials(pairId: String, deviceToken: String, inviteCode: String) {
-        tokenVault.write(deviceToken)
-        dataStore.edit { prefs ->
-            if (prefs[KEY_PAIR_ID] != pairId) {
-                prefs.remove(KEY_LAST_SERVER_TIME)
-                prefs.remove(KEY_LAST_PUSHED_AT)
-            }
-            prefs[KEY_PAIR_ID] = pairId
-            prefs.remove(KEY_DEVICE_TOKEN)
-            prefs[KEY_INVITE_CODE] = inviteCode
-            prefs[KEY_ENABLED] = true
+        stagePairJoin(PairCredentialsDto(pairId, deviceToken, inviteCode))
+        finishPairJoin(checkNotNull(pendingPairJoin()))
+    }
+
+    /** Секрет доказывает владение ID установки при повторном входе с новым токеном. */
+    suspend fun preferenceKey(): String = preferenceKeyLock.withLock {
+        tokenVault.readPreferenceKey().ifBlank {
+            (randomUuid() + randomUuid()).replace("-", "").also(tokenVault::writePreferenceKey)
         }
     }
 
@@ -240,9 +253,10 @@ class SyncSettingsStore internal constructor(
         }
 
     internal suspend fun stagePairCreation(creation: PendingPairCreation) {
+        dataStore.data.first().checkNoPendingPairTransition()
         tokenVault.writeStaged(creation.credentials.deviceToken)
         dataStore.edit { prefs ->
-            check(prefs[KEY_PENDING_PAIR_CREATION] == null) { "Создание пары уже ожидает завершения" }
+            prefs.checkNoPendingPairTransition()
             prefs[KEY_PENDING_PAIR_CREATION] = Json.encodeToString(
                 PendingPairCreation.serializer(), creation.copy(
                     credentials = creation.credentials.copy(deviceToken = "")
@@ -255,6 +269,7 @@ class SyncSettingsStore internal constructor(
     internal suspend fun finishPairCreation(creation: PendingPairCreation) {
         tokenVault.write(creation.credentials.deviceToken)
         dataStore.edit { prefs ->
+            check(prefs[KEY_PENDING_PREFERENCE_DETACH] != true) { "Сначала завершите выход из пары" }
             val credentials = creation.credentials
             prefs[KEY_PAIR_ID] = credentials.pairId
             prefs.remove(KEY_DEVICE_TOKEN)
@@ -265,6 +280,60 @@ class SyncSettingsStore internal constructor(
             prefs.remove(KEY_PENDING_PAIR_CREATION)
         }
         tokenVault.clearStaged()
+    }
+
+    internal suspend fun pendingPairJoin(): PairCredentialsDto? =
+        dataStore.data.first()[KEY_PENDING_PAIR_JOIN]?.let {
+            Json.decodeFromString(PairCredentialsDto.serializer(), it)
+                .copy(deviceToken = tokenVault.readStaged())
+        }
+
+    /** Журнал хранит только область; секрет остаётся в vault, sync ждёт завершения. */
+    internal suspend fun stagePairJoin(credentials: PairCredentialsDto) {
+        dataStore.data.first().checkNoPendingPairTransition()
+        tokenVault.writeStaged(credentials.deviceToken)
+        dataStore.edit { prefs ->
+            prefs.checkNoPendingPairTransition()
+            prefs[KEY_PENDING_PAIR_JOIN] = Json.encodeToString(
+                PairCredentialsDto.serializer(), credentials.copy(deviceToken = "")
+            )
+        }
+    }
+
+    internal suspend fun finishPairJoin(credentials: PairCredentialsDto) {
+        check(credentials.deviceToken.isNotBlank()) { "Не найден токен подключения пары" }
+        tokenVault.write(credentials.deviceToken)
+        dataStore.edit { prefs ->
+            check(prefs[KEY_PENDING_PREFERENCE_DETACH] != true) { "Сначала завершите выход из пары" }
+            prefs[KEY_PAIR_ID] = credentials.pairId
+            prefs.remove(KEY_DEVICE_TOKEN)
+            prefs[KEY_INVITE_CODE] = credentials.inviteCode
+            prefs[KEY_ENABLED] = true
+            prefs.remove(KEY_LAST_SERVER_TIME)
+            prefs.remove(KEY_LAST_PUSHED_AT)
+            prefs.remove(KEY_PENDING_PAIR_JOIN)
+        }
+        tokenVault.clearStaged()
+    }
+
+    private fun Preferences.checkNoPendingPairTransition() {
+        check(this[KEY_PENDING_PREFERENCE_DETACH] != true) { "Сначала завершите выход из пары" }
+        check(this[KEY_PENDING_PAIR_CREATION] == null && this[KEY_PENDING_PAIR_JOIN] == null) {
+            "Сначала завершите текущее подключение пары"
+        }
+    }
+
+    /** Сохраняется до HTTP leave: незавершённый detach закрывает доступ и переживает сбой процесса. */
+    internal suspend fun stagePreferenceDetach() {
+        dataStore.edit { it[KEY_PENDING_PREFERENCE_DETACH] = true }
+    }
+
+    internal suspend fun pendingPreferenceDetach(): Boolean =
+        dataStore.data.first()[KEY_PENDING_PREFERENCE_DETACH] == true
+
+    /** Удалять только после очистки credentials и успешного detach в Room. */
+    internal suspend fun finishPreferenceDetach() {
+        dataStore.edit { it.remove(KEY_PENDING_PREFERENCE_DETACH) }
     }
 
     /**
@@ -284,6 +353,8 @@ class SyncSettingsStore internal constructor(
             prefs.remove(KEY_LAST_SERVER_TIME)
             prefs.remove(KEY_LAST_PUSHED_AT)
             prefs.remove(KEY_PENDING_PAIR_CREATION)
+            prefs.remove(KEY_PENDING_PAIR_JOIN)
+            // KEY_PENDING_PREFERENCE_DETACH остаётся до успешной очистки Room.
             prefs[KEY_ENABLED] = false
         }
         tokenVault.clear()
@@ -307,6 +378,7 @@ class SyncSettingsStore internal constructor(
         }
         tokenVault.clear()
         tokenVault.clearStaged()
+        tokenVault.clearPreferenceKey()
     }
 
     private companion object {
@@ -321,6 +393,8 @@ class SyncSettingsStore internal constructor(
         val KEY_ENABLED = booleanPreferencesKey("enabled")
         val KEY_LOCAL_DEVICE_ID = stringPreferencesKey("local_device_id")
         val KEY_PENDING_PAIR_CREATION = stringPreferencesKey("pending_pair_creation")
+        val KEY_PENDING_PAIR_JOIN = stringPreferencesKey("pending_pair_join")
+        val KEY_PENDING_PREFERENCE_DETACH = booleanPreferencesKey("pending_preference_detach")
     }
 }
 

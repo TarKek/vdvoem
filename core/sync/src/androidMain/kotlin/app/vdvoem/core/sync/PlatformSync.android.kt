@@ -51,9 +51,18 @@ private class AndroidTokenVault(context: Context) : TokenVault {
         }
     }
 
+    override fun readPreferenceKey(): String = preferences.getString(PREFERENCE_KEY, "").orEmpty()
+    override fun writePreferenceKey(key: String) {
+        check(preferences.edit().putString(PREFERENCE_KEY, key).commit()) { "Не удалось сохранить ключ предпочтений" }
+    }
+    override fun clearPreferenceKey() {
+        check(preferences.edit().remove(PREFERENCE_KEY).commit()) { "Не удалось удалить ключ предпочтений" }
+    }
+
     private companion object {
         const val CURRENT_TOKEN = "device_token"
         const val STAGED_TOKEN = "pending_pair_device_token"
+        const val PREFERENCE_KEY = "preference_identity_key"
     }
 }
 

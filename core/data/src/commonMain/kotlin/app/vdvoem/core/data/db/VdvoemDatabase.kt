@@ -24,9 +24,10 @@ import androidx.sqlite.execSQL
         CycleSettingsEntity::class,
         CycleForecastSettingsEntity::class,
         DiaryEntryEntity::class,
-        DiaryReminderEntity::class
+        DiaryReminderEntity::class,
+        PartnerPreferencesEntity::class
     ],
-    version = 14,
+    version = 17,
     exportSchema = true
 )
 @ConstructedBy(VdvoemDatabaseConstructor::class)
@@ -46,6 +47,7 @@ abstract class VdvoemDatabase : RoomDatabase() {
     abstract fun cycleForecastSettingsDao(): CycleForecastSettingsDao
     abstract fun diaryDao(): DiaryDao
     abstract fun diaryReminderDao(): DiaryReminderDao
+    abstract fun partnerPreferencesDao(): PartnerPreferencesDao
 
     companion object {
         const val NAME = "vdvoem.db"
@@ -343,6 +345,48 @@ abstract class VdvoemDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_cycle_forecast_settings_pairId` ON `cycle_forecast_settings` (`pairId`)")
+            }
+        }
+
+        /** v14 → v15: отдельная карточка предпочтений каждого владельца в паре. */
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SQLiteConnection) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `partner_preferences` (
+                        `id` TEXT NOT NULL,
+                        `pairId` TEXT NOT NULL,
+                        `ownerDeviceId` TEXT NOT NULL,
+                        `sizes` TEXT NOT NULL DEFAULT '',
+                        `treats` TEXT NOT NULL DEFAULT '',
+                        `flowers` TEXT NOT NULL DEFAULT '',
+                        `fragrances` TEXT NOT NULL DEFAULT '',
+                        `avoid` TEXT NOT NULL DEFAULT '',
+                        `note` TEXT NOT NULL DEFAULT '',
+                        `updatedAt` INTEGER NOT NULL,
+                        `deletedAt` INTEGER,
+                        `version` INTEGER NOT NULL DEFAULT 1,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_partner_preferences_pairId_ownerDeviceId` ON `partner_preferences` (`pairId`, `ownerDeviceId`)")
+            }
+        }
+
+        /** v15 → v16: отдельный размер обуви, без разбора и перезаписи `sizes`. */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SQLiteConnection) {
+                db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `shoeSize` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** v16 → v17: отдельные поля «Не нравится». Прежние предпочтения и `avoid` сохраняются как есть. */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SQLiteConnection) {
+                db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `dislikedTreats` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `dislikedFlowers` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `dislikedFragrances` TEXT NOT NULL DEFAULT ''")
             }
         }
     }

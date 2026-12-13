@@ -89,6 +89,8 @@ class SyncApi(private val settings: SyncSettingsStore) {
     suspend fun leavePair(snapshot: SyncSettings): Unit = wrap {
         client.post("${snapshot.baseUrl}/v1/pairs/leave") {
             bearerAuth(snapshot.deviceToken)
+            header("X-Device-Id", settings.deviceId())
+            header("X-Preference-Key", settings.preferenceKey())
         }
     }
 
@@ -98,6 +100,7 @@ class SyncApi(private val settings: SyncSettingsStore) {
         val text = client.get("${cfg.baseUrl}/v1/sync") {
             bearerAuth(cfg.deviceToken)
             header("X-Device-Id", settings.deviceId())
+            header("X-Preference-Key", settings.preferenceKey())
             parameter("since", since)
         }.bodyAsText()
         decode(text)
@@ -109,6 +112,7 @@ class SyncApi(private val settings: SyncSettingsStore) {
         val text = client.post("${cfg.baseUrl}/v1/sync") {
             bearerAuth(cfg.deviceToken)
             header("X-Device-Id", settings.deviceId())
+            header("X-Preference-Key", settings.preferenceKey())
             contentType(ContentType.Application.Json)
             setBody(PushRequestDto(baseTime = cfg.lastServerTime, changes = changes))
         }.bodyAsText()

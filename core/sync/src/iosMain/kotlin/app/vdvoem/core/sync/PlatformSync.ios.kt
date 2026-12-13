@@ -59,6 +59,9 @@ private class IosTokenVault : TokenVault {
     override fun readStaged(): String = readValue(STAGED)
     override fun writeStaged(token: String) = writeValue(STAGED, token)
     override fun clearStaged() = deleteValue(STAGED)
+    override fun readPreferenceKey(): String = readValue(PREFERENCE_KEY)
+    override fun writePreferenceKey(key: String) = writeValue(PREFERENCE_KEY, key)
+    override fun clearPreferenceKey() = deleteValue(PREFERENCE_KEY)
 
     private fun readValue(account: String): String = memScoped {
         val result = alloc<CFTypeRefVar>()
@@ -132,6 +135,7 @@ private class IosTokenVault : TokenVault {
         const val SERVICE = "app.vdvoem.sync"
         const val CURRENT = "device_token"
         const val STAGED = "pending_pair_device_token"
+        const val PREFERENCE_KEY = "preference_identity_key"
     }
 }
 

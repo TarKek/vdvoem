@@ -36,5 +36,6 @@ internal fun ChangesDto.maxUpdatedAt(): Long = (
         cycleDays.map { it.updatedAt } +
         cycleSettings.map { it.updatedAt } +
         diaryEntries.map { it.updatedAt } +
-        diaryReminders.map { it.updatedAt }
+        diaryReminders.map { it.updatedAt } +
+        partnerPreferences.map { it.updatedAt }
     ).maxOrNull() ?: 0L

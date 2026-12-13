@@ -59,7 +59,7 @@ class CyclePersistenceTest {
                 lateinit var savedPeriod: CyclePeriod
                 lateinit var unknownSettings: CycleSettings
                 try {
-                    assertOpenedV14(database, context.getDatabasePath(VdvoemDatabase.NAME))
+                    assertOpenedCurrentSchema(database, context.getDatabasePath(VdvoemDatabase.NAME))
                     database.pairDao().replace(pair())
                     legacyDays.forEach { database.cycleDayDao().upsert(it) }
                     database.cycleSettingsDao().upsert(sharedSettings)
@@ -160,7 +160,7 @@ class CyclePersistenceTest {
 
                 val reopened = createDatabase(context)
                 try {
-                    assertOpenedV14(reopened, context.getDatabasePath(VdvoemDatabase.NAME))
+                    assertOpenedCurrentSchema(reopened, context.getDatabasePath(VdvoemDatabase.NAME))
                     val repository = repository(reopened)
                     assertEquals(unknownSettings, repository.observeForecastSettings().first())
                     assertEquals(1L, rowCount(reopened, "cycle_forecast_settings"))
@@ -177,7 +177,7 @@ class CyclePersistenceTest {
     }
 
     @Test
-    fun schemaV13MigratesToV14AndRetainsCyclePayloadBytes() = runBlocking {
+    fun schemaV13MigrationRetainsCyclePayloadBytes() = runBlocking {
         withTimeout(60_000L) {
             withIsolatedContext { context ->
                 val file = context.getDatabasePath(VdvoemDatabase.NAME)
@@ -195,7 +195,7 @@ class CyclePersistenceTest {
                 repeat(2) {
                     val database = createDatabase(context)
                     try {
-                        assertOpenedV14(database, file)
+                        assertOpenedCurrentSchema(database, file)
                         assertEquals(before, sharedRows(database))
                         assertEquals(listOf(legacyDay), database.cycleDayDao().observeAllIncludingDeleted().first())
                         assertEquals(settings, database.cycleSettingsDao().observe().first())
@@ -207,7 +207,7 @@ class CyclePersistenceTest {
                     }
                     assertEquals(before, sharedRows(file))
                     SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-                        assertEquals(14, migrated.version)
+                        assertEquals(CurrentMigrationSchema.VERSION, migrated.version)
                     }
                 }
             }
@@ -289,7 +289,7 @@ class CyclePersistenceTest {
         assertTrue("Invalid dates or overlapping records must fail at the repository boundary", rejected)
     }
 
-    private suspend fun assertOpenedV14(database: VdvoemDatabase, file: File) {
+    private suspend fun assertOpenedCurrentSchema(database: VdvoemDatabase, file: File) {
         database.useReaderConnection { connection ->
             connection.usePrepared("PRAGMA database_list") { statement ->
                 var found = false
@@ -303,7 +303,7 @@ class CyclePersistenceTest {
             }
             connection.usePrepared("PRAGMA user_version") { statement ->
                 assertTrue(statement.step())
-                assertEquals(14L, statement.getLong(0))
+                assertEquals(CurrentMigrationSchema.VERSION.toLong(), statement.getLong(0))
             }
         }
     }

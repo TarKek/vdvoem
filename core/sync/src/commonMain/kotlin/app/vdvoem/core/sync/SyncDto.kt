@@ -28,16 +28,39 @@ data class ChangesDto(
      */
     val diaryReminders: List<DiaryReminderDto> = emptyList(),
     /** Непрозрачная ревизия пары — следующий `since`, не время по часам. */
-    val serverTime: Long = 0L
+    val serverTime: Long = 0L,
+    val partnerPreferences: List<PartnerPreferencesDto> = emptyList()
 ) {
     val size: Int
         get() = (if (pair != null) 1 else 0) + events.size + wishes.size + gifts.size + pokes.size +
 quizScores.size + lessons.size + tasks.size + cycleDays.size + cycleSettings.size +
-            diaryEntries.size + diaryReminders.size
+            diaryEntries.size + diaryReminders.size + partnerPreferences.size
 
     val isEmpty: Boolean
         get() = size == 0
 }
+
+@Serializable
+data class PartnerPreferencesDto(
+    val id: String,
+    val pairId: String,
+    val ownerDeviceId: String,
+    /** Исторический ключ для размера одежды. Старый свободный текст сохраняется целиком. */
+    val sizes: String = "",
+    val treats: String = "",
+    val flowers: String = "",
+    val fragrances: String = "",
+    val avoid: String = "",
+    val note: String = "",
+    val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+    val version: Long = 1L,
+    /** Для расширений v16 и v17 null означает отсутствие ключа, а "" — явную очистку. */
+    val shoeSize: String? = null,
+    val dislikedTreats: String? = null,
+    val dislikedFlowers: String? = null,
+    val dislikedFragrances: String? = null
+)
 
 @Serializable
 data class PairDto(

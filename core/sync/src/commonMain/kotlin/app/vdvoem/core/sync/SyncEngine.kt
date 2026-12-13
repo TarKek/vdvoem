@@ -20,6 +20,7 @@ import app.vdvoem.core.domain.repository.DiaryReminderRepository
 import app.vdvoem.core.domain.repository.GiftRepository
 import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.PairRepository
+import app.vdvoem.core.domain.repository.PartnerPreferencesRepository
 import app.vdvoem.core.domain.repository.PokeRepository
 import app.vdvoem.core.domain.repository.QuizScoreRepository
 import app.vdvoem.core.domain.repository.TaskRepository
@@ -64,7 +65,8 @@ class SyncEngine(
     private val diaryReminderRepository: DiaryReminderRepository,
     private val statusHolder: SyncStatusHolder,
     /** Колбэк «пришло новое сердечко от партнёра»: уведомление рисует слой приложения. */
-    private val pokeReceiver: suspend (List<Poke>) -> Unit = {}
+    private val pokeReceiver: suspend (List<Poke>) -> Unit = {},
+    private val preferencesRepository: PartnerPreferencesRepository? = null
 ) {
 
     private val mutex = Mutex()
@@ -85,6 +87,8 @@ class SyncEngine(
         birthdayA: Long?,
         birthdayB: Long?
     ) = mutex.withLock {
+        withContext(NonCancellable) { finishPendingPreferenceDetach() }
+        check(settingsStore.pendingPairJoin() == null) { "Сначала завершите подключение пары синхронизацией" }
         // Повтор после ошибки DataStore завершает уже созданную пару без второго POST /pairs.
         if (settingsStore.pendingPairCreation() != null) {
             withContext(NonCancellable) { finishPendingPairCreation() }
@@ -107,14 +111,27 @@ class SyncEngine(
         }
     }
 
-    /** Вступление меняет только credentials: чужая существующая пара не получает локальные записи. */
+    /** Общие локальные записи не переносятся; своя карточка предпочтений следует за автором. */
     internal suspend fun useJoinedPair(credentials: PairCredentialsDto) = mutex.withLock {
         withContext(NonCancellable) {
+            finishPendingPreferenceDetach()
             check(settingsStore.pendingPairCreation() == null) {
                 "Сначала завершите создание текущей пары повторной синхронизацией"
             }
-            settingsStore.saveCredentials(credentials.pairId, credentials.deviceToken, credentials.inviteCode)
+            settingsStore.stagePairJoin(credentials)
+            settingsStore.finishPairJoin(credentials)
+            preferencesRepository?.attachOwn(credentials.pairId)
         }
+    }
+
+    internal suspend fun resumeJoinedPair(): Boolean = mutex.withLock {
+        withContext(NonCancellable) { finishPendingPreferenceDetach() }
+        val pending = settingsStore.pendingPairJoin() ?: return@withLock false
+        withContext(NonCancellable) {
+            settingsStore.finishPairJoin(pending)
+            preferencesRepository?.attachOwn(pending.pairId)
+        }
+        true
     }
 
     private suspend fun finishPendingPairCreation() {
@@ -131,11 +148,50 @@ class SyncEngine(
             }
         }
         settingsStore.finishPairCreation(creation)
+        preferencesRepository?.attachOwn(creation.credentials.pairId)
+    }
+
+    /** До любых запросов новой пары восстанавливает незавершённую очистку старой. */
+    internal suspend fun resumePreferenceDetach() = mutex.withLock {
+        withContext(NonCancellable) { finishPendingPreferenceDetach() }
+    }
+
+    private suspend fun finishPendingPreferenceDetach() {
+        if (!settingsStore.pendingPreferenceDetach()) return
+        settingsStore.clearCredentials()
+        preferencesRepository?.detachPartner()
+        settingsStore.finishPreferenceDetach()
+    }
+
+    private suspend fun forgetPairLocked() = withContext(NonCancellable) {
+        settingsStore.stagePreferenceDetach()
+        finishPendingPreferenceDetach()
+    }
+
+    /** Credentials и удаление чужого кэша меняются под тем же lock, что pull/push. */
+    internal suspend fun forgetPair() = mutex.withLock {
+        forgetPairLocked()
+    }
+
+    internal suspend fun leaveServerPair() = mutex.withLock {
+        val credentials = settingsStore.current()
+        withContext(NonCancellable) { settingsStore.stagePreferenceDetach() }
+        try {
+            if (credentials.isConfigured) api.leavePair(credentials)
+        } finally {
+            withContext(NonCancellable) {
+                finishPendingPreferenceDetach()
+            }
+        }
     }
 
     suspend fun syncOnce(): SyncResult = mutex.withLock {
         try {
-            withContext(NonCancellable) { finishPendingPairCreation() }
+            withContext(NonCancellable) {
+                finishPendingPreferenceDetach()
+                settingsStore.pendingPairJoin()?.let { settingsStore.finishPairJoin(it) }
+                finishPendingPairCreation()
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -143,6 +199,7 @@ class SyncEngine(
             statusHolder.set(SyncStatus.Error(message))
             return@withLock SyncResult.Error(message, error).also { _lastResult.value = it }
         }
+        settingsStore.deviceId()
         val settings = settingsStore.current()
         if (!settings.isConfigured) {
             statusHolder.set(SyncStatus.Error(NOT_CONFIGURED))
@@ -160,6 +217,7 @@ class SyncEngine(
 
             val remote = api.pull(since, settings)
             ensureCurrentPair(settings)
+            preferencesRepository?.attachOwn(pairId)
             pulled += remote.size
 
             val incomingPokes = mutableListOf<Poke>()
@@ -180,17 +238,19 @@ class SyncEngine(
             applied += applyCycleSettings(remote.cycleSettings, pairId)
             applied += applyDiaryEntries(remote.diaryEntries, pairId)
             applied += applyDiaryReminders(remote.diaryReminders, pairId)
-            settingsStore.markPushed(pairId, remote)
+            applied += applyPreferences(remote.partnerPreferences, settings)
+            settingsStore.markPushed(pairId, remote.copy(partnerPreferences = emptyList()))
             val outgoing = collectLocalChanges(pairId)
 
             var responseServerTime = 0L
             var pushed = 0
             if (!outgoing.isEmpty) {
                 pushed = outgoing.size
-                val response = api.push(outgoing, settings)
+                val response = pushChanges(outgoing, remote.partnerPreferences, settings)
                 responseServerTime = response.serverTime
-                ensureCurrentPair(settings)
-                settingsStore.markPushed(pairId, outgoing)
+                // Старый сервер может проигнорировать новый ключ: подтверждаем карточку
+                // только по фактически возвращённой сервером версии.
+                settingsStore.markPushed(pairId, outgoing.copy(partnerPreferences = emptyList()))
                 pulled += response.size
                 applied += applyPair(response.pair)
                 applied += applyEvents(response.events, pairId)
@@ -208,6 +268,7 @@ class SyncEngine(
                 applied += applyCycleSettings(response.cycleSettings, pairId)
                 applied += applyDiaryEntries(response.diaryEntries, pairId)
                 applied += applyDiaryReminders(response.diaryReminders, pairId)
+                applied += applyPreferences(response.partnerPreferences, settings)
 
                 // Каждая запись подтверждается отдельно в markPushed: глобальный
                 // timestamp больше не может навсегда скрыть офлайн-правку.
@@ -226,6 +287,13 @@ class SyncEngine(
             statusHolder.set(SyncStatus.Idle)
             throw cancelled
         } catch (error: Exception) {
+            if (error is SyncException && error.statusCode == 401) {
+                try {
+                    forgetPairLocked()
+                } catch (cleanupError: Exception) {
+                    error.addSuppressed(cleanupError)
+                }
+            }
             val message = error.message ?: "Ошибка синхронизации"
             val result = SyncResult.Error(message = message, cause = error)
             _lastResult.value = result
@@ -408,10 +476,75 @@ class SyncEngine(
         return applied
     }
 
+    private suspend fun applyPreferences(returned: List<PartnerPreferencesDto>, settings: SyncSettings): Int {
+        val repository = preferencesRepository ?: return 0
+        // После rejoin сервер может вернуть прежний UUID той же пары и автора.
+        val cachedByOwner = if (returned.any { !it.hasAllPreferenceFields && it.deletedAt == null }) {
+            repository.observeAllIncludingDeleted().first()
+                .filter { it.pairId == settings.pairId && it.deletedAt == null }
+                .associate { it.ownerDeviceId to it.fields }
+        } else emptyMap()
+        val incoming = returned.map { dto ->
+            val cached = if (dto.pairId == settings.pairId && dto.deletedAt == null) {
+                cachedByOwner[dto.ownerDeviceId]
+            } else null
+            dto.toPreferenceDomain(cached)
+        }
+        repository.mergeRemote(incoming, settings.preferenceAccess())
+        if (returned.isEmpty()) return 0
+
+        // Поля, подставленные из Room, не подтверждают доставку. Сравниваем с исходным DTO.
+        val current = repository.observeAllIncludingDeleted().first().associateBy { it.id }
+        val confirmed = returned.filter { dto ->
+            dto.pairId == settings.pairId && current[dto.id]?.toPreferenceDto() == dto
+        }
+        settingsStore.markPushed(settings.pairId, ChangesDto(partnerPreferences = confirmed))
+        return returned.size
+    }
+
     // --- сбор локальных изменений ---
+
+    private suspend fun pushChanges(
+        outgoing: ChangesDto, pulled: List<PartnerPreferencesDto>, settings: SyncSettings
+    ): ChangesDto {
+        val response = api.push(outgoing, settings)
+        ensureCurrentPair(settings)
+        val sent = outgoing.partnerPreferences.singleOrNull() ?: return response
+        fun own(dto: PartnerPreferencesDto) = dto.pairId == sent.pairId && dto.ownerDeviceId == sent.ownerDeviceId
+        // Старый сервер мог принять эту версию без части полей. После обновления повтор
+        // той же версии не меняет ревизию, и карточка может отсутствовать в обеих дельтах.
+        val echoed = response.partnerPreferences.singleOrNull(::own)
+        val stored = echoed ?: pulled.singleOrNull(::own) ?: run {
+            if (settings.lastServerTime == 0L) return response
+            val snapshot = api.pull(0, settings)
+            ensureCurrentPair(settings)
+            snapshot.partnerPreferences.singleOrNull(::own) ?: return response
+        }
+        if (!stored.hasAllPreferenceFields || !stored.sameLegacyRevisionAs(sent)) return response
+        if (stored.copy(id = sent.id) == sent) {
+            if (echoed != null) return response
+            return response.copy(partnerPreferences = response.partnerPreferences + stored)
+        }
+
+        // Отличаются только расширения v16/v17. Не переотправляем поверх новой правки пользователя.
+        if (sent.deletedAt != null || sent.version == Long.MAX_VALUE) return response
+        val current = preferencesRepository?.observeAllIncludingDeleted()?.first()?.singleOrNull { it.id == sent.id }
+        if (current?.toPreferenceDto() != sent) return response
+        val retry = sent.copy(id = stored.id, version = sent.version + 1)
+        val reply = api.push(ChangesDto(partnerPreferences = listOf(retry)), settings)
+        ensureCurrentPair(settings)
+        // Остальные изменения после первого push придут следующим pull с его курсора.
+        val retried = reply.partnerPreferences.filter(::own)
+        if (retried.isEmpty()) return response
+        return response.copy(partnerPreferences = response.partnerPreferences.filterNot(::own) + retried)
+    }
 
     private suspend fun collectLocalChanges(pairId: String): ChangesDto {
         val acknowledged = settingsStore.acknowledgements(pairId)
+        val ownerId = settingsStore.deviceId()
+        val preferences = preferencesRepository?.observeAllIncludingDeleted()?.first().orEmpty()
+            .filter { it.pairId == pairId && it.ownerDeviceId == ownerId &&
+                isPendingVersion(acknowledged, pairId, "preferences", it.id, it.updatedAt) }
         fun isPending(type: String, id: String, updatedAt: Long): Boolean =
             isPendingVersion(acknowledged, pairId, type, id, updatedAt)
 
@@ -454,7 +587,8 @@ class SyncEngine(
             cycleDays = cycleDays.map { it.toDto() },
             cycleSettings = cycleSettings.map { it.toDto() },
             diaryEntries = diaryEntries.map { it.toDto() },
-            diaryReminders = diaryReminders.map { it.toDto() }
+            diaryReminders = diaryReminders.map { it.toDto() },
+            partnerPreferences = preferences.map { it.toPreferenceDto() }
         )
     }
 
