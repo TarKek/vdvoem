@@ -1,5 +1,8 @@
 package app.vdvoem.core.sync
 
+import app.vdvoem.core.domain.model.WishExperienceCodec
+import app.vdvoem.core.domain.model.WishStepsCodec
+
 import app.vdvoem.core.domain.cycle.DEFAULT_CYCLE_LENGTH
 import app.vdvoem.core.domain.cycle.DEFAULT_PERIOD_LENGTH
 import app.vdvoem.core.domain.model.CalendarEvent
@@ -77,7 +80,9 @@ object SyncMappers {
         priority = priority,
         url = url,
         surprise = surprise,
-        ownerDeviceId = ownerDeviceId
+        ownerDeviceId = ownerDeviceId,
+        experience = if (deletedAt == null) WishExperienceCodec.encode(experience).orEmpty() else "",
+        steps = if (deletedAt == null) WishStepsCodec.encode(steps) else "[]"
     )
 
     fun WishDto.toDomain(fallbackPairId: String = ""): Wish = Wish(
@@ -92,7 +97,9 @@ object SyncMappers {
         url = url,
         surprise = surprise,
         ownerDeviceId = ownerDeviceId,
-        deletedAt = deletedAt
+        deletedAt = deletedAt,
+        experience = WishExperienceCodec.decode(experience),
+        steps = WishStepsCodec.decode(steps)
     )
 
     fun Gift.toDto(): GiftDto = GiftDto(

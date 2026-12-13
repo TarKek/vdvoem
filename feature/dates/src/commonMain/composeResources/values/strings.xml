@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dates_module_title">Идеи свиданий</string>
-    <string name="dates_module_description">Подборка идей для двоих — с фильтром по бюджету и случайной подсказкой</string>
+    <string name="dates_module_description">Ваши общие идеи, готовая подборка и случайный выбор по бюджету и интересам</string>
     <string name="dates_title">Идеи свиданий</string>
-    <string name="dates_subtitle">Выберите бюджет и доверьтесь случаю — или листайте список сами.</string>
+    <string name="dates_subtitle">Добавляйте идеи вдвоём или выбирайте из подборки. Избранное видите только вы.</string>
     <string name="dates_budget_all">Всё</string>
-    <string name="dates_budget_home">Дома</string>
+    <string name="dates_budget_home">Бесплатно или дома</string>
     <string name="dates_budget_cheap">До 1500 ₽</string>
     <string name="dates_budget_medium">До 5000 ₽</string>
     <string name="dates_budget_splurge">Без лимита</string>
     <string name="dates_show_idea">Показать идею</string>
     <string name="dates_prompt_title">Готовы?</string>
     <string name="dates_prompt_text">Нажмите «Показать идею» — и получите одно свидание на выбор.</string>
-    <string name="dates_all_ideas">Все идеи · %1$d</string>
+    <string name="dates_all_ideas">Идеи · %1$d</string>
 
     <string name="dates_idea_home_cinema_title">Кино дома</string>
     <string name="dates_idea_home_cinema_text">Плед, попкорн и фильм, который вы давно откладывали. Телефоны — в другой комнате.</string>

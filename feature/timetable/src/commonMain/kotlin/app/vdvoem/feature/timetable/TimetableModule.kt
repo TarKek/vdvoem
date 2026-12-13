@@ -4,6 +4,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import app.vdvoem.core.ui.components.VdvoemFilterChip
+import app.vdvoem.core.ui.theme.VdvoemSpacing
+import app.vdvoem.feature.timetable.preparation.*
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,26 +39,57 @@ class TimetableModule : AppModule {
     override val route = "timetable"
     override val icon: ImageVector = Icons.Filled.DateRange
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     override fun Screen(modifier: Modifier) {
         val viewModel: TimetableViewModel = koinViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
-        TimetableScreen(
-            state = state,
-            onAdd = { viewModel.addLesson() },
-            onEdit = viewModel::edit,
-            onDismiss = viewModel::dismiss,
-            onUpdate = viewModel::update,
-            onSave = viewModel::save,
-            onDelete = viewModel::delete,
-            onSelectDate = viewModel::selectDate,
-            onRefreshToday = viewModel::refreshToday,
-            modifier = modifier
-        )
+        var section by rememberSaveable { mutableStateOf(StudySection.LESSONS) }
+        Column(modifier.fillMaxSize()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = VdvoemSpacing.screenHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+            ) {
+                StudySection.entries.forEach { tab ->
+                    VdvoemFilterChip(selected = tab == section, onClick = { section = tab }, label = {
+                        Text(stringResource(when (tab) {
+                            StudySection.LESSONS -> R.string.study_lessons
+                            StudySection.HOMEWORK -> R.string.study_homework
+                            StudySection.PREPARATION -> R.string.study_preparation
+                        }))
+                    })
+                }
+            }
+            when (section) {
+                StudySection.LESSONS -> TimetableScreen(
+                    state = state,
+                    onAdd = { viewModel.addLesson() },
+                    onEdit = viewModel::edit,
+                    onDismiss = viewModel::dismiss,
+                    onUpdate = viewModel::update,
+                    onSave = viewModel::save,
+                    onDelete = viewModel::delete,
+                    onSelectDate = viewModel::selectDate,
+                    onRefreshToday = viewModel::refreshToday,
+                    modifier = Modifier.weight(1f)
+                )
+                StudySection.HOMEWORK -> HomeworkScreen(Modifier.weight(1f))
+                StudySection.PREPARATION -> PreparationScreen(
+                    subjects = state.lessons.map { it.subject }.distinct(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
 }
 
 val timetableFeatureModule: Module = module {
     single { TimetableModule() }
+    single { HomeworkRepository(get()) }
+    single { PreparationRepository(get()) }
+    viewModel { PreparationViewModel(get(), get()) }
+    viewModel { HomeworkViewModel(get(), get()) }
     viewModel { TimetableViewModel(repository = get(), pairRepository = get(), savedStateHandle = get()) }
 }
+
+private enum class StudySection { LESSONS, HOMEWORK, PREPARATION }

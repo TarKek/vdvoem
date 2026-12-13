@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guess_title">Угадай мой ответ</string>
+    <string name="guess_intro">Один вопрос на двоих. Что выберете вы, а что — партнёр?</string>
+    <string name="guess_play">Сыграть вдвоём</string>
+    <string name="guess_turn">Ваш ход</string>
+    <string name="guess_results">Играть и смотреть итоги</string>
+    <string name="guess_offline">Можно начать сейчас. Когда вы соедините телефоны в пару, партнёр увидит вопрос. Ответы откроются после обоих ходов.</string>
+    <string name="guess_rules">Начните раунд с одного телефона. Каждый выбирает свой ответ и пробует угадать выбор другого. Когда ответят оба, вы увидите все четыре выбора.</string>
+    <string name="guess_topic">Выберите тему</string>
+    <string name="guess_all">Все темы</string>
+    <string name="guess_dates">Свидания</string>
+    <string name="guess_tastes">Вкусы</string>
+    <string name="guess_travel">В пути</string>
+    <string name="guess_care">Забота</string>
+    <string name="guess_fantasy">А что, если…</string>
+    <string name="guess_start">Начать раунд</string>
+    <string name="guess_next">Следующий раунд</string>
+    <string name="guess_continue">К другому раунду</string>
+    <string name="guess_lobby">К раундам</string>
+    <string name="guess_several">У вас открыто несколько раундов. Можно ответить в любом порядке.</string>
+    <string name="guess_by_me">Начали вы</string>
+    <string name="guess_by_partner">От партнёра</string>
+    <string name="guess_round_meta">%1$s · %2$s</string>
+    <string name="guess_show_result">Посмотреть итог</string>
+    <string name="guess_latest">Итог последнего раунда</string>
+    <string name="guess_stats">Завершено раундов: %1$d</string>
+    <string name="guess_matches">Одинаковые ответы: %1$d из %2$d</string>
+    <string name="guess_hits">Вы угадали: %1$d из %2$d</string>
+    <string name="guess_partner_hits">Партнёр угадал: %1$d из %2$d</string>
+    <string name="guess_history">История раундов</string>
+    <string name="guess_history_action">Темы, история и статистика</string>
+    <string name="guess_step_one">1 из 2 · Ваш выбор</string>
+    <string name="guess_predict">Угадать ответ партнёра</string>
+    <string name="guess_step_two">2 из 2 · Что выберет партнёр?</string>
+    <string name="guess_change">Изменить свой ответ</string>
+    <string name="guess_lock">После отправки изменить ответ и догадку нельзя. Партнёр увидит их, когда тоже ответит.</string>
+    <string name="guess_submit">Отправить оба выбора</string>
+    <string name="guess_saving">Сохраняем…</string>
+    <string name="guess_waiting">Ждём ответ партнёра</string>
+    <string name="guess_return">Ваш ход сохранён. Можно выйти и вернуться позже. После синхронизации обоих ответов здесь появится итог.</string>
+    <string name="guess_later">Заглянуть позже</string>
+    <string name="guess_own">Ваш ответ: %1$s</string>
+    <string name="guess_theirs">Ответ партнёра: %1$s</string>
+    <string name="guess_prediction">Ваша догадка: %1$s</string>
+    <string name="guess_partner_prediction">Догадка партнёра: %1$s</string>
+    <string name="guess_same">Вы выбрали одно и то же!</string>
+    <string name="guess_different">У каждого свой выбор</string>
+    <string name="guess_hit">Вы угадали!</string>
+    <string name="guess_miss">Партнёр выбрал другое</string>
+    <string name="guess_partner_hit">Партнёр угадал!</string>
+    <string name="guess_partner_miss">Партнёр предположил другое</string>
+    <string name="guess_discuss_same">А причины тоже совпали? Расскажите друг другу, чем вас зацепил этот вариант.</string>
+    <string name="guess_discuss_different">Есть повод узнать что-то новое. А какой вариант у каждого на втором месте?</string>
+    <string name="guess_load_error">Не удалось открыть раунды</string>
+    <string name="guess_retry_hint">Попробуйте загрузить игру ещё раз.</string>
+    <string name="guess_retry">Повторить</string>
+    <string name="guess_save_error">Не удалось сохранить ход. Попробуйте ещё раз.</string>
+
+    <!-- В каждом массиве сначала вопрос, затем ровно четыре варианта с индексами 0–3. -->
+    <string-array name="guess_q00">
+        <item>Свидание за цену двух чашек чая. Что выберете?</item>
+        <item>Прогулку с термосом у воды</item><item>Поиск сокровищ на блошином рынке</item>
+        <item>Домашнюю дегустацию вслепую</item><item>Поездку на трамвае до конечной</item>
+    </string-array>
+    <string-array name="guess_q01">
+        <item>Если повторить одно ваше свидание, что важнее всего воссоздать?</item>
+        <item>То самое место за столиком</item><item>Музыку, которая тогда играла</item>
+        <item>Ощущение сюрприза</item><item>Разговор по дороге домой</item>
+    </string-array>
+    <string-array name="guess_q02">
+        <item>В маленьком кинотеатре зал только для вас. Что включить?</item>
+        <item>Комедию, которую знаем наизусть</item><item>Наши видео с телефона</item>
+        <item>Детектив, чтобы спорить о разгадке</item><item>Немое кино и озвучить самим</item>
+    </string-array>
+    <string-array name="guess_q03">
+        <item>Вы опоздали на концерт, а вечер свободен. Куда теперь?</item>
+        <item>В бар с открытым микрофоном</item><item>Домой танцевать на кухне</item>
+        <item>На ночную экскурсию</item><item>В кафе за огромным десертом на двоих</item>
+    </string-array>
+    <string-array name="guess_q04">
+        <item>Какой мастер-класс хочется пройти вместе, даже если ничего не получится?</item>
+        <item>Лепить кривоватые кружки</item><item>Танцевать свинг</item>
+        <item>Собирать свой аромат</item><item>Печь хлеб на закваске</item>
+    </string-array>
+    <string-array name="guess_q05">
+        <item>Есть один кадр на плёнке. Что снять на память о сегодняшнем дне?</item>
+        <item>Нас в отражении витрины</item><item>Смешную деталь, которую заметили только мы</item>
+        <item>Лицо партнёра в момент смеха</item><item>Пейзаж, на который смотрим вдвоём</item>
+    </string-array>
+    <string-array name="guess_q06">
+        <item>Какое маленькое соревнование устроить на прогулке?</item>
+        <item>Кто первым найдёт дом с башней</item><item>Кто смешнее придумает имя собаке</item>
+        <item>Кто точнее угадает число шагов до моста</item><item>Кто заметит больше сердечек вокруг</item>
+    </string-array>
+    <string-array name="guess_q07">
+        <item>Партнёр готовит свидание и просит выбрать только время. Какое?</item>
+        <item>До восхода солнца</item><item>Ленивое утро ближе к полудню</item>
+        <item>Последний час перед закатом</item><item>Когда город уже спит</item>
+    </string-array>
+    <string-array name="guess_q08">
+        <item>Какой сувенир с первого совместного фестиваля приятно найти через десять лет?</item>
+        <item>Полоску снимков из фотобудки</item><item>Билет с запиской на обороте</item>
+        <item>Яркий браслет с потёртыми буквами</item><item>Запись, как мы подпеваем из толпы</item>
+    </string-array>
+    <string-array name="guess_q09">
+        <item>Вам дали ключ от одного места в городе на целый вечер. От какого?</item>
+        <item>От планетария</item><item>От старинной библиотеки</item>
+        <item>От бассейна на крыше</item><item>От оранжереи с лимонными деревьями</item>
+    </string-array>
+
+    <string-array name="guess_q10">
+        <item>Булочная придумала круассан в вашу честь. Что внутри?</item>
+        <item>Фисташковый крем и соль</item><item>Горький шоколад с апельсином</item>
+        <item>Сыр с зеленью</item><item>Вишня с кислинкой</item>
+    </string-array>
+    <string-array name="guess_q11">
+        <item>Какой звук приятнее услышать утром в выходной?</item>
+        <item>Первые капли дождя по стеклу</item><item>Потрескивание винила</item>
+        <item>Шипение кофеварки</item><item>Сонное «ещё пять минут»</item>
+    </string-array>
+    <string-array name="guess_q12">
+        <item>В меню незнакомого кафе нет картинок. Как выбрать блюдо?</item>
+        <item>Спросить, что ест сам повар</item><item>Взять самое загадочное по названию</item>
+        <item>Найти любимое сочетание продуктов</item><item>Доверить выбор партнёру</item>
+    </string-array>
+    <string-array name="guess_q13">
+        <item>Какой запах хочется сохранить во флаконе «Хорошее лето»?</item>
+        <item>Нагретую солнцем хвою</item><item>Корку разрезанного арбуза</item>
+        <item>Морскую соль на полотенце</item><item>Асфальт после грозы</item>
+    </string-array>
+    <string-array name="guess_q14">
+        <item>Какую часть песни хочется переслушать сразу?</item>
+        <item>Первые узнаваемые ноты</item><item>Строчку, которая точно про меня</item>
+        <item>Припев, где хочется петь во весь голос</item><item>Момент, когда остаётся только ритм</item>
+    </string-array>
+    <string-array name="guess_q15">
+        <item>На какую мелочь в гостях вы обратите внимание первой?</item>
+        <item>Корешки книг на полках</item><item>Как падает свет из окна</item>
+        <item>Магниты и записки на холодильнике</item><item>Самое удобное кресло</item>
+    </string-array>
+    <string-array name="guess_q16">
+        <item>Нужно придумать особую пиццу для вас двоих. С чего начать?</item>
+        <item>С хрустящего тонкого теста</item><item>С бортика, полного сыра</item>
+        <item>С необычного острого соуса</item><item>С двух совершенно разных половинок</item>
+    </string-array>
+    <string-array name="guess_q17">
+        <item>Какой уголок дома хочется обустроить первым?</item>
+        <item>Место для чтения у окна</item><item>Мини-сад из душистых трав</item>
+        <item>Стену наших фотографий</item><item>Стол для творчества и мелкого ремонта</item>
+    </string-array>
+    <string-array name="guess_q18">
+        <item>В кофейне предлагают придумать свой напиток. Что поставить на первое место?</item>
+        <item>Нежную густую пенку</item><item>Бодрящую кислинку</item>
+        <item>Тёплый пряный аромат</item><item>Много льда и пузырьков</item>
+    </string-array>
+    <string-array name="guess_q19">
+        <item>Какой финал книги надолго останется в памяти?</item>
+        <item>Поворот, меняющий смысл первой главы</item><item>Тихое возвращение домой</item>
+        <item>Последняя фраза, о которой можно спорить</item><item>Встреча тех, кто давно потерялся</item>
+    </string-array>
+
+    <string-array name="guess_q20">
+        <item>Поезд остановился на час в незнакомом городе. На что потратить это время?</item>
+        <item>Попробовать местную выпечку</item><item>Успеть дойти до реки</item>
+        <item>Отправить себе открытку</item><item>Смотреть на прохожих с вокзальной скамейки</item>
+    </string-array>
+    <string-array name="guess_q21">
+        <item>О чём первым делом спросить местного жителя?</item>
+        <item>Где самый красивый вид без очереди?</item><item>Где тут завтракают по воскресеньям?</item>
+        <item>Какую легенду знают все дети?</item><item>Где вечером играют живую музыку?</item>
+    </string-array>
+    <string-array name="guess_q22">
+        <item>В походе остался один свободный карман. Что туда положить?</item>
+        <item>Миниатюрный бинокль</item><item>Дополнительную пару сухих носков</item>
+        <item>Шоколадку на двоих</item><item>Блокнот с карандашом</item>
+    </string-array>
+    <string-array name="guess_q23">
+        <item>Для отпуска можно выбрать окно с любым видом. Что за ним?</item>
+        <item>Лодки на рассветном озере</item><item>Площадь с цветочным рынком</item>
+        <item>Туман между горных вершин</item><item>Неоновые вывески большого города</item>
+    </string-array>
+    <string-array name="guess_q24">
+        <item>Какую роль приятнее взять на себя в поездке вдвоём?</item>
+        <item>Искать интересные остановки</item><item>Собирать дорожный плейлист</item>
+        <item>Следить за билетами и временем</item><item>Документировать приключения</item>
+    </string-array>
+    <string-array name="guess_q25">
+        <item>На развилке четыре указателя. За каким пойдёте из любопытства?</item>
+        <item>К маяку</item><item>К водопаду за тоннелем</item>
+        <item>К мастерской стеклодува</item><item>К самому старому дереву в округе</item>
+    </string-array>
+    <string-array name="guess_q26">
+        <item>Какой день в путешествии хочется оставить без расписания?</item>
+        <item>Первый, чтобы освоиться</item><item>День посередине, чтобы выдохнуть</item>
+        <item>Последний, чтобы вернуться в любимые места</item><item>Любой, когда погода подскажет идею</item>
+    </string-array>
+    <string-array name="guess_q27">
+        <item>Если собирать коллекцию из разных городов, что в ней будет?</item>
+        <item>Звуки улиц в диктофоне</item><item>Пачки местных специй</item>
+        <item>Зарисовки дверей и балконов</item><item>Билеты на необычный транспорт</item>
+    </string-array>
+    <string-array name="guess_q28">
+        <item>Вам предлагают переночевать в необычном месте. Где?</item>
+        <item>В домике среди ветвей</item><item>В куполе с прозрачной крышей</item>
+        <item>На пришвартованной яхте</item><item>В старой почтовой станции с камином</item>
+    </string-array>
+    <string-array name="guess_q29">
+        <item>Как понять, что поездка удалась, ещё до возвращения домой?</item>
+        <item>У нас появилась новая шутка</item><item>Уже отмечаю места для следующего раза</item>
+        <item>Перестаю проверять время</item><item>Пробую то, на что давно не решаюсь</item>
+    </string-array>
+
+    <string-array name="guess_q30">
+        <item>За десять минут до важной встречи что от партнёра приободрит больше всего?</item>
+        <item>Сообщение «Я в тебя верю»</item><item>Голосовое с нашей шуткой</item>
+        <item>Напоминание о прошлом успехе</item><item>Предложение отметить всё вечером</item>
+    </string-array>
+    <string-array name="guess_q31">
+        <item>День выдался шумным. Как приятно провести первые полчаса дома?</item>
+        <item>Посидеть рядом в тишине</item><item>Рассказать всё с порога</item>
+        <item>Побыть наедине с собой</item><item>Вместе выйти на свежий воздух</item>
+    </string-array>
+    <string-array name="guess_q32">
+        <item>Какую записку хочется случайно найти в кармане?</item>
+        <item>Смешной портрет нас двоих</item><item>«Спасибо за вчерашний вечер»</item>
+        <item>Подсказку, где спрятан сюрприз</item><item>Три вещи, которые во мне любят</item>
+    </string-array>
+    <string-array name="guess_q33">
+        <item>Какой незаметный жест лучше всего говорит вам «я рядом»?</item>
+        <item>Оставить мне последний кусочек</item><item>Зарядить мои наушники перед дорогой</item>
+        <item>Взять за руку в толпе</item><item>Вернуться к моему прерванному рассказу</item>
+    </string-array>
+    <string-array name="guess_q34">
+        <item>Как отметить маленькую победу, о которой знаете только вы двое?</item>
+        <item>Придумать особое рукопожатие</item><item>Заказать любимый ужин</item>
+        <item>Записать этот день в общий календарь</item><item>Снять шуточную церемонию награждения</item>
+    </string-array>
+    <string-array name="guess_q35">
+        <item>Если у каждого много дел, какой момент вдвоём важнее сохранить?</item>
+        <item>Первые пять минут после пробуждения</item><item>Короткий созвон за обедом</item>
+        <item>Вечерний чай без телефонов</item><item>Обмен самым смешным событием дня перед сном</item>
+    </string-array>
+    <string-array name="guess_q36">
+        <item>Что помогает вам освоиться в новой компании рядом с партнёром?</item>
+        <item>Заранее узнать пару имён и историй</item><item>Вместе начать разговор на знакомую тему</item>
+        <item>Время от времени встречаться взглядами</item><item>Договориться, когда вместе уйдём</item>
+    </string-array>
+    <string-array name="guess_q37">
+        <item>Какое проявление внимания особенно приятно спустя годы?</item>
+        <item>Помнить, как я люблю пить чай</item><item>Замечать мои новые увлечения</item>
+        <item>Иногда звать меня на первое свидание заново</item><item>Хранить мои старые записки</item>
+    </string-array>
+    <string-array name="guess_q38">
+        <item>У вас застрял личный проект. Какая помощь больше кстати?</item>
+        <item>Просто выслушать, где я буксую</item><item>Вместе придумать три новых подхода</item>
+        <item>Освободить мне вечер для работы</item><item>Устроить перерыв и сменить обстановку</item>
+    </string-array>
+    <string-array name="guess_q39">
+        <item>За что из повседневных вещей вам особенно хочется услышать спасибо?</item>
+        <item>За планирование мелочей наперёд</item><item>За уют, который создаю дома</item>
+        <item>За умение рассмешить в нужную минуту</item><item>За внимание к чужим историям</item>
+    </string-array>
+
+    <string-array name="guess_q40">
+        <item>У вашей пары есть тайная комната за книжным шкафом. Что там?</item>
+        <item>Крошечная студия звукозаписи</item><item>Гамак над настоящим садом</item>
+        <item>Макет города, который мы строим вместе</item><item>Портал в нашу любимую кофейню</item>
+    </string-array>
+    <string-array name="guess_q41">
+        <item>Вам подарили лишний час, который никто не заметит. На что его потратить?</item>
+        <item>Досмотреть самый интересный сон</item><item>Пройтись по замершему городу</item>
+        <item>Закончить давно начатое дело</item><item>Подготовить партнёру невозможный сюрприз</item>
+    </string-array>
+    <string-array name="guess_q42">
+        <item>Какой маленький талант хочется получить на один день?</item>
+        <item>Понимать, о чём ворчат коты</item><item>Подбирать на слух любую мелодию</item>
+        <item>Повторять блюдо по одному кусочку</item><item>Безошибочно находить потерянные вещи</item>
+    </string-array>
+    <string-array name="guess_q43">
+        <item>Если о вас двоих снимут мультфильм, кто станет рассказчиком?</item>
+        <item>Соседский пёс с бурной фантазией</item><item>Невозмутимый голос навигатора</item>
+        <item>Чашка, которая знает все наши разговоры</item><item>Мы сами через пятьдесят лет</item>
+    </string-array>
+    <string-array name="guess_q44">
+        <item>На один вечер можно попасть внутрь картины. Что на ней?</item>
+        <item>Бал при свечах</item><item>Тропинка среди маковых полей</item>
+        <item>Порт с воздушными кораблями</item><item>Тёплая кухня с пирогом на окне</item>
+    </string-array>
+    <string-array name="guess_q45">
+        <item>Какая кнопка пригодилась бы на пульте от вашей жизни вдвоём?</item>
+        <item>Повторить последние тридцать секунд</item><item>Добавить музыку к моменту</item>
+        <item>Включить субтитры для намёков</item><item>Сохранить ощущение в избранное</item>
+    </string-array>
+    <string-array name="guess_q46">
+        <item>Вы открыли лавку на волшебном рынке. Чем торгуете?</item>
+        <item>Билетами в забытые сны</item><item>Семенами удачных совпадений</item>
+        <item>Вареньем со вкусом детства</item><item>Картами мест, которых ещё нет</item>
+    </string-array>
+    <string-array name="guess_q47">
+        <item>Какой экспонат первым попадёт в музей вашей пары?</item>
+        <item>Карта с пунктиром всех прогулок</item><item>Словарь наших выдуманных слов</item>
+        <item>Реконструкция самой смешной неудачи</item><item>Наушники с записью нашего смеха</item>
+    </string-array>
+    <string-array name="guess_q48">
+        <item>Если можно отправить себе в будущее одно ощущение, какое выбрать?</item>
+        <item>Предвкушение встречи</item><item>Спокойствие после долгого разговора</item>
+        <item>Смех до слёз</item><item>Гордость за общее дело</item>
+    </string-array>
+    <string-array name="guess_q49">
+        <item>Вы придумываете собственный праздник. Какая у него главная традиция?</item>
+        <item>Меняться увлечениями на день</item><item>Готовить завтрак на ужин</item>
+        <item>Писать желания друг для друга на год</item><item>Каждый раз встречать его в новом месте</item>
+    </string-array>
+</resources>

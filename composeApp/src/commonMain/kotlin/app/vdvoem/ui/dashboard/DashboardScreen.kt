@@ -248,6 +248,12 @@ fun DashboardScreen(
             )
         }
 
+        modules.find { it is app.vdvoem.feature.mood.MoodModule }?.let { mood ->
+            item(key = "mood_today") {
+                app.vdvoem.feature.mood.MoodHomeCard(onOpen = { onOpenModule(mood) })
+            }
+        }
+
         if (pokes.isNotEmpty()) {
             item(key = "poke_history") {
                 TextButton(onClick = { showPokeHistory = true }) {

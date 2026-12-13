@@ -163,13 +163,14 @@ class LegacyDatabaseTest {
                         while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name")))
                     }
                 }
-                check(columns.isNotEmpty()) { "Missing legacy table: $table" }
-                val rows = legacy.rawQuery(quotedRowsSql(table, columns), null).use { cursor ->
+                val original = if (table == "wishes") columns - setOf("experience", "steps") else columns
+                check(original.isNotEmpty()) { "Missing legacy table: $table" }
+                val rows = legacy.rawQuery(quotedRowsSql(table, original), null).use { cursor ->
                     buildList {
-                        while (cursor.moveToNext()) add(columns.indices.map { cursor.getString(it) })
+                        while (cursor.moveToNext()) add(original.indices.map { cursor.getString(it) })
                     }
                 }
-                TableSnapshot(columns, rows)
+                TableSnapshot(original, rows)
             }
         }
 

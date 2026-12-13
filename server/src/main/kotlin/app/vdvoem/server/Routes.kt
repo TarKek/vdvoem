@@ -134,7 +134,7 @@ fun Application.configureRouting(repository: Repository, mediaRepository: MediaR
                     call.respond(HttpStatusCode.BadRequest, ErrorResponse(validationError))
                     return@post
                 }
-                if (request.changes.partnerPreferences.isNotEmpty() && device.preferencesTokenHash == null) {
+                if ((request.changes.partnerPreferences.isNotEmpty() || request.changes.pairEntries.isNotEmpty()) && device.preferencesTokenHash == null) {
                     call.respond(HttpStatusCode.Forbidden, ErrorResponse("device proof required for partner preferences"))
                     return@post
                 }
@@ -208,6 +208,7 @@ internal fun validateSyncRequest(pairId: String, deviceId: String, changes: Chan
         changes.diaryEntries.forEach { add(it.id) }
         changes.diaryReminders.forEach { add(it.id) }
         changes.partnerPreferences.forEach { add(it.id) }
+        changes.pairEntries.forEach { add(it.id) }
     }
     if (ids.size > MAX_SYNC_CHANGES) return "too many changes"
     if (ids.any { runCatching { UUID.fromString(it) }.isFailure }) return "invalid entity id"
@@ -216,6 +217,7 @@ internal fun validateSyncRequest(pairId: String, deviceId: String, changes: Chan
         return "device identity required for surprises"
     }
     validatePartnerPreferences(pairId, deviceId, changes.partnerPreferences)?.let { return it }
+    if (changes.pairEntries.any { !it.validFor(pairId, deviceId) }) return "invalid pair entry"
 
     val timestamps = buildList {
         changes.pair?.let { add(it.updatedAt) }
@@ -231,6 +233,7 @@ internal fun validateSyncRequest(pairId: String, deviceId: String, changes: Chan
         changes.diaryEntries.forEach { add(it.updatedAt) }
         changes.diaryReminders.forEach { add(it.updatedAt) }
         changes.partnerPreferences.forEach { add(it.updatedAt) }
+        changes.pairEntries.forEach { add(it.updatedAt) }
     }
     val newestAllowed = System.currentTimeMillis() + MAX_CLOCK_SKEW_MILLIS
     if (timestamps.any { it < 0L || it > newestAllowed }) return "invalid updatedAt"

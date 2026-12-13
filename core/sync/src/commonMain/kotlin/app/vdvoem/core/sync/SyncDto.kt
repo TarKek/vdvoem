@@ -29,12 +29,13 @@ data class ChangesDto(
     val diaryReminders: List<DiaryReminderDto> = emptyList(),
     /** Непрозрачная ревизия пары — следующий `since`, не время по часам. */
     val serverTime: Long = 0L,
-    val partnerPreferences: List<PartnerPreferencesDto> = emptyList()
+    val partnerPreferences: List<PartnerPreferencesDto> = emptyList(),
+    val pairEntries: List<app.vdvoem.core.domain.repository.PublishedEntry> = emptyList()
 ) {
     val size: Int
         get() = (if (pair != null) 1 else 0) + events.size + wishes.size + gifts.size + pokes.size +
 quizScores.size + lessons.size + tasks.size + cycleDays.size + cycleSettings.size +
-            diaryEntries.size + diaryReminders.size + partnerPreferences.size
+            diaryEntries.size + diaryReminders.size + partnerPreferences.size + pairEntries.size
 
     val isEmpty: Boolean
         get() = size == 0
@@ -101,7 +102,9 @@ data class WishDto(
     val url: String = "",
     val surprise: Boolean = false,
     /** Устройство автора: по нему партнёр понимает, что сюрприз чужой. */
-    val ownerDeviceId: String = ""
+    val ownerDeviceId: String = "",
+    val experience: String? = null,
+    val steps: String? = null
 )
 
 @Serializable

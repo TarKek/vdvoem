@@ -2,6 +2,13 @@ package app.vdvoem.ci
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.app.Notification
+import android.app.NotificationManager
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import android.security.NetworkSecurityPolicy
 import androidx.room.useReaderConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,6 +23,7 @@ import app.vdvoem.core.data.repository.RoomDiaryRepository
 import app.vdvoem.core.data.repository.RoomGiftRepository
 import app.vdvoem.core.data.repository.RoomLessonRepository
 import app.vdvoem.core.data.repository.RoomPairRepository
+import app.vdvoem.core.data.repository.RoomPairEntryRepository
 import app.vdvoem.core.data.repository.RoomPartnerPreferencesRepository
 import app.vdvoem.core.data.repository.RoomPokeRepository
 import app.vdvoem.core.data.repository.RoomQuizScoreRepository
@@ -23,6 +31,9 @@ import app.vdvoem.core.data.repository.RoomTaskRepository
 import app.vdvoem.core.data.repository.RoomWishRepository
 import app.vdvoem.core.domain.model.PartnerPreferences
 import app.vdvoem.core.domain.model.PreferenceFields
+import app.vdvoem.core.domain.model.Wish
+import app.vdvoem.core.domain.model.WishExperience
+import app.vdvoem.core.domain.model.WishStep
 import app.vdvoem.core.sync.ChangesDto
 import app.vdvoem.core.sync.InMemoryTokenVault
 import app.vdvoem.core.sync.PartnerPreferencesDto
@@ -36,6 +47,9 @@ import app.vdvoem.core.sync.SyncResult
 import app.vdvoem.core.sync.SyncScheduling
 import app.vdvoem.core.sync.SyncSettingsStore
 import app.vdvoem.core.sync.SyncStatusHolder
+import app.vdvoem.feature.quizzes.*
+import app.vdvoem.notify.QuizNotifier
+import kotlinx.coroutines.delay
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -140,6 +154,13 @@ class PreferencesExchangeDeviceTest {
                     treats = "Черника", dislikedTreats = "  Изюм\nКурага  ", note = "Офлайн; после повторного открытия ♥\n"
                 )
                 val offline = alice.preferences.saveOwn(offlineFields, ownerA)
+                val moodId = UUID.randomUUID().toString()
+                val homeworkId = UUID.randomUUID().toString()
+                val access = alice.entries.observe("mood").first().access
+                val mood = """{"date":"2026-12-13","mood":"GOOD","comment":"Tea together?"}"""
+                val photo = assignmentWithJpegs()
+                assertTrue(alice.entries.save("mood", moodId, mood, true, access))
+                assertTrue(alice.entries.save("homework", homeworkId, photo, false, access))
                 assertEquals(attachedA.id, offline.id)
                 assertTrue(offline.version > attachedA.version)
                 assertEquals(attachedA, bob.preferences.observe().first().partner)
@@ -154,8 +175,10 @@ class PreferencesExchangeDeviceTest {
                 assertEquals(ownerA, alice.settings.deviceId())
                 assertEquals(pairA, alice.settings.current().pairId)
                 assertEquals(offline, alice.preferences.observe().first().own)
+                assertEquals(photo, alice.entries.observe("homework").first().entries.single().payload)
+                assertEquals(mood, alice.entries.observe("mood").first().entries.single().payload)
                 assertEquals(attachedB, alice.preferences.observe().first().partner)
-                assertEquals(1, alice.controller.refreshPending())
+                assertEquals(2, alice.controller.refreshPending())
                 success(alice.engine.syncOnce(), "publish reopened offline edit")
                 success(bob.engine.syncOnce(), "receive A and publish B's independent edit")
                 success(alice.engine.syncOnce(), "receive B's independent edit")
@@ -166,6 +189,10 @@ class PreferencesExchangeDeviceTest {
                 assertEquals(0, alice.controller.refreshPending())
                 assertEquals(0, bob.controller.refreshPending())
 
+                val supportId = exchangeMoodsAndGuides(alice, bob, moodId, mood)
+                exchangeQuizzes(alice, bob)
+                exchangeHomework(alice, bob, homeworkId, photo)
+                exchangeGamePlansAndWishes(alice, bob)
                 exchangeIndependentChanges(alice, bob, clothing = "S / 36", shoes = "  EU 38½  ")
                 val updatedB = exchangeIndependentChanges(bob, alice, clothing = "XL", shoes = "UK 9")
 
@@ -194,6 +221,9 @@ class PreferencesExchangeDeviceTest {
 
                 val revokedSnapshot = alice.settings.current()
                 alice.controller.leavePair()
+                assertTrue(alice.entries.observe("plan", "topic", "round", "answer", "quizStart", "quizSheet", "quizDraft").first().entries.isEmpty())
+                assertFalse(alice.entries.observe("support").first().entries.single().shared)
+                assertFalse(alice.entries.save("support", supportId, "{}", true, access))
                 assertFalse(alice.settings.current().isConfigured)
                 assertEquals(ownerA, alice.settings.deviceId())
                 val detached = alice.preferences.observe().first().own!!
@@ -205,6 +235,10 @@ class PreferencesExchangeDeviceTest {
                 assertEquals(listOf(ownerA), alice.database.partnerPreferencesDao().allPreferencesIncludingDeleted().map { it.ownerDeviceId })
                 expectStatus(401) { alice.api.pull(0, revokedSnapshot) }
                 success(bob.engine.syncOnce(), "receive partner leave tombstone")
+                assertTrue(bob.entries.observe("round", "answer", "quizStart", "quizSheet", "quizDraft").first().entries.isEmpty())
+                val remaining = bob.entries.observe("mood", "support").first().entries
+                assertEquals(2, remaining.size)
+                assertTrue(remaining.all { it.ownerDeviceId == ownerB })
                 assertNull("The former partner is hidden after the leave tombstone", bob.preferences.observe().first().partner)
                 assertEquals(updatedB, bob.preferences.observe().first().own)
                 val firstTombstone = bob.preferences.observeAllIncludingDeleted().first().single { it.ownerDeviceId == ownerA }
@@ -272,6 +306,10 @@ class PreferencesExchangeDeviceTest {
                 val nextPair = alice.settings.current().pairId
                 assertUuid(nextPair)
                 assertNotEquals(pairA, nextPair)
+                assertTrue(alice.api.pull(0).pairEntries.isEmpty())
+                assertTrue(alice.api.pull(0).wishes.isEmpty())
+                assertTrue(alice.entries.observe("plan", "topic", "round", "answer").first().entries.isEmpty())
+                assertEquals(2, alice.entries.observe("mood", "support").first().entries.count { !it.shared })
                 val nextOwn = alice.preferences.observe().first().own!!
                 assertNotEquals(cleared.id, nextOwn.id)
                 assertNotEquals(detached.id, nextOwn.id)
@@ -312,7 +350,7 @@ class PreferencesExchangeDeviceTest {
                         "PreferencesExchangeDeviceTest: $result\n" +
                             "Endpoint: $ENDPOINT\n" +
                             "Clients: two isolated cache Room/DataStore instances and in-memory vaults\n" +
-                            "Coverage: Room v17, ten fields, independent sizes, likes and dislikes edited and cleared both ways, outbox, offline edit/reopen, explicit clear, foreign-owner HTTP 400, revoked-token HTTP 401, leave tombstone, same-pair rejoin with canonical UUID and empty card, second leave/cache cleanup, new pair\n" +
+                            "Coverage: Room v18, preferences, mood, support, shared JPEG assignments, hidden answers, dates, study plans, wish experiences and steps, offline edit/reopen, revocation, leave, rejoin and new pair\n" +
                             "Normal application database, settings and credentials were not selected by this test.\n"
                     )
                 }
@@ -360,17 +398,251 @@ class PreferencesExchangeDeviceTest {
         return previous
     }
 
+    private suspend fun exchangeMoodsAndGuides(
+        alice: ExchangeClient, bob: ExchangeClient, moodId: String, mood: String
+    ): String {
+        fun id() = UUID.randomUUID().toString()
+        val a = alice.entries.observe("mood").first().access
+        val b = bob.entries.observe("mood").first().access
+        assertEquals(mood, bob.entries.observe("mood").first().entries.single().payload)
+        val supportId = UUID.randomUUID().toString()
+        val guide = """{"answers":{"SAD":"Listen"}}"""
+        val otherMood = """{"date":"2026-12-13","mood":"GREAT","comment":"Yes!"}"""
+        val otherGuide = """{"answers":{"SAD":"Hug me"}}"""
+        assertTrue(alice.entries.save("support", supportId, guide, true, a))
+        assertTrue(bob.entries.save("mood", id(), otherMood, true, b))
+        assertTrue(bob.entries.save("support", id(), otherGuide, true, b))
+        success(alice.engine.syncOnce(), "publish guide")
+        success(bob.engine.syncOnce(), "exchange both guides and moods")
+        success(alice.engine.syncOnce(), "receive partner mood and guide")
+        for (client in listOf(alice, bob)) {
+            val feed = client.entries.observe("mood", "support").first()
+            assertEquals(4, feed.entries.size)
+            assertTrue(feed.entries.all { it.shared && it.pairId == a.pairId })
+            assertEquals(mapOf(a.ownerDeviceId to setOf(mood, guide), b.ownerDeviceId to setOf(otherMood, otherGuide)),
+                feed.entries.groupBy { it.ownerDeviceId }.mapValues { (_, rows) -> rows.map { it.payload }.toSet() })
+            for (entry in feed.entries.filter { it.ownerDeviceId != feed.access.ownerDeviceId }) {
+                assertFalse(client.entries.save(entry.kind, entry.id, "{}", true, feed.access))
+                assertFalse(client.entries.remove(entry.id, feed.access))
+            }
+        }
+        val changed = mood.replace("Tea", "Coffee")
+        assertTrue(alice.entries.save("mood", moodId, changed, true, a))
+        success(alice.engine.syncOnce(), "edit own mood")
+        success(bob.engine.syncOnce(), "receive updated comment")
+        val moods = bob.entries.observe("mood").first().entries
+        assertEquals(2, moods.size)
+        assertEquals(changed, moods.single { it.id == moodId }.payload)
+        return supportId
+    }
+
+    private suspend fun exchangeHomework(alice: ExchangeClient, bob: ExchangeClient, homeworkId: String, photo: String) {
+        val access = alice.entries.observe("homework").first().access
+        assertTrue(bob.api.pull(0).pairEntries.none { it.kind == "homework" })
+        val secondTask = UUID.randomUUID().toString()
+        assertTrue(alice.entries.save("homework", homeworkId, photo, true, access))
+        assertTrue(alice.entries.save("homework", secondTask, photo, true, access))
+        success(alice.engine.syncOnce(), "publish two independent photo batches")
+        success(bob.engine.syncOnce(), "receive shared tasks")
+        val bAccess = bob.entries.observe("homework").first().access
+        val received = bob.entries.observe("homework").first().entries
+        assertEquals(2, received.size)
+        assertTrue(received.all { it.payload == photo })
+        val image = org.json.JSONObject(received.first().payload).getJSONArray("photos").getString(0)
+        val bytes = android.util.Base64.decode(image, android.util.Base64.DEFAULT)
+        val decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        assertEquals(512, decoded.width)
+        decoded.recycle()
+        assertTrue(bob.entries.save("homeworkStatus", UUID.randomUUID().toString(), """{"status":"DONE"}""", true, bAccess, homeworkId))
+        success(bob.engine.syncOnce(), "publish independent status")
+        success(alice.engine.syncOnce(), "receive status")
+        assertEquals(bAccess.ownerDeviceId, alice.entries.observe("homeworkStatus").first().entries.single().ownerDeviceId)
+        assertTrue(alice.entries.save("homework", homeworkId, photo, false, access))
+        assertTrue(alice.entries.remove(secondTask, access))
+        success(alice.engine.syncOnce(), "revoke and delete")
+        success(bob.engine.syncOnce(), "purge cached records")
+        assertTrue(bob.entries.observe("homework", "homeworkStatus").first().entries.isEmpty())
+        assertTrue(bob.api.pull(0).pairEntries.filter { it.kind.startsWith("homework") }.all { it.payload.isEmpty() })
+        assertEquals(photo, alice.entries.observe("homework").first().entries.single().payload)
+        assertEquals(0, alice.controller.refreshPending())
+    }
+
+    private fun assignmentWithJpegs(): String {
+        val bitmap = android.graphics.Bitmap.createBitmap(512, 512, android.graphics.Bitmap.Config.ARGB_8888)
+        val random = kotlin.random.Random(42)
+        val pixels = IntArray(512 * 512) { random.nextInt() or android.graphics.Color.BLACK }
+        bitmap.setPixels(pixels, 0, 512, 0, 0, 512, 512)
+        val stream = java.io.ByteArrayOutputStream()
+        check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, stream))
+        bitmap.recycle()
+        val image = android.util.Base64.encodeToString(stream.toByteArray(), android.util.Base64.NO_WRAP)
+        val payload = """{"subject":"Math","text":"Read","dueDate":"2026-12-15","photos":["$image","$image","$image","$image"]}"""
+        check(payload.length in 1_000_000..1_500_000)
+        return payload
+    }
+
+    private suspend fun exchangeQuizzes(alice: ExchangeClient, bob: ExchangeClient) {
+        val quiz = QuizCatalog.quizzes.first()
+        val manager = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(NotificationManager::class.java)
+        val owner = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        suspend fun open(client: ExchangeClient) = withContext(Dispatchers.Main) {
+            val provider = ViewModelProvider(owner, viewModelFactory { initializer { client.quizzes() } })
+            provider[client.settings.deviceId(), QuizzesViewModel::class.java]
+        }
+        suspend fun QuizzesViewModel.await(condition: (QuizzesUiState) -> Boolean) = withTimeout(8_000) {
+            state.first { check(!it.failed); it.ready && !it.saving && condition(it) }
+        }
+        suspend fun QuizzesViewModel.complete(from: Int, choice: Int) {
+            for (index in from..quiz.questions.lastIndex) {
+                await { it.questionIndex == index && it.outcome == null && !it.waiting }
+                selectOption(choice)
+                await { it.answers[index] == choice }
+                next()
+            }
+            await { it.waiting && it.outcome == null }
+        }
+        try {
+            val a = open(alice)
+            a.await { it.connected }
+            a.start(quiz.id)
+            a.await { it.activeQuiz == quiz }
+            a.selectOption(0)
+            a.await { it.answers[0] == 0 }
+            a.next()
+            a.await { it.questionIndex == 1 }
+            val pending = alice.entries.pending(alice.entries.observe("quizStart").first().access)
+            assertEquals(listOf("quizStart"), pending.map { it.kind })
+            success(alice.engine.syncOnce(), "publish only quiz start")
+            success(bob.engine.syncOnce(), "notify once on partner start")
+            success(bob.engine.syncOnce(), "deduplicate start")
+            val start = pending.single()
+            assertEquals(listOf(start.id), bob.notifications)
+            if (manager.areNotificationsEnabled()) {
+                val expected = checkNotNull(quizStartNotification(start.payload))
+                withTimeout(5_000) {
+                    while (manager.activeNotifications.none { it.tag == start.id &&
+                        it.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == expected.message }) delay(50)
+                }
+            }
+            withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
+            val resumed = open(alice)
+            resumed.await { it.statuses[quiz.id] == QuizStatus.IN_PROGRESS }
+            resumed.start(quiz.id)
+            resumed.await { it.questionIndex == 1 && it.answers[0] == 0 }
+            resumed.complete(1, 0)
+            success(alice.engine.syncOnce(), "first phone completes independently")
+            val hidden = bob.api.pull(0)
+            assertTrue(hidden.quizScores.isEmpty())
+            assertEquals(listOf("quizStart"), hidden.pairEntries.filter { it.kind.startsWith("quiz") }.map { it.kind })
+            val b = open(bob)
+            b.await { it.statuses[quiz.id] == QuizStatus.PARTNER_STARTED }
+            b.start(quiz.id)
+            b.await { it.activeQuiz == quiz && it.questionIndex == 0 && it.partnerScores.isEmpty() }
+            success(bob.engine.syncOnce(), "second start alone cannot reveal answers")
+            assertTrue(bob.entries.observe("quizSheet").first().entries.isEmpty())
+            b.complete(0, 1)
+            success(bob.engine.syncOnce(), "second sheet unlocks comparison")
+            success(alice.engine.syncOnce(), "first phone receives comparison")
+            assertTrue(alice.notifications.isEmpty())
+            val first = resumed.await { it.outcome != null }
+            val second = b.await { it.outcome != null }
+            assertEquals(List(7) { 0 }, first.answers)
+            assertEquals(List(7) { 1 }, second.answers)
+            assertEquals(first.answers, second.outcome!!.partnerAnswers)
+            assertEquals(second.answers, first.outcome!!.partnerAnswers)
+            assertTrue(bob.entries.observe("quizDraft").first().entries.isEmpty())
+            b.retry()
+            b.await { it.outcome == null && it.answers.all { answer -> answer == -1 } }
+            b.selectOption(2)
+            b.await { it.answers[0] == 2 }
+            success(bob.engine.syncOnce(), "next attempt keeps draft private")
+            assertTrue(alice.api.pull(0).pairEntries.none { it.kind == "quizDraft" })
+            success(alice.engine.syncOnce(), "receive second start while reading first result")
+            resumed.await { it.outcome == first.outcome && quiz.id in it.previousResults }
+            resumed.close()
+            resumed.await { it.activeQuiz == null && it.statuses[quiz.id] == QuizStatus.PARTNER_STARTED }
+            resumed.previous(quiz.id)
+            resumed.await { it.outcome == first.outcome }
+            resumed.retry()
+            resumed.await { it.activeQuiz == quiz && it.outcome == null && it.answers == List(7) { -1 } }
+            assertEquals(1, alice.notifications.size)
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) { owner.viewModelStore.clear() }
+            for (id in alice.notifications + bob.notifications) manager.cancel(id, 2002)
+        }
+    }
+
+    private suspend fun exchangeGamePlansAndWishes(alice: ExchangeClient, bob: ExchangeClient) {
+        fun id() = UUID.randomUUID().toString()
+        val a = alice.entries.observe("round").first().access
+        val b = bob.entries.observe("round").first().access
+        val round = id()
+        val plan = id()
+        val topic = id()
+        val date = id()
+        val first = """{"answer":0,"guess":1}"""
+        val second = """{"answer":1,"guess":1}"""
+        assertTrue(alice.entries.save("round", round, """{"question":0}""", true, a))
+        assertTrue(alice.entries.save("answer", id(), first, true, a, round))
+        assertFalse(alice.entries.save("answer", id(), second, true, a, round))
+        assertTrue(alice.entries.save("date", date, """{"title":"Walk"}""", true, a))
+        val planData = """{"title":"Exam","subject":"Math","date":"2026-12-19"}"""
+        val studied = """{"title":"Algebra","otherStatus":"DONE"}"""
+        assertTrue(alice.entries.save("plan", plan, planData, true, a))
+        assertTrue(alice.entries.save("topic", topic, """{"title":"Algebra"}""", true, a, plan))
+        assertTrue(alice.entries.save("favorite", id(), """{"dateId":"$date"}""", false, a))
+        val trip = Wish(id(), a.pairId, "Sea", surprise = true, ownerDeviceId = a.ownerDeviceId,
+            experience = WishExperience("Beach"), steps = listOf(WishStep(id(), "Tickets")))
+        alice.wishes.upsert(trip)
+        success(alice.engine.syncOnce(), "publish game and plan")
+        success(bob.engine.syncOnce(), "receive game without answer")
+        assertTrue(bob.api.pull(0).wishes.none { it.id == trip.id })
+        assertEquals(listOf(round), bob.entries.observe("round", "answer").first().entries.map { it.id })
+        assertTrue(bob.entries.save("answer", id(), second, true, b, round))
+        assertTrue(bob.entries.observe("favorite").first().entries.isEmpty())
+        assertEquals(planData, bob.entries.observe("plan").first().entries.single().payload)
+        assertTrue(bob.entries.save("topic", topic, studied, true, b, plan))
+        assertTrue(bob.entries.remove(date, b))
+        assertTrue(alice.entries.save("date", date, """{"title":"Walk tomorrow"}""", true, a))
+        assertTrue(alice.entries.save("date", date, """{"title":"Walk later"}""", true, a))
+        success(bob.engine.syncOnce(), "finish game and update topic")
+        assertEquals(2, bob.entries.observe("answer").first().entries.size)
+        alice.wishes.upsert(trip.copy(surprise = false, updatedAt = trip.updatedAt + 1))
+        success(alice.engine.syncOnce(), "reveal trip and receive results")
+        assertEquals(setOf(first, second), alice.entries.observe("answer").first().entries.map { it.payload }.toSet())
+        assertEquals(studied, alice.entries.observe("topic").first().entries.single().payload)
+        assertTrue(alice.entries.observe("date").first().entries.isEmpty())
+        success(bob.engine.syncOnce(), "receive experience")
+        val received = bob.wishes.observeWishes().first().single { it.id == trip.id }
+        assertEquals(trip.experience, received.experience)
+        assertEquals(trip.steps, received.steps)
+        bob.wishes.upsert(received.copy(steps = received.steps.map { it.copy(done = true) }, updatedAt = received.updatedAt + 1))
+        success(bob.engine.syncOnce(), "complete step")
+        success(alice.engine.syncOnce(), "receive completed step")
+        assertTrue(alice.wishes.observeWishes().first().single { it.id == trip.id }.steps.single().done)
+        alice.wishes.upsert(trip.copy(updatedAt = trip.updatedAt + 3))
+        success(alice.engine.syncOnce(), "make private again")
+        bob.wishes.upsert(received.copy(note = "offline", updatedAt = trip.updatedAt + 4))
+        success(bob.engine.syncOnce(), "purge formerly public trip")
+        assertTrue(bob.wishes.observeWishes().first().none { it.id == trip.id })
+        val hidden = bob.wishes.observeWishesIncludingDeleted().first().single { it.id == trip.id }
+        assertTrue(hidden.steps.isEmpty() && hidden.experience == null && hidden.note.isEmpty())
+    }
+
     private class ExchangeClient(private val context: Context, vault: InMemoryTokenVault) {
         val database = createDatabase(context)
         val settings = SyncSettingsStore(context, vault)
         val api = SyncApi(settings)
         val preferences = RoomPartnerPreferencesRepository(database, SyncPreferenceSession(settings))
+        val entries = RoomPairEntryRepository(database, SyncPreferenceSession(settings))
         private val pair = RoomPairRepository(database.pairDao())
         private val calendar = RoomCalendarRepository(database.eventDao())
-        private val wishes = RoomWishRepository(database.wishDao())
+        val wishes = RoomWishRepository(database.wishDao())
         private val gifts = RoomGiftRepository(database.giftDao())
         private val pokes = RoomPokeRepository(database.pokeDao())
         private val scores = RoomQuizScoreRepository(database.quizScoreDao())
+        val notifications = mutableListOf<String>()
+        fun quizzes() = QuizzesViewModel(QuizResultStore(context), scores, entries)
         private val lessons = RoomLessonRepository(database.lessonDao())
         private val tasks = RoomTaskRepository(database.taskDao())
         private val cycle = RoomCycleRepository(database.cycleDayDao(), database.cycleSettingsDao(),
@@ -381,9 +653,10 @@ class PreferencesExchangeDeviceTest {
         private val backgroundJob = SupervisorJob()
         private val scope = CoroutineScope(backgroundJob + Dispatchers.Default)
         val engine = SyncEngine(settings, api, pair, calendar, wishes, gifts, pokes, scores,
-            lessons, tasks, cycle, diary, reminders, status, preferencesRepository = preferences)
+            lessons, tasks, cycle, diary, reminders, status, preferencesRepository = preferences, entries = entries,
+            quizReceiver = { start -> notifications.add(start.id); QuizNotifier(context).onStarted(start) })
         private val pending = PendingChanges(settings, pair, calendar, wishes, gifts, pokes, scores,
-            lessons, tasks, cycle, diary, reminders, status, scope, preferencesRepository = preferences)
+            lessons, tasks, cycle, diary, reminders, status, scope, preferencesRepository = preferences, entries = entries)
         val controller = SyncController(settings, api, engine, NoScheduling, status, pending)
 
         suspend fun assertIsolatedFile() {
@@ -399,7 +672,7 @@ class PreferencesExchangeDeviceTest {
                 }
                 connection.usePrepared("PRAGMA user_version") { rows ->
                     assertTrue(rows.step())
-                    assertEquals(17L, rows.getLong(0))
+                    assertEquals(CurrentMigrationSchema.VERSION.toLong(), rows.getLong(0))
                 }
             }
         }

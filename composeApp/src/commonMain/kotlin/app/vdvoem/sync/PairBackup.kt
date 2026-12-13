@@ -1,5 +1,8 @@
 package app.vdvoem.sync
 
+import app.vdvoem.core.domain.model.WishExperienceCodec
+import app.vdvoem.core.domain.model.WishStepsCodec
+
 import app.vdvoem.core.domain.model.CalendarEvent
 import app.vdvoem.core.domain.model.CycleDay
 import app.vdvoem.core.domain.model.CycleSettings
@@ -119,6 +122,8 @@ object PairBackup {
                         put("url", wish.url)
                         put("surprise", wish.surprise)
                         put("ownerDeviceId", wish.ownerDeviceId)
+                        WishExperienceCodec.encode(wish.experience)?.let { put("experience", it) }
+                        if (wish.steps.isNotEmpty()) put("steps", WishStepsCodec.encode(wish.steps))
                     }
                 }
             }
@@ -328,6 +333,8 @@ object PairBackup {
                     status = enumOrDefault(json.optString("status"), WishStatus.WANTED),
                     updatedAt = json.optLong("updatedAt", 0L),
                     priority = json.optInt("priority", Wish.PRIORITY_NORMAL),
+                    experience = WishExperienceCodec.decode(json.optString("experience")),
+                    steps = WishStepsCodec.decode(json.optString("steps")),
                     url = json.optString("url"),
                     surprise = json.optBoolean("surprise", false),
                     ownerDeviceId = json.optString("ownerDeviceId"),

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="experience_type">Тип желания</string>
+    <string name="experience_item">Вещь</string>
+    <string name="experience_label">Впечатление</string>
+    <string name="experience_filter">Только впечатления</string>
+    <string name="experience_detail">%1$s — %2$s</string>
+    <string name="experience_place">Место</string>
+    <string name="experience_place_hint">Карелия</string>
+    <string name="experience_period">Дата или период</string>
+    <string name="experience_period_hint">12 мая или в июне</string>
+    <string name="experience_category">Категория</string>
+    <string name="experience_category_hint">Путешествия</string>
+</resources>

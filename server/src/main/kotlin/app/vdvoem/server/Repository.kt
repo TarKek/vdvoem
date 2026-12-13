@@ -112,6 +112,7 @@ class Repository(private val dataSource: DataSource) {
                     rows.getObject(1, java.util.UUID::class.java)
                 }
             }
+            if (leavingOwner != null) tx.revokeEntries(pairId, leavingOwner)
             // Leave может очистить только карточку подтверждённого владельца этого токена.
             // Стираем текст tombstone, чтобы оставшиеся токены получали только сигнал очистки.
             if (leavingOwner != null) tx.prepareStatement(
@@ -196,7 +197,11 @@ class Repository(private val dataSource: DataSource) {
                 """
                 UPDATE devices SET device_key = ?
                 WHERE token_hash = ? AND (device_key = '' OR device_key = ?)
-                RETURNING pair_id, device_key
+                RETURNING pair_id, CASE WHEN EXISTS (
+                    SELECT 1 FROM preference_owner_bindings b WHERE b.pair_id = devices.pair_id
+                      AND b.owner_device_id::text = lower(devices.device_key)
+                      AND b.owner_device_id IS DISTINCT FROM devices.preferences_owner_device_id
+                  ) THEN '' ELSE device_key END
                 """.trimIndent()
             ).use { statement ->
                 statement.setString(1, claimedDeviceId)
@@ -262,9 +267,9 @@ class Repository(private val dataSource: DataSource) {
         val wishes = connection.prepareStatement(
             """
             SELECT id, title, note, price_estimate, status, updated_at, deleted_at,
-                   priority, url, surprise, owner_device_id
+                   priority, url, surprise, owner_device_id, experience, steps
             FROM wishes WHERE pair_id = ? AND revision > ?
-              AND (NOT surprise OR owner_device_id = ?)
+              AND (NOT surprise OR owner_device_id = ? OR was_public)
             ORDER BY updated_at
             """.trimIndent()
         ).use { statement ->
@@ -274,7 +279,10 @@ class Repository(private val dataSource: DataSource) {
             statement.executeQuery().use { rows ->
                 buildList {
                     while (rows.next()) add(
-                        WishDto(
+                        if (rows.getBoolean(10) && rows.getString(11) != viewerDeviceId) {
+                            // Убираем из кэша ранее открытую версию, скрытое содержимое не передаём.
+                            WishDto(rows.getString(1), "", status = "WANTED", updatedAt = rows.getLong(6), deletedAt = rows.getLong(6))
+                        } else WishDto(
                             id = rows.getString(1),
                             title = rows.getString(2),
                             note = rows.getString(3),
@@ -285,7 +293,8 @@ class Repository(private val dataSource: DataSource) {
                             priority = rows.getInt(8),
                             url = rows.getString(9).orEmpty(),
                             surprise = rows.getBoolean(10),
-                            ownerDeviceId = rows.getString(11).orEmpty()
+                            ownerDeviceId = rows.getString(11).orEmpty(),
+                            experience = rows.getString(12), steps = rows.getString(13)
                         )
                     )
                 }
@@ -550,7 +559,8 @@ class Repository(private val dataSource: DataSource) {
             pair = pair, events = events, wishes = wishes, gifts = gifts, pokes = pokes,
 quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays,
             cycleSettings = cycleSettings, diaryEntries = diaryEntries,
-            diaryReminders = diaryReminders, partnerPreferences = partnerPreferences
+            diaryReminders = diaryReminders, partnerPreferences = partnerPreferences,
+            pairEntries = connection.pullEntries(pairId, viewerDeviceId, preferencesTokenHash, since)
         )
     }
 
@@ -622,15 +632,25 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
                 applied += tx.prepareStatement(
                     """
                     INSERT INTO wishes (id, pair_id, title, note, price_estimate, status, updated_at,
-                        deleted_at, priority, url, surprise, owner_device_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        deleted_at, priority, url, surprise, owner_device_id, experience, steps)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, note = EXCLUDED.note,
                         price_estimate = EXCLUDED.price_estimate, status = EXCLUDED.status,
                         updated_at = EXCLUDED.updated_at, deleted_at = EXCLUDED.deleted_at,
                         priority = EXCLUDED.priority, url = EXCLUDED.url,
-                        surprise = EXCLUDED.surprise, owner_device_id = EXCLUDED.owner_device_id
-                    WHERE wishes.pair_id = EXCLUDED.pair_id AND EXCLUDED.updated_at > wishes.updated_at
-                      AND (NOT wishes.surprise OR wishes.owner_device_id = EXCLUDED.owner_device_id)
+                        surprise = EXCLUDED.surprise,
+                        owner_device_id = CASE WHEN EXCLUDED.surprise OR wishes.owner_device_id = ''
+                            THEN EXCLUDED.owner_device_id ELSE wishes.owner_device_id END,
+                        was_public = wishes.was_public OR NOT wishes.surprise,
+                        experience = COALESCE(EXCLUDED.experience, wishes.experience),
+                        steps = COALESCE(EXCLUDED.steps, wishes.steps)
+                    WHERE wishes.pair_id = EXCLUDED.pair_id AND (EXCLUDED.updated_at > wishes.updated_at OR
+                        (EXCLUDED.updated_at = wishes.updated_at AND wishes.steps IS NULL AND wishes.experience IS NULL
+                          AND EXCLUDED.steps IS NOT NULL AND EXCLUDED.experience IS NOT NULL
+                          AND wishes.title = EXCLUDED.title AND wishes.note = EXCLUDED.note
+                          AND wishes.status = EXCLUDED.status AND wishes.surprise = EXCLUDED.surprise
+                          AND wishes.deleted_at IS NULL AND EXCLUDED.deleted_at IS NULL))
+                      AND (NOT wishes.surprise OR wishes.owner_device_id = ?)
                     """.trimIndent()
                 ).use { statement ->
                     statement.setObject(1, java.util.UUID.fromString(wish.id))
@@ -646,7 +666,10 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
                     statement.setInt(9, wish.priority)
                     statement.setString(10, wish.url)
                     statement.setBoolean(11, wish.surprise)
-                    statement.setString(12, if (wish.surprise) deviceId else "")
+                    statement.setString(12, deviceId)
+                    statement.setString(13, if (wish.deletedAt != null) "" else wish.experience)
+                    statement.setString(14, if (wish.deletedAt != null) "[]" else wish.steps)
+                    statement.setString(15, deviceId)
                     statement.executeUpdate()
                 }
             }
@@ -905,6 +928,9 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
                 }
             }
 
+            if (changes.pairEntries.isNotEmpty()) {
+                applied += tx.pushEntries(pairId, deviceId, preferencesTokenHash, changes.pairEntries)
+            }
             if (preferencesTokenHash != null && changes.partnerPreferences.isNotEmpty()) {
                 val authorized = tx.prepareStatement(
                     """

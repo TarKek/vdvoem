@@ -1,246 +1,333 @@
 package app.vdvoem.feature.dates
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import org.jetbrains.compose.ui.tooling.preview.Preview
-import app.vdvoem.core.ui.components.InfoPill
-import app.vdvoem.core.ui.components.SectionHeader
-import app.vdvoem.core.ui.components.VdvoemCard
-import app.vdvoem.core.ui.components.VdvoemButton as Button
-import app.vdvoem.core.ui.components.VdvoemFilterChip as FilterChip
+import app.vdvoem.core.domain.repository.PreferenceAccess
+import app.vdvoem.core.ui.components.*
+import app.vdvoem.core.ui.platform.rememberPlatformActions
 import app.vdvoem.core.ui.theme.VdvoemSizes
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.core.ui.theme.VdvoemTheme
+import app.vdvoem.core.ui.theme.adaptiveContentColor
 import app.vdvoem.feature.dates.resources.*
 import app.vdvoem.feature.dates.resources.Res as R
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
-/**
- * Идеи свиданий: фильтр по бюджету, случайная идея по кнопке и полный список под ним.
- *
- * Коллекция статичная и локальная: экран ничего не сохраняет и никуда не отправляет.
- */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DatesScreen(
-    state: DatesUiState,
-    onSelectBudget: (Budget?) -> Unit,
-    onShowIdea: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = VdvoemSpacing.screenHorizontal,
-            end = VdvoemSpacing.screenHorizontal,
-            top = VdvoemSpacing.sm,
-            bottom = VdvoemSpacing.listBottom
-        ),
-        verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
-    ) {
-        item(key = "hero") {
-            Column(modifier = Modifier.fillMaxWidth()) {
+internal fun DatesScreen(state: DatesUiState, onAction: (DatesAction) -> Unit, modifier: Modifier = Modifier) {
+    val snackbar = remember { SnackbarHostState() }
+    val writeError = stringResource(R.string.dates_write_error)
+    val showError = state.writeFailed && state.editor == null
+    LaunchedEffect(showError) {
+        if (showError) {
+            snackbar.showSnackbar(writeError)
+            onAction(DatesAction.ClearError)
+        }
+    }
+    var removing by remember(state.collection?.access) { mutableStateOf<SharedDate?>(null) }
+    val list = rememberLazyListState()
+    LaunchedEffect(state.shownCount) {
+        if (state.shownCount > 0 && state.randomIdea != null) {
+            // При крупном шрифте результат может оказаться за нижней границей экрана.
+            val button = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "pick" }
+            if (button != null) list.animateScrollToItem(button.index)
+        }
+    }
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(), state = list,
+            contentPadding = PaddingValues(
+                start = VdvoemSpacing.screenHorizontal, end = VdvoemSpacing.screenHorizontal,
+                top = VdvoemSpacing.sm, bottom = VdvoemSpacing.listBottom
+            ),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)
+        ) {
+            item("heading") {
+                SectionHeader(stringResource(R.string.dates_title)) {
+                    VdvoemOutlinedButton(onClick = { onAction(DatesAction.Edit()) }, enabled = state.canWrite) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(Modifier.width(VdvoemSpacing.xs))
+                        Text(stringResource(R.string.dates_add))
+                    }
+                }
+            }
+            item("summary") {
                 Text(
-                    text = stringResource(R.string.dates_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Spacer(Modifier.height(VdvoemSpacing.xs))
-                Text(
-                    text = stringResource(R.string.dates_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(R.string.dates_subtitle), style = MaterialTheme.typography.bodyMedium,
+                    color = adaptiveContentColor(MaterialTheme.colorScheme.onSurfaceVariant)
                 )
             }
-        }
-
-        item(key = "filters") {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
-            ) {
-                FilterChip(
-                    selected = state.budget == null,
-                    onClick = { onSelectBudget(null) },
-                    label = { Text(stringResource(R.string.dates_budget_all)) }
-                )
-                Budget.entries.forEach { budget ->
-                    FilterChip(
-                        selected = state.budget == budget,
-                        onClick = { onSelectBudget(budget) },
-                        label = { Text(stringResource(budget.labelRes)) }
+            if (state.loadFailed) {
+                item("retry") {
+                    VdvoemCard {
+                        Text(stringResource(R.string.dates_load_error))
+                        VdvoemTextButton(onClick = { onAction(DatesAction.Retry) }) {
+                            Text(stringResource(R.string.dates_retry))
+                        }
+                    }
+                }
+            } else if (state.collection == null) {
+                item("loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            }
+            item("filters") {
+                DateFilterPanel(state.filters) { onAction(DatesAction.Filter(it)) }
+            }
+            if (state.ideas.isNotEmpty()) {
+                item("pick") {
+                    VdvoemButton(onClick = { onAction(DatesAction.Pick) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Shuffle, contentDescription = null)
+                        Spacer(Modifier.width(VdvoemSpacing.sm))
+                        Text(stringResource(R.string.dates_show_idea))
+                    }
+                }
+                state.randomIdea?.let { picked ->
+                    item("picked-${picked.id}") {
+                        DateCard(picked, state, onAction, { removing = it }, highlighted = true)
+                    }
+                }
+                item("count") {
+                    SectionHeader(
+                        stringResource(R.string.dates_all_ideas, state.ideas.size),
+                        Modifier.padding(top = VdvoemSpacing.sm)
+                    )
+                }
+                items(state.ideas, key = { it.id }) { idea ->
+                    DateCard(idea, state, onAction, { removing = it })
+                }
+            } else if (state.collection != null) {
+                item("empty") {
+                    EmptyState(
+                        icon = Icons.Filled.FavoriteBorder,
+                        title = stringResource(R.string.dates_empty),
+                        message = stringResource(if (state.filters.favoritesOnly) R.string.dates_empty_favorites else R.string.dates_empty_hint),
+                        actionLabel = stringResource(R.string.dates_reset),
+                        onAction = { onAction(DatesAction.Filter(DateFilters())) }
                     )
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    state.editor?.let { editor ->
+        key(editor.original?.id) { DateEditorSheet(editor, state, onAction) }
+    }
+    removing?.let { idea ->
+        VdvoemAlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(R.string.dates_delete_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.dates_delete_warning, idea.details.title),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                VdvoemTextButton(onClick = {
+                    removing = null
+                    onAction(DatesAction.Delete(idea))
+                }, enabled = state.canWrite) { Text(stringResource(R.string.dates_delete)) }
+            },
+            dismissButton = {
+                VdvoemTextButton(onClick = { removing = null }) { Text(stringResource(R.string.dates_cancel)) }
+            }
+        )
+    }
+}
 
-        item(key = "action") {
-            Button(
-                onClick = onShowIdea,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = VdvoemSpacing.sm)
-            ) {
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DateFilterPanel(filters: DateFilters, onChange: (DateFilters) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            DateSource.entries.forEach { source ->
+                val label = when (source) {
+                    DateSource.ALL -> R.string.dates_budget_all
+                    DateSource.OURS -> R.string.dates_ours
+                    DateSource.BUILT_IN -> R.string.dates_collection
+                }
+                DateChip(stringResource(label), filters.source == source) { onChange(filters.copy(source = source)) }
+            }
+            DateChip(stringResource(R.string.dates_favorites), filters.favoritesOnly) {
+                onChange(filters.copy(favoritesOnly = !filters.favoritesOnly))
+            }
+        }
+        Text(stringResource(R.string.dates_budget), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            DateChip(stringResource(R.string.dates_budget_all), filters.budget == null) { onChange(filters.copy(budget = null)) }
+            Budget.entries.forEach { budget ->
+                DateChip(stringResource(budget.labelRes), filters.budget == budget) { onChange(filters.copy(budget = budget)) }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            VdvoemTextButton(onClick = { expanded = !expanded }) {
+                val summary = listOfNotNull(
+                    filters.category?.let { stringResource(it.label) },
+                    filters.atHome?.let { stringResource(if (it) R.string.dates_home else R.string.dates_out) }
+                ).joinToString(" · ")
+                Text(when {
+                    expanded -> stringResource(R.string.dates_hide_filters)
+                    summary.isNotEmpty() -> summary
+                    else -> stringResource(R.string.dates_more_filters)
+                })
+            }
+            if (filters != DateFilters()) {
+                VdvoemTextButton(onClick = { onChange(DateFilters()) }) { Text(stringResource(R.string.dates_reset)) }
+            }
+        }
+        if (expanded) {
+            DateOptions(filters.category, filters.atHome, allowAny = true,
+                onCategory = { onChange(filters.copy(category = it)) },
+                onHome = { onChange(filters.copy(atHome = it)) })
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DateOptions(
+    category: DateCategory?, atHome: Boolean?, allowAny: Boolean,
+    onCategory: (DateCategory?) -> Unit, onHome: (Boolean?) -> Unit
+) {
+    Text(stringResource(R.string.dates_category), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+        if (allowAny) DateChip(stringResource(R.string.dates_budget_all), category == null) { onCategory(null) }
+        DateCategory.entries.forEach { value ->
+            DateChip(stringResource(value.label), category == value) { onCategory(value) }
+        }
+    }
+    Text(stringResource(R.string.dates_where), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+        if (allowAny) DateChip(stringResource(R.string.dates_anywhere), atHome == null) { onHome(null) }
+        DateChip(stringResource(R.string.dates_home), atHome == true) { onHome(true) }
+        DateChip(stringResource(R.string.dates_out), atHome == false) { onHome(false) }
+    }
+}
+
+@Composable
+private fun DateChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    VdvoemFilterChip(
+        selected = selected, onClick = onClick, label = { Text(label) },
+        modifier = Modifier.heightIn(min = VdvoemSizes.touchTarget.coerceAtLeast(VdvoemSizes.minimumTouchTarget))
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DateCard(
+    idea: DateOption, state: DatesUiState, onAction: (DatesAction) -> Unit,
+    onRemove: (SharedDate) -> Unit, highlighted: Boolean = false
+) {
+    val title = when (idea) {
+        is DateIdea -> stringResource(idea.titleRes)
+        is SharedDate -> idea.details.title
+    }
+    val description = when (idea) {
+        is DateIdea -> stringResource(idea.textRes)
+        is SharedDate -> idea.details.description
+    }
+    val favorite = idea.id in state.favorites
+    val scheme = MaterialTheme.colorScheme
+    VdvoemCard(containerColor = if (highlighted) scheme.primaryContainer else scheme.surfaceContainerLow) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+            if (idea is DateIdea) {
+                Text(idea.emoji, style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { })
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics {
+                heading()
+                if (highlighted) liveRegion = LiveRegionMode.Polite
+            })
+            VdvoemFilledTonalIconButton(onClick = { onAction(DatesAction.Favorite(idea)) }, enabled = state.canWrite) {
                 Icon(
-                    imageVector = Icons.Filled.Favorite,
-                    contentDescription = null,
-                    modifier = Modifier.width(VdvoemSizes.iconMd)
+                    if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    stringResource(if (favorite) R.string.dates_unfavorite else R.string.dates_favorite, title)
                 )
-                Spacer(Modifier.width(VdvoemSpacing.sm))
-                Text(text = stringResource(R.string.dates_show_idea))
             }
         }
-
-        item(key = "picked") {
-            val idea = state.randomIdea
-            if (idea == null) {
-                PromptCard()
-            } else {
-                IdeaHighlightCard(idea = idea, modifier = Modifier.padding(top = VdvoemSpacing.sm))
+        if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(
+            modifier = Modifier.padding(top = VdvoemSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)
+        ) {
+            val cost = (idea as? SharedDate)?.details?.costRub
+            InfoPill(if (cost != null) stringResource(R.string.dates_cost_value, cost) else stringResource(idea.budget.labelRes))
+            InfoPill(stringResource(idea.category.label))
+            if (idea is SharedDate) {
+                InfoPill(stringResource(if (idea.mine) R.string.dates_by_me else R.string.dates_by_partner))
             }
         }
-
-        item(key = "list-header") {
-            SectionHeader(
-                title = stringResource(R.string.dates_all_ideas, state.ideas.size),
-                modifier = Modifier.padding(top = VdvoemSpacing.lg, bottom = VdvoemSpacing.xxs)
-            )
-        }
-
-        items(state.ideas, key = { it.id }) { idea ->
-            IdeaCard(idea = idea)
-        }
-    }
-}
-
-@Composable
-private fun PromptCard() {
-    VdvoemCard(
-        modifier = Modifier.padding(top = VdvoemSpacing.sm),
-        containerColor = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "💡",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-            Spacer(Modifier.width(VdvoemSpacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.dates_prompt_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(VdvoemSpacing.xxs))
-                Text(
-                    text = stringResource(R.string.dates_prompt_text),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+        if (idea is SharedDate) {
+            var expanded by rememberSaveable(idea.id) { mutableStateOf(false) }
+            VdvoemTextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.dates_less else R.string.dates_details))
+            }
+            if (expanded) {
+                val detail = idea.details
+                Text(listOfNotNull(
+                    stringResource(if (idea.atHome) R.string.dates_home else R.string.dates_out),
+                    detail.place.takeIf { it.isNotEmpty() },
+                    detail.durationMinutes?.let { stringResource(R.string.dates_duration_value, it) }
+                ).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                if (detail.note.isNotEmpty()) {
+                    Text(stringResource(R.string.dates_note_value, detail.note), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (detail.link.isNotEmpty()) {
+                    val actions = rememberPlatformActions()
+                    VdvoemTextButton(onClick = { actions.openUrl(detail.link) }) { Text(detail.link) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                    VdvoemOutlinedButton(onClick = { onAction(DatesAction.Edit(idea)) }, enabled = state.canWrite) {
+                        Text(stringResource(R.string.dates_edit))
+                    }
+                    VdvoemTextButton(onClick = { onRemove(idea) }, enabled = state.canWrite) {
+                        Text(stringResource(R.string.dates_delete))
+                    }
+                }
             }
         }
     }
 }
 
-@Composable
-private fun IdeaHighlightCard(idea: DateIdea, modifier: Modifier = Modifier) {
-    VdvoemCard(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.primaryContainer
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = idea.emoji,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-            Spacer(Modifier.width(VdvoemSpacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(idea.titleRes),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(VdvoemSpacing.xs))
-                Text(
-                    text = stringResource(idea.textRes),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(VdvoemSpacing.md))
-                InfoPill(text = stringResource(idea.budget.labelRes))
-            }
-        }
-    }
-}
-
-@Composable
-private fun IdeaCard(idea: DateIdea) {
-    VdvoemCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = idea.emoji,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-            Spacer(Modifier.width(VdvoemSpacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(idea.titleRes),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(VdvoemSpacing.xxs))
-                Text(
-                    text = stringResource(idea.textRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(VdvoemSpacing.sm))
-                InfoPill(text = stringResource(idea.budget.labelRes))
-            }
-        }
-    }
-}
-
-@Preview(showBackground = true)
+@Preview(name = "Свидания", showBackground = true)
 @Preview(name = "Свидания — горизонтально", showBackground = true, widthDp = 740, heightDp = 360, locale = "ru")
 @Composable
 private fun DatesScreenPreview() {
-    VdvoemTheme {
-        DatesScreen(
-            state = DatesUiState(
-                budget = Budget.CHEAP,
-                randomIdea = DateIdeas.all.first { it.id == "picnic" },
-                shownCount = 1
-            ),
-            onSelectBudget = {},
-            onShowIdea = {}
-        )
+    VdvoemTheme(darkTheme = false) {
+        DatesScreen(DatesUiState(collection = DateCollection(PreferenceAccess("me"), emptyList(), emptyMap()), pickedId = "picnic"), {})
+    }
+}
+
+@Preview(name = "Общая идея", showBackground = true, locale = "en")
+@Composable
+private fun SharedDatePreview() {
+    val details = DateDetails(
+        stringResource(R.string.dates_idea_pottery_title), stringResource(R.string.dates_idea_pottery_text),
+        costRub = 2800, category = DateCategory.CREATIVE
+    )
+    val date = SharedDate("id", details, false, 1)
+    VdvoemTheme(darkTheme = true) {
+        val collection = DateCollection(PreferenceAccess("me"), listOf(date), mapOf(date.id to "mark"))
+        DateCard(date, DatesUiState(collection), {}, {})
     }
 }

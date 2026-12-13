@@ -56,7 +56,9 @@ val syncModule: Module = module {
             diaryReminderRepository = get(),
             statusHolder = get(),
             pokeReceiver = { pokes -> get<IncomingPokeHandler>().onIncoming(pokes) },
-            preferencesRepository = get()
+            quizReceiver = get(),
+            preferencesRepository = get(),
+            entries = get()
         )
     }
 
@@ -78,7 +80,8 @@ val syncModule: Module = module {
             diaryRepository = get(),
             diaryReminderRepository = get(),
             statusHolder = get(),
-            preferencesRepository = get()
+            preferencesRepository = get(),
+            entries = get()
         )
     }
 

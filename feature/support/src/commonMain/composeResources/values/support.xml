@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">Как меня поддержать</string>
+    <string name="support_short">Поддержка</string>
+    <string name="support_description">Расскажите друг другу, какие слова и поступки помогают в трудные минуты. Каждый может менять только свою памятку.</string>
+    <string name="support_mine">Моя памятка</string>
+    <string name="support_partner">Памятка партнёра</string>
+    <string name="support_start_title">Что помогает, когда непросто?</string>
+    <string name="support_start_hint">Иногда хочется объятий, а иногда — тишины. Запиши, что помогает тебе. После синхронизации памятку увидите вы оба.</string>
+    <string name="support_start">Выбрать ситуацию</string>
+    <string name="support_start_offline">Запиши, что помогает тебе в трудные минуты. После подключения пары и синхронизации памятку увидите вы оба.</string>
+    <string name="support_partner_empty">Здесь будет памятка партнёра</string>
+    <string name="support_partner_pending">Когда партнёр сохранит памятку, она появится здесь после синхронизации.</string>
+    <string name="support_partner_connect">Подключите пару, чтобы видеть памятки друг друга.</string>
+    <string name="support_back_to_mine">К моей памятке</string>
+    <string name="support_read_only">Только для чтения</string>
+
+    <string name="support_moments">Когда мне непросто</string>
+    <string name="support_needs">Что для меня важно</string>
+    <string name="support_situations">Другие ситуации</string>
+    <string name="support_sad">Когда мне грустно</string>
+    <string name="support_sad_hint">«Сядь рядом и обними меня. Можно просто помолчать».</string>
+    <string name="support_angry">Когда я злюсь</string>
+    <string name="support_angry_hint">«Дай мне немного остыть. Давай вернёмся к разговору после прогулки».</string>
+    <string name="support_tired">Когда я чувствую усталость</string>
+    <string name="support_tired_hint">«Мне очень поможет, если сегодня ты возьмёшь на себя ужин».</string>
+    <string name="support_worried">Когда я переживаю</string>
+    <string name="support_worried_hint">«Сначала выслушай меня, а потом спроси, нужен ли мне совет».</string>
+    <string name="support_anxious">Когда мне тревожно</string>
+    <string name="support_anxious_hint">«Возьми меня за руку и напомни, что не нужно решать всё сразу».</string>
+    <string name="support_alone">Когда я хочу побыть наедине с собой</string>
+    <string name="support_alone_hint">«Мне нужен час тишины. Я подойду, когда захочется поговорить».</string>
+    <string name="support_calm">Что меня успокаивает</string>
+    <string name="support_calm_hint">«Мне помогает тёплый чай и короткая прогулка вдвоём».</string>
+    <string name="support_words">Какие слова мне приятно слышать</string>
+    <string name="support_words_hint">«Я рядом. Я верю тебе. Мы разберёмся вместе».</string>
+    <string name="support_avoid">Чего лучше не делать</string>
+    <string name="support_avoid_hint">«Пожалуйста, не сравнивай мои переживания с чужими».</string>
+    <string name="support_wishes">Дополнительные пожелания</string>
+    <string name="support_wishes_hint">«Если не знаешь, как помочь, спроси меня об этом прямо».</string>
+
+    <string name="support_choose">О чём хочется рассказать?</string>
+    <string name="support_optional">Заполни только то, чем хочется поделиться. Можно начать с одной фразы.</string>
+    <string name="support_add">Добавить ситуацию</string>
+    <string name="support_custom">Своя ситуация</string>
+    <string name="support_custom_label">Ситуация</string>
+    <string name="support_custom_hint">«Перед важной встречей мне приятно получить от тебя короткое сообщение».</string>
+    <string name="support_answer">Мой ответ</string>
+    <string name="support_edit">Изменить ответ</string>
+    <string name="support_save">Сохранить</string>
+    <string name="support_saving">Сохраняем…</string>
+    <string name="support_cancel">Отмена</string>
+    <string name="support_remove">Удалить ответ</string>
+    <string name="support_remove_title">Удалить этот ответ?</string>
+    <string name="support_remove_body">Остальные ответы останутся в памятке.</string>
+    <string name="support_last_body">Это последний ответ. Вместе с ним удалится вся памятка.</string>
+    <string name="support_remove_action">Удалить</string>
+    <string name="support_clear">Очистить памятку</string>
+    <string name="support_clear_title">Очистить всю памятку?</string>
+    <string name="support_clear_body">Все ответы и свои ситуации удалятся. Если партнёр видит памятку, она исчезнет у него после синхронизации. Вернуть ответы не получится.</string>
+    <string name="support_clear_action">Очистить</string>
+
+    <string name="support_private">Только для меня</string>
+    <string name="support_shared">Для двоих</string>
+    <string name="support_shared_hint">После синхронизации памятку видите вы оба. Изменять и удалять её можешь только ты.</string>
+    <string name="support_future_hint">После подключения пары и синхронизации памятку увидите вы оба.</string>
+    <string name="support_legacy_hint">Сейчас памятку видишь только ты. Если сохранишь её даже без правок, после синхронизации вы оба увидите все ответы.</string>
+    <string name="support_legacy_future">Сейчас памятку видишь только ты. Если сохранишь её даже без правок, вы оба увидите все ответы после подключения пары и синхронизации.</string>
+    <string name="support_save_both">Сохранить для двоих</string>
+    <string name="support_load_error">Не удалось открыть памятки</string>
+    <string name="support_retry_hint">Попробуй загрузить их ещё раз.</string>
+    <string name="support_retry">Повторить</string>
+    <string name="support_save_error">Не удалось сохранить изменения. Попробуй ещё раз.</string>
+    <string name="support_too_long">В памятке не хватает места. Сократи ответ и попробуй сохранить ещё раз.</string>
+</resources>

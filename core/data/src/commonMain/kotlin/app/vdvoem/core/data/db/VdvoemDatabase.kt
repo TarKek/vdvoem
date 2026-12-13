@@ -25,9 +25,10 @@ import androidx.sqlite.execSQL
         CycleForecastSettingsEntity::class,
         DiaryEntryEntity::class,
         DiaryReminderEntity::class,
-        PartnerPreferencesEntity::class
+        PartnerPreferencesEntity::class,
+        PairEntryEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 @ConstructedBy(VdvoemDatabaseConstructor::class)
@@ -48,6 +49,7 @@ abstract class VdvoemDatabase : RoomDatabase() {
     abstract fun diaryDao(): DiaryDao
     abstract fun diaryReminderDao(): DiaryReminderDao
     abstract fun partnerPreferencesDao(): PartnerPreferencesDao
+    abstract fun pairEntryDao(): PairEntryDao
 
     companion object {
         const val NAME = "vdvoem.db"
@@ -387,6 +389,24 @@ abstract class VdvoemDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `dislikedTreats` TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `dislikedFlowers` TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `dislikedFragrances` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SQLiteConnection) {
+                db.execSQL("ALTER TABLE `wishes` ADD COLUMN `experience` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `wishes` ADD COLUMN `steps` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pair_entries` (
+                        `id` TEXT NOT NULL PRIMARY KEY, `kind` TEXT NOT NULL, `payload` TEXT NOT NULL,
+                        `ownerDeviceId` TEXT NOT NULL, `pairId` TEXT NOT NULL, `parentId` TEXT NOT NULL,
+                        `shared` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `version` INTEGER NOT NULL,
+                        `deletedAt` INTEGER, `pending` INTEGER NOT NULL, `attached` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pair_entries_kind_pairId` ON `pair_entries` (`kind`, `pairId`)")
             }
         }
     }

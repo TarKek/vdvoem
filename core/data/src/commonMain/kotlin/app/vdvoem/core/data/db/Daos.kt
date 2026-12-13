@@ -186,7 +186,7 @@ interface WishDao : PairOwnerDao {
         upsert(wish.copy(pairId = normalizeLocalPairId(wish.pairId)))
     }
 
-    @Query("UPDATE wishes SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE wishes SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1), experience = '', steps = '[]' WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 

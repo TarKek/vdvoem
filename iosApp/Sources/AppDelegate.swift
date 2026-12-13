@@ -1,9 +1,10 @@
 import UIKit
+import UserNotifications
 import VdvoemApp
 import WidgetKit
 
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var window: UIWindow?
     private var widgetSnapshotObserver: NSObjectProtocol?
 
@@ -11,6 +12,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
         // Install before MainViewController starts the shared repository collector.
         widgetSnapshotObserver = NotificationCenter.default.addObserver(
             forName: Notification.Name("app.vdvoem.widget.snapshotDidChange"),
@@ -24,6 +26,14 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         self.window = window
         window.makeKeyAndVisible()
         return true
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler(notification.request.identifier.hasPrefix("quiz_") ? [.banner, .sound] : [])
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {

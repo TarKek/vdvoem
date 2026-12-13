@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mood_module_title">Настроение дня</string>
+    <string name="mood_short_title">Настроение</string>
+    <string name="mood_module_description">Отмечайте настроение одним касанием. Вы оба видите настроение и комментарии друг друга.</string>
+    <string name="mood_today">Как настроение?</string>
+    <string name="mood_very_low">Очень тяжело</string>
+    <string name="mood_low">Грустно</string>
+    <string name="mood_neutral">Нормально</string>
+    <string name="mood_good">Хорошо</string>
+    <string name="mood_great">Отлично</string>
+    <string name="mood_partner">Партнёр · %1$s</string>
+    <string name="mood_own">Я · %1$s</string>
+    <string name="mood_history">История</string>
+    <string name="mood_history_empty">Здесь будут прошлые дни. Сегодняшняя отметка останется наверху до полуночи.</string>
+    <string name="mood_open">Открыть настроение дня</string>
+    <string name="mood_details">Изменить отметку</string>
+    <string name="mood_edit">Изменить отметку за %1$s</string>
+    <string name="mood_comment">Комментарий</string>
+    <string name="mood_counter">%1$d из %2$d</string>
+    <string name="mood_too_long">Сократите комментарий до %1$d символов</string>
+    <string name="mood_private">Только мне</string>
+    <string name="mood_shared">Для двоих</string>
+    <string name="mood_queued">Для двоих после подключения</string>
+    <string name="mood_share_hint">Настроение и комментарий видны вам обоим.</string>
+    <string name="mood_future_hint">Когда вы подключите пару, настроение и комментарий будут видны вам обоим.</string>
+    <string name="mood_legacy_hint">Сейчас отметку видите только вы. Если нажать «Сохранить» даже без правок, настроение и комментарий станут видны вам обоим.</string>
+    <string name="mood_legacy_future_hint">Сейчас отметку видите только вы. Если нажать «Сохранить» даже без правок, после подключения пары настроение и комментарий будут видны вам обоим.</string>
+    <string name="mood_save">Сохранить</string>
+    <string name="mood_cancel">Отмена</string>
+    <string name="mood_delete">Удалить</string>
+    <string name="mood_confirm_title">Удалить отметку?</string>
+    <string name="mood_confirm_message">Настроение и комментарий за %1$s будут удалены. Вернуть их не получится.</string>
+    <string name="mood_retry">Повторить</string>
+    <string name="mood_load_error">Не удалось загрузить отметки</string>
+    <string name="mood_write_error">Изменения не сохранились. Попробуйте ещё раз.</string>
+</resources>

@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dates_module_title">Date ideas</string>
-    <string name="dates_module_description">A hand-picked list for two — with a budget filter and a random pick</string>
+    <string name="dates_module_description">Shared ideas, a curated collection and random picks by budget and interest</string>
     <string name="dates_title">Date ideas</string>
-    <string name="dates_subtitle">Pick a budget and let chance decide — or browse the list yourself.</string>
+    <string name="dates_subtitle">Add ideas together or browse the collection. Only you can see your favorites.</string>
     <string name="dates_budget_all">All</string>
-    <string name="dates_budget_home">At home</string>
+    <string name="dates_budget_home">Free or at home</string>
     <string name="dates_budget_cheap">Up to 1500 ₽</string>
     <string name="dates_budget_medium">Up to 5000 ₽</string>
     <string name="dates_budget_splurge">No limit</string>
     <string name="dates_show_idea">Show an idea</string>
     <string name="dates_prompt_title">Ready?</string>
     <string name="dates_prompt_text">Tap “Show an idea” and get one date to choose from.</string>
-    <string name="dates_all_ideas">All ideas · %1$d</string>
+    <string name="dates_all_ideas">Ideas · %1$d</string>
 
     <string name="dates_idea_home_cinema_title">Movie night at home</string>
     <string name="dates_idea_home_cinema_text">A blanket, popcorn and that film you keep postponing. Phones go to another room.</string>

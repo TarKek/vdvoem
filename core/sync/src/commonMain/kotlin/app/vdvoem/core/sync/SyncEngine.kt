@@ -22,6 +22,7 @@ import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.repository.PartnerPreferencesRepository
 import app.vdvoem.core.domain.repository.PokeRepository
+import app.vdvoem.core.domain.repository.PublishedEntry
 import app.vdvoem.core.domain.repository.QuizScoreRepository
 import app.vdvoem.core.domain.repository.TaskRepository
 import app.vdvoem.core.domain.repository.WishRepository
@@ -66,7 +67,9 @@ class SyncEngine(
     private val statusHolder: SyncStatusHolder,
     /** Колбэк «пришло новое сердечко от партнёра»: уведомление рисует слой приложения. */
     private val pokeReceiver: suspend (List<Poke>) -> Unit = {},
-    private val preferencesRepository: PartnerPreferencesRepository? = null
+    private val preferencesRepository: PartnerPreferencesRepository? = null,
+    private val entries: app.vdvoem.core.domain.repository.PairEntryExchange? = null,
+    private val quizReceiver: IncomingQuizHandler = IncomingQuizHandler { }
 ) {
 
     private val mutex = Mutex()
@@ -160,6 +163,7 @@ class SyncEngine(
         if (!settingsStore.pendingPreferenceDetach()) return
         settingsStore.clearCredentials()
         preferencesRepository?.detachPartner()
+        entries?.detach()
         settingsStore.finishPreferenceDetach()
     }
 
@@ -239,7 +243,9 @@ class SyncEngine(
             applied += applyDiaryEntries(remote.diaryEntries, pairId)
             applied += applyDiaryReminders(remote.diaryReminders, pairId)
             applied += applyPreferences(remote.partnerPreferences, settings)
-            settingsStore.markPushed(pairId, remote.copy(partnerPreferences = emptyList()))
+            applied += applyEntries(remote.pairEntries, settings)
+            settingsStore.markPushed(pairId, remote.copy(partnerPreferences = emptyList(),
+                wishes = confirmedWishes(remote.wishes)))
             val outgoing = collectLocalChanges(pairId)
 
             var responseServerTime = 0L
@@ -250,7 +256,13 @@ class SyncEngine(
                 responseServerTime = response.serverTime
                 // Старый сервер может проигнорировать новый ключ: подтверждаем карточку
                 // только по фактически возвращённой сервером версии.
-                settingsStore.markPushed(pairId, outgoing.copy(partnerPreferences = emptyList()))
+                val returnedWishes = (remote.wishes + response.wishes).associateBy { it.id }
+                settingsStore.markPushed(pairId, outgoing.copy(partnerPreferences = emptyList(),
+                    wishes = outgoing.wishes.filter { sent ->
+                        val stored = returnedWishes[sent.id]
+                        !sent.hasDetails() || (stored?.experience == sent.experience && stored?.steps == sent.steps &&
+                            stored?.updatedAt == sent.updatedAt)
+                    }))
                 pulled += response.size
                 applied += applyPair(response.pair)
                 applied += applyEvents(response.events, pairId)
@@ -269,11 +281,22 @@ class SyncEngine(
                 applied += applyDiaryEntries(response.diaryEntries, pairId)
                 applied += applyDiaryReminders(response.diaryReminders, pairId)
                 applied += applyPreferences(response.partnerPreferences, settings)
+                applied += applyEntries(response.pairEntries, settings)
 
                 // Каждая запись подтверждается отдельно в markPushed: глобальный
                 // timestamp больше не может навсегда скрыть офлайн-правку.
             }
 
+            // Не продвигаем общий курсор по ответам отдельных пакетов. Следующий pull
+            // должен получить также параллельные изменения старых типов сущностей.
+            val pending = entries?.pending(settings.preferenceAccess()).orEmpty()
+            for (batch in pending.entryBatches()) {
+                ensureCurrentPair(settings)
+                val reply = api.push(ChangesDto(pairEntries = batch), settings)
+                ensureCurrentPair(settings)
+                applied += applyEntries(reply.pairEntries, settings)
+                pulled += reply.pairEntries.size
+            }
             val serverTime = maxOf(remote.serverTime, responseServerTime)
                 .takeIf { it > 0L } ?: settings.lastServerTime
             settingsStore.setLastServerTime(serverTime)
@@ -336,8 +359,14 @@ class SyncEngine(
         var applied = 0
         remote.forEach { dto ->
             val local = localById[dto.id]
-            if (shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
-                wishRepository.upsert(dto.toDomain(fallbackPairId = pairId))
+            // Пустой tombstone при отзыве видимости важнее офлайн-правки партнёра.
+            val revoked = dto.deletedAt != null && dto.title.isEmpty() && local?.deletedAt == null
+            if (revoked || shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
+                val wish = dto.toDomain(fallbackPairId = pairId)
+                wishRepository.upsert(wish.copy(
+                    experience = if (dto.experience == null && dto.deletedAt == null) local?.experience else wish.experience,
+                    steps = if (dto.steps == null && dto.deletedAt == null) local?.steps.orEmpty() else wish.steps
+                ))
                 applied++
             }
         }
@@ -367,7 +396,21 @@ class SyncEngine(
         return true
     }
 
-    /** Применяет результаты тестов партнёра; возвращает число новых записей. */
+    /** Только первый приём старта после записи в Room вызывает уведомление. */
+    private suspend fun applyEntries(remote: List<PublishedEntry>, settings: SyncSettings): Int {
+        val merged = entries?.merge(remote, settings.preferenceAccess()) ?: return 0
+        for (start in merged.newQuizStarts) {
+            try {
+                quizReceiver.onStarted(start)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Уведомление не должно прерывать синхронизацию. Старт уже виден в списке тестов.
+            }
+        }
+        return merged.applied
+    }
+
     private suspend fun applyQuizScores(remote: List<QuizScoreDto>, pairId: String): Int {
         if (remote.isEmpty()) return 0
         val localById = quizScoreRepository.observe().first().associateBy { it.id }
@@ -500,6 +543,16 @@ class SyncEngine(
         }
         settingsStore.markPushed(settings.pairId, ChangesDto(partnerPreferences = confirmed))
         return returned.size
+    }
+
+    private fun WishDto.hasDetails() = !experience.isNullOrBlank() || !steps.isNullOrBlank() && steps != "[]"
+
+    private suspend fun confirmedWishes(remote: List<WishDto>): List<WishDto> {
+        if (remote.none { it.experience == null || it.steps == null }) return remote
+        val cached = wishRepository.observeWishesIncludingDeleted().first().associateBy { it.id }
+        return remote.filter { dto ->
+            dto.deletedAt != null || (dto.experience != null && dto.steps != null) || cached[dto.id]?.toDto()?.hasDetails() != true
+        }
     }
 
     // --- сбор локальных изменений ---

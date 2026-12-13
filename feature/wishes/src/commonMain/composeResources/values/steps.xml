@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steps_title">Шаги к желанию</string>
+    <string name="steps_progress">Шаги · выполнено %1$d из %2$d</string>
+    <string name="steps_hint">Отметьте все шаги и сохраните изменения, чтобы завершить желание.</string>
+    <string name="steps_complete">Все шаги выполнены. После сохранения желание будет отмечено как исполненное.</string>
+    <string name="steps_add">Добавить шаг</string>
+    <string name="steps_edit">Изменить шаг</string>
+    <string name="steps_actions">Действия с шагом «%1$s»</string>
+    <string name="steps_up">Переместить выше</string>
+    <string name="steps_down">Переместить ниже</string>
+    <string name="steps_delete_title">Удалить шаг?</string>
+    <string name="steps_required">Введите название шага</string>
+    <string name="steps_assignee">Кто отвечает за шаг?</string>
+    <string name="steps_both">Оба</string>
+    <string name="steps_author">Автор желания</string>
+    <string name="steps_partner">Партнёр автора</string>
+    <string name="steps_due">До %1$s</string>
+    <string name="steps_set_due">Указать срок</string>
+    <string name="steps_clear_due">Убрать срок</string>
+</resources>

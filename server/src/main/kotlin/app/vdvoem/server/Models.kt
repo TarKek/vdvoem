@@ -38,7 +38,9 @@ data class WishDto(
     val url: String = "",
     val surprise: Boolean = false,
     /** Устройство автора: сюрпризы партнёра на клиенте скрываются. */
-    @SerialName("ownerDeviceId") val ownerDeviceId: String = ""
+    @SerialName("ownerDeviceId") val ownerDeviceId: String = "",
+    val experience: String? = null,
+    val steps: String? = null
 )
 
 @Serializable
@@ -82,7 +84,8 @@ data class ChangesDto(
     @SerialName("diaryEntries") val diaryEntries: List<DiaryDto> = emptyList(),
     /** Общие напоминания дневника; приватные живут только на устройстве. */
     @SerialName("diaryReminders") val diaryReminders: List<DiaryReminderDto> = emptyList(),
-    @SerialName("partnerPreferences") val partnerPreferences: List<PartnerPreferencesDto> = emptyList()
+    @SerialName("partnerPreferences") val partnerPreferences: List<PartnerPreferencesDto> = emptyList(),
+    val pairEntries: List<PublishedEntry> = emptyList()
 )
 
 /** Карточка предпочтений: оба участника читают, изменяет только устройство владельца. */

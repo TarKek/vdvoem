@@ -138,10 +138,11 @@ class InstalledLegacyDatabaseTest {
                 val columns = connection.usePrepared("PRAGMA table_info(`$table`)") { statement ->
                     buildList { while (statement.step()) add(statement.getText(1)) }
                 }
-                assertEquals("All installed $table columns must survive", snapshot.columns, columns)
-                connection.usePrepared(quotedRowsSql(table, columns)) { statement ->
+                val added = if (table == "wishes") listOf("experience", "steps") else emptyList()
+                assertEquals("All installed $table columns must survive", snapshot.columns + added, columns)
+                connection.usePrepared(quotedRowsSql(table, snapshot.columns)) { statement ->
                     val rows = buildList {
-                        while (statement.step()) add(columns.indices.map { statement.getText(it) })
+                        while (statement.step()) add(snapshot.columns.indices.map { statement.getText(it) })
                     }
                     // Never include arbitrary installed row contents in instrumentation failures.
                     assertTrue("All installed $table rows must match the frozen baseline", snapshot.rows == rows)

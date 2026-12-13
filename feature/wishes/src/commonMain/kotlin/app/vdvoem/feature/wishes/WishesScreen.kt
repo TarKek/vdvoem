@@ -67,6 +67,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import app.vdvoem.core.domain.model.Wish
 import app.vdvoem.core.domain.model.WishStatus
+import app.vdvoem.core.domain.model.WishExperience
+import app.vdvoem.core.domain.model.WishStep
+import app.vdvoem.feature.wishes.steps.*
+import app.vdvoem.feature.wishes.experience.*
 import app.vdvoem.core.ui.components.EmptyState
 import app.vdvoem.core.ui.components.VdvoemCard
 import app.vdvoem.core.ui.components.VdvoemButton as Button
@@ -94,7 +98,7 @@ fun WishesScreen(
     onSortChange: (WishSort) -> Unit,
     onQueryChange: (String) -> Unit,
     onResetQuery: () -> Unit,
-    onAddWish: (title: String, note: String, price: Long?, priority: Int, url: String, surprise: Boolean) -> Unit,
+    onAddWish: (String, String, Long?, Int, String, Boolean, WishExperience?, List<WishStep>) -> Unit,
     onUpdateWish: (
         id: String,
         title: String,
@@ -102,7 +106,9 @@ fun WishesScreen(
         price: Long?,
         priority: Int,
         url: String,
-        surprise: Boolean
+        surprise: Boolean,
+        experience: WishExperience?,
+        steps: List<WishStep>
     ) -> Unit,
     onSetStatus: (id: String, status: WishStatus) -> Unit,
     onDeleteWish: (id: String) -> Unit,
@@ -117,9 +123,11 @@ fun WishesScreen(
     val scope = rememberCoroutineScope()
     val giftAddedMessage = stringResource(R.string.wishes_gift_added)
 
-    val visible = remember(state.wishes, filter, sort, query) {
+    var onlyExperiences by rememberSaveable { mutableStateOf(false) }
+    val visible = remember(state.wishes, filter, sort, query, onlyExperiences) {
         val needle = query.trim()
         state.wishes
+            .filter { it.matchesExperienceFilter(onlyExperiences) }
             .filter { wish ->
                 when (filter) {
                     WishFilter.ALL -> true
@@ -131,7 +139,7 @@ fun WishesScreen(
             .filter { wish ->
                 needle.isEmpty() ||
                     wish.title.contains(needle, ignoreCase = true) ||
-                    wish.note.contains(needle, ignoreCase = true)
+                    wish.note.contains(needle, ignoreCase = true) || wish.experience.matchesExperienceQuery(needle)
             }
             .sortedWith(sort.comparator())
     }
@@ -177,6 +185,8 @@ fun WishesScreen(
             item(key = "filters") {
                 WishesControls(
                     filter = filter,
+                    onlyExperiences = onlyExperiences,
+                    onExperienceFilter = { onlyExperiences = it },
                     onFilterChange = onFilterChange,
                     sort = sort,
                     onSortChange = onSortChange
@@ -212,7 +222,7 @@ fun WishesScreen(
                         title = stringResource(R.string.wishes_filter_empty_title),
                         message = stringResource(R.string.wishes_filter_empty_message),
                         actionLabel = stringResource(R.string.wishes_filter_reset),
-                        onAction = { onFilterChange(WishFilter.ALL) }
+                        onAction = { onlyExperiences = false; onFilterChange(WishFilter.ALL) }
                     )
                 }
 
@@ -260,8 +270,8 @@ fun WishesScreen(
         WishDialog(
             wish = null,
             onDismiss = { showAddDialog = false },
-            onConfirm = { title, note, price, priority, url, surprise ->
-                onAddWish(title, note, price, priority, url, surprise)
+            onConfirm = { title, note, price, priority, url, surprise, experience, steps ->
+                onAddWish(title, note, price, priority, url, surprise, experience, steps)
                 showAddDialog = false
             },
             onDelete = null
@@ -272,8 +282,8 @@ fun WishesScreen(
         WishDialog(
             wish = wish,
             onDismiss = { editingWishId = null },
-            onConfirm = { title, note, price, priority, url, surprise ->
-                onUpdateWish(wish.id, title, note, price, priority, url, surprise)
+            onConfirm = { title, note, price, priority, url, surprise, experience, steps ->
+                onUpdateWish(wish.id, title, note, price, priority, url, surprise, experience, steps)
                 editingWishId = null
             },
             onDelete = {
@@ -348,7 +358,9 @@ private fun WishesControls(
     filter: WishFilter,
     onFilterChange: (WishFilter) -> Unit,
     sort: WishSort,
-    onSortChange: (WishSort) -> Unit
+    onSortChange: (WishSort) -> Unit,
+    onlyExperiences: Boolean = false,
+    onExperienceFilter: (Boolean) -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.xs)) {
         FlowRow(
@@ -374,6 +386,7 @@ private fun WishesControls(
                     }
                 )
             }
+            ExperienceFilterChip(onlyExperiences, onExperienceFilter)
         }
         SortMenuButton(sort = sort, onSortChange = onSortChange)
     }
@@ -502,6 +515,8 @@ private fun WishCard(
             }
         }
 
+        ExperienceCardDetails(wish.experience)
+        WishStepsCard(wish.steps)
         if (wish.url.isNotBlank()) {
             WishLink(url = wish.url)
         }
@@ -527,7 +542,7 @@ private fun WishCard(
                         )
                     }
                 }
-                TextButton(onClick = onMarkDone) {
+                if (wish.steps.canCompleteWish()) TextButton(onClick = onMarkDone) {
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
@@ -633,7 +648,7 @@ private fun priorityLabelRes(priority: Int): StringResource = when (priority) {
 private fun WishDialog(
     wish: Wish?,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, note: String, price: Long?, priority: Int, url: String, surprise: Boolean) -> Unit,
+    onConfirm: (String, String, Long?, Int, String, Boolean, WishExperience?, List<WishStep>) -> Unit,
     onDelete: (() -> Unit)?
 ) {
     val editing = wish != null
@@ -645,6 +660,8 @@ private fun WishDialog(
     var priority by rememberSaveable(wish?.id) { mutableStateOf(wish?.safePriority ?: Wish.PRIORITY_NORMAL) }
     var url by rememberSaveable(wish?.id) { mutableStateOf(wish?.url.orEmpty()) }
     var surprise by rememberSaveable(wish?.id) { mutableStateOf(wish?.surprise == true) }
+    var steps by rememberWishSteps(wish)
+    var experience by rememberExperienceDraft(wish)
     val canSave = title.isNotBlank()
 
     AlertDialog(
@@ -661,6 +678,7 @@ private fun WishDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
             ) {
+                ExperienceForm(experience, onChange = { experience = it })
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -699,6 +717,7 @@ private fun WishDialog(
                 )
                 PriorityPicker(priority = priority, onPriorityChange = { priority = it })
                 SurpriseSwitch(surprise = surprise, onSurpriseChange = { surprise = it })
+                WishStepsForm(steps, onStepsChange = { steps = it })
                 if (onDelete != null) {
                     Spacer(modifier = Modifier.size(VdvoemSpacing.xs))
                     OutlinedButton(
@@ -721,7 +740,7 @@ private fun WishDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(title, note, price.toLongOrNull(), priority, url, surprise) },
+                onClick = { onConfirm(title, note, price.toLongOrNull(), priority, url, surprise, experience.toExperience(), steps) },
                 enabled = canSave
             ) {
                 Text(stringResource(R.string.wishes_save))
@@ -901,8 +920,8 @@ private fun WishesScreenPreview() {
             onSortChange = {},
             onQueryChange = {},
             onResetQuery = {},
-            onAddWish = { _, _, _, _, _, _ -> },
-            onUpdateWish = { _, _, _, _, _, _, _ -> },
+            onAddWish = { _, _, _, _, _, _, _, _ -> },
+            onUpdateWish = { _, _, _, _, _, _, _, _, _ -> },
             onSetStatus = { _, _ -> },
             onDeleteWish = {},
             onMakeGift = {},
@@ -949,8 +968,8 @@ private fun WishesScreenEmptyPreview() {
             onSortChange = {},
             onQueryChange = {},
             onResetQuery = {},
-            onAddWish = { _, _, _, _, _, _ -> },
-            onUpdateWish = { _, _, _, _, _, _, _ -> },
+            onAddWish = { _, _, _, _, _, _, _, _ -> },
+            onUpdateWish = { _, _, _, _, _, _, _, _, _ -> },
             onSetStatus = { _, _ -> },
             onDeleteWish = {},
             onMakeGift = {},
@@ -996,7 +1015,7 @@ private fun WishDialogPreview() {
                 url = "https://example.com/headphones"
             ),
             onDismiss = {},
-            onConfirm = { _, _, _, _, _, _ -> },
+            onConfirm = { _, _, _, _, _, _, _, _ -> },
             onDelete = {}
         )
     }

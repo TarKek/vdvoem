@@ -50,9 +50,10 @@ ROOM_TABLES = {
     "diary_entries",
     "diary_reminders",
     "partner_preferences",
+    "pair_entries",
 }
 LEGACY_ROOM_VERSION = 13
-ROOM_VERSION = 17
+ROOM_VERSION = 18
 ROOM_NAME = "vdvoem.db"
 
 
@@ -164,7 +165,7 @@ def _resource_keys(path: Path) -> tuple[set[str], list[str]]:
     return keys, malformed
 
 
-def check_resource_formatting() -> Check:
+def check_resource_formatting(*, source_only: bool = False) -> Check:
     """Validate string escaping shared by Compose Resources and Android AAPT."""
     # StringResourcesUtils.kt only replaces %(\d+)\$[ds]. The XML converter's
     # handleSpecialCharacters resolves \uXXXX and does not treat formatted as
@@ -181,7 +182,7 @@ def check_resource_formatting() -> Check:
         for path in sorted(base.glob("**/src/commonMain/composeResources/values*/*.xml")):
             scanned_files += 1
             relative = str(path.relative_to(ROOT))
-            if publication_root.is_dir():
+            if not source_only and publication_root.is_dir():
                 published = publication_root / path.relative_to(ROOT)
                 publication_files_checked += 1
                 if not published.is_file():
@@ -424,6 +425,8 @@ def check_database_contract() -> Check:
             ],
         }
         expected_columns = {
+            "pair_entries": {"id", "kind", "payload", "pairId", "ownerDeviceId", "parentId", "shared", "version", "updatedAt", "deletedAt", "pending", "attached"},
+            "wishes": {"experience", "steps"},
             "pair": {"id", "pairId", "nameA", "nameB", "sinceMillis", "birthdayA", "birthdayB", "updatedAt", "deletedAt"},
             "events": {"id", "pairId", "title", "dateMillis", "annual", "updatedAt", "deletedAt"},
             "partner_preferences": {
@@ -453,8 +456,9 @@ def check_database_contract() -> Check:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, help="write the JSON report to this path")
+    parser.add_argument("--source-only", action="store_true", help="audit sources independently of a previous publication snapshot")
     args = parser.parse_args()
-    checks = [check_platform_imports(), check_architecture_dependencies(), check_copied_screens(), check_resource_parity(), check_resource_formatting(), check_database_contract()]
+    checks = [check_platform_imports(), check_architecture_dependencies(), check_copied_screens(), check_resource_parity(), check_resource_formatting(source_only=args.source_only), check_database_contract()]
     report = {
         "tool": "scripts/kmp/verify_common.py",
         "root": str(ROOT),

@@ -3,10 +3,17 @@
 package app.vdvoem
 
 import androidx.compose.ui.window.ComposeUIViewController
+import androidx.compose.runtime.LaunchedEffect
+import app.vdvoem.core.ui.platform.rememberPlatformActions
+import app.vdvoem.core.sync.SyncController
+import kotlinx.coroutines.flow.first
+import org.koin.compose.koinInject
 import app.vdvoem.core.data.platform.PlatformContext
 import app.vdvoem.core.data.platform.platformContext
 import app.vdvoem.core.domain.model.Poke
 import app.vdvoem.core.sync.IncomingPokeHandler
+import app.vdvoem.core.sync.IncomingQuizHandler
+import app.vdvoem.feature.quizzes.quizStartNotification
 import app.vdvoem.di.appKoinModule
 import app.vdvoem.feature.calendar.CalendarReminderObserver
 import app.vdvoem.widget.IosWidgetRefresher
@@ -27,6 +34,21 @@ private fun initializeKoin() {
         val iosPlatformModule = module {
             single<PlatformContext> { platformContext() }
             single<IncomingPokeHandler> { IosIncomingPokeHandler() }
+            single<IncomingQuizHandler> {
+                IncomingQuizHandler { start ->
+                    val text = quizStartNotification(start.payload) ?: return@IncomingQuizHandler
+                    val content = UNMutableNotificationContent().apply {
+                        setTitle(text.title)
+                        setBody(text.message)
+                        setSound(UNNotificationSound.defaultSound)
+                    }
+                    val request = UNNotificationRequest.requestWithIdentifier(
+                        identifier = "quiz_${start.id}", content = content, trigger = null
+                    )
+                    UNUserNotificationCenter.currentNotificationCenter()
+                        .addNotificationRequest(request, withCompletionHandler = null)
+                }
+            }
         }
         startKoin {
             modules(iosPlatformModule, appKoinModule)
@@ -70,6 +92,12 @@ private class IosIncomingPokeHandler : IncomingPokeHandler {
 fun MainViewController(): UIViewController {
     initializeKoin()
     return ComposeUIViewController {
+        val actions = rememberPlatformActions()
+        val sync = koinInject<SyncController>()
+        LaunchedEffect(sync) {
+            sync.settings.first { it.isConfigured && it.enabled }
+            actions.requestNotificationPermission()
+        }
         VdvoemApp()
     }
 }

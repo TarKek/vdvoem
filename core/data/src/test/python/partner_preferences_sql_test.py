@@ -75,6 +75,20 @@ class PartnerPreferencesSqlTest(unittest.TestCase):
             for (name,) in names if name not in excluding
         }
 
+    def test_v18_preserves_wishes_and_reopens_with_empty_extensions(self):
+        self.migrate(13, 17)
+        self.insert()
+        expected = self.snapshot()
+        self.assertTrue(expected['wishes'])
+        expected['wishes'] = [row + ('', '[]') for row in expected['wishes']]
+        expected['pair_entries'] = []
+        self.migrate(17, 18)
+        self.connection.commit()
+        self.connection.close()
+        self.connection = sqlite3.connect(self.path)
+        self.assertEqual(expected, self.snapshot())
+        self.assertEqual(('ok',), self.connection.execute('pragma integrity_check').fetchone())
+
     def insert(self, record_id="own", pair_id="pair-a", owner_id="owner", **fields):
         values = dict(
             id=record_id, pairId=pair_id, ownerDeviceId=owner_id,
@@ -147,7 +161,7 @@ class PartnerPreferencesSqlTest(unittest.TestCase):
         self.assertEqual([(name, "TEXT", 1, "''", 0) for name in DISLIKED_COLUMNS], [row[1:] for row in info[-3:]])
 
     def test_complete_chain_is_registered_and_executable(self):
-        self.assertEqual([(i, i + 1) for i in range(1, 17)], [(a, b) for a, b, _ in self.migrations])
+        self.assertEqual([(i, i + 1) for i in range(1, 18)], [(a, b) for a, b, _ in self.migrations])
         registered = re.findall(r"VdvoemDatabase\.MIGRATION_(\d+)_(\d+)", FACTORY.read_text(encoding="utf-8"))
         self.assertEqual([(str(a), str(b)) for a, b, _ in self.migrations], registered)
         contract = audit.check_database_contract()

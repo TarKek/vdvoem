@@ -5,6 +5,28 @@
 
     <string name="quizzes_hero_title">Quizzes about your couple</string>
     <string name="quizzes_hero_text">Answer one at a time — the result stays on your phone.</string>
+    <string name="quizzes_pair_intro">Your partner will get a notification when you start a quiz. Each of you can answer on your own phone at your own pace. Progress is saved automatically. You can compare answers once you both finish.</string>
+    <string name="quizzes_started_notification">Your partner started the “%1$s” quiz</string>
+    <string name="quizzes_previous_result">Compare previous answers</string>
+    <string name="quizzes_loading">Loading quizzes…</string>
+    <string name="quizzes_start">Start quiz</string>
+    <string name="quizzes_partner_started">Your partner has started · Start quiz</string>
+    <string name="quizzes_continue">Continue quiz</string>
+    <string name="quizzes_waiting">Waiting for your partner</string>
+    <string name="quizzes_waiting_text">Your answers are saved. Once your partner finishes, open this quiz to compare answers.</string>
+    <string name="quizzes_compare">Compare answers</string>
+    <string name="quizzes_finish_pair">Finish</string>
+    <string name="quizzes_saving">Saving…</string>
+    <string name="quizzes_save_failed">Could not save your progress.</string>
+    <string name="quizzes_repeat_action">Try again</string>
+    <string name="quizzes_matches">You matched on %1$d of %2$d questions</string>
+    <string name="quizzes_you">You: %1$s</string>
+    <string name="quizzes_partner">Your partner: %1$s</string>
+    <string name="quizzes_pair_explainer">Each percentage shows how many of the available points that person earned.</string>
+    <string name="quizzes_your_meaning">What your result means</string>
+    <string name="quizzes_same">Question %1$d · Same answer</string>
+    <string name="quizzes_different">Question %1$d · Different answers</string>
+    <string name="quizzes_share_personal" formatted="false">I scored %2$d% on the “%1$s” quiz in the Вдвоём app</string>
     <string name="quizzes_section_list">Pick a quiz</string>
 
     <string name="quizzes_quiz_meta">%1$s · ~%2$s</string>
@@ -18,7 +40,7 @@
     <string name="quizzes_action_share">Share</string>
 
     <string name="quizzes_question_progress">Question %1$d of %2$d</string>
-    <string name="quizzes_question_hint">Pick one answer — it will light up.</string>
+    <string name="quizzes_question_hint">Choose one answer.</string>
 
     <string name="quizzes_best_and_last" formatted="false">Best: %1$d% · last on %2$s</string>
     <string name="quizzes_not_passed">Not taken yet</string>

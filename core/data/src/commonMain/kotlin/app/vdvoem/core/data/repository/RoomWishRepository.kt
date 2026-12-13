@@ -6,6 +6,8 @@ import app.vdvoem.core.data.db.WishEntity
 import app.vdvoem.core.domain.platform.currentTimeMillis
 import app.vdvoem.core.domain.model.Wish
 import app.vdvoem.core.domain.model.WishStatus
+import app.vdvoem.core.domain.model.WishExperienceCodec
+import app.vdvoem.core.domain.model.WishStepsCodec
 import app.vdvoem.core.domain.repository.WishRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,7 +45,9 @@ private fun WishEntity.toDomain() = Wish(
     url = url,
     surprise = surprise,
     ownerDeviceId = ownerDeviceId,
-    deletedAt = deletedAt
+    deletedAt = deletedAt,
+    experience = WishExperienceCodec.decode(experience),
+    steps = WishStepsCodec.decode(steps)
 )
 
 private fun Wish.toEntity() = WishEntity(
@@ -58,5 +62,7 @@ private fun Wish.toEntity() = WishEntity(
     priority = priority,
     url = url,
     surprise = surprise,
-    ownerDeviceId = ownerDeviceId
+    ownerDeviceId = ownerDeviceId,
+    experience = WishExperienceCodec.encode(experience).orEmpty(),
+    steps = WishStepsCodec.encode(steps)
 )

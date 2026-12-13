@@ -26,7 +26,7 @@ class DatesModule : AppModule {
         category = ModuleCategory.FUN,
         order = 65,
         defaultEnabled = true,
-        scope = ModuleScope.LOCAL
+        scope = ModuleScope.SHARED
     )
 
     override val route = "dates"
@@ -38,8 +38,7 @@ class DatesModule : AppModule {
         val state by viewModel.state.collectAsStateWithLifecycle()
         DatesScreen(
             state = state,
-            onSelectBudget = viewModel::selectBudget,
-            onShowIdea = viewModel::showIdea,
+            onAction = viewModel::onAction,
             modifier = modifier
         )
     }
@@ -47,5 +46,5 @@ class DatesModule : AppModule {
 
 val datesFeatureModule: Module = module {
     single { DatesModule() }
-    viewModel { DatesViewModel() }
+    viewModel { DatesViewModel(get()) }
 }

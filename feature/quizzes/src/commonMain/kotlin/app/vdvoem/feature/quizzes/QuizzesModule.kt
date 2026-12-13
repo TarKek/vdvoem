@@ -38,6 +38,7 @@ class QuizzesModule : AppModule {
         QuizzesScreen(
             state = state,
             onStart = viewModel::start,
+            onPrevious = viewModel::previous,
             onSelectOption = viewModel::selectOption,
             onBack = viewModel::back,
             onNext = viewModel::next,
@@ -51,5 +52,6 @@ class QuizzesModule : AppModule {
 val quizzesFeatureModule: Module = module {
     single { QuizResultStore(context = get<PlatformContext>()) }
     single { QuizzesModule() }
-    viewModel { QuizzesViewModel(resultsStore = get(), scoreRepository = get()) }
+    viewModel { app.vdvoem.feature.quizzes.guess.GuessViewModel(get()) }
+    viewModel { QuizzesViewModel(resultsStore = get(), scoreRepository = get(), entries = get()) }
 }
