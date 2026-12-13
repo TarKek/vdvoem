@@ -3,7 +3,8 @@ package app.vdvoem.server
 import java.sql.Connection
 import javax.sql.DataSource
 
-data class SyncDevice(val pairId: String, val deviceId: String)
+data class SyncDevice(val pairId: String, val deviceId: String, val preferencesTokenHash: String? = null)
+data class RevokedDevice(val pairId: String, val cursor: Long)
 
 class Repository(private val dataSource: DataSource) {
 
@@ -88,15 +89,99 @@ class Repository(private val dataSource: DataSource) {
         }
     }
 
-    fun revokeDevice(token: String): Boolean = dataSource.connection.use { connection ->
-        connection.prepareStatement("DELETE FROM devices WHERE token_hash = ?").use { statement ->
-            statement.setString(1, Db.hash(token))
-            statement.executeUpdate() > 0
+    fun revokeDevice(token: String): Boolean = revokeDeviceWithPreferences(token) != null
+
+    fun revokeDeviceWithPreferences(token: String): RevokedDevice? = dataSource.connection.use { connection ->
+        connection.tx { tx ->
+            val pairId = tx.prepareStatement("SELECT pair_id FROM devices WHERE token_hash = ?").use { statement ->
+                statement.setString(1, Db.hash(token))
+                statement.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+            } ?: return@tx null
+            val cursor = tx.prepareStatement(
+                "UPDATE pairs SET sync_cursor = sync_cursor + 1 WHERE id = ? RETURNING sync_cursor"
+            ).use { statement ->
+                statement.setObject(1, java.util.UUID.fromString(pairId))
+                statement.executeQuery().use { rows -> check(rows.next()); rows.getLong(1) }
+            }
+            val leavingOwner = tx.prepareStatement(
+                "DELETE FROM devices WHERE token_hash = ? RETURNING preferences_owner_device_id"
+            ).use { statement ->
+                statement.setString(1, Db.hash(token))
+                statement.executeQuery().use { rows ->
+                    if (!rows.next()) return@tx null
+                    rows.getObject(1, java.util.UUID::class.java)
+                }
+            }
+            // Leave может очистить только карточку подтверждённого владельца этого токена.
+            // Стираем текст tombstone, чтобы оставшиеся токены получали только сигнал очистки.
+            if (leavingOwner != null) tx.prepareStatement(
+                """
+                UPDATE partner_preferences SET sizes = '', shoe_size = '', treats = '', flowers = '', fragrances = '',
+                    disliked_treats = '', disliked_flowers = '', disliked_fragrances = '',
+                    avoid = '', note = '', updated_at = GREATEST(updated_at + 1, ?),
+                    deleted_at = GREATEST(updated_at + 1, ?), version = version + 1
+                WHERE pair_id = ? AND owner_device_id = ?
+                  AND (deleted_at IS NULL OR sizes <> '' OR shoe_size <> '' OR treats <> '' OR flowers <> ''
+                    OR fragrances <> '' OR disliked_treats <> '' OR disliked_flowers <> ''
+                    OR disliked_fragrances <> '' OR avoid <> '' OR note <> '')
+                """.trimIndent()
+            ).use { statement ->
+                val now = System.currentTimeMillis()
+                statement.setLong(1, now)
+                statement.setLong(2, now)
+                statement.setObject(3, java.util.UUID.fromString(pairId))
+                statement.setObject(4, leavingOwner)
+                statement.executeUpdate()
+            }
+            RevokedDevice(pairId, cursor)
         }
     }
 
-    fun authenticateSyncDevice(token: String, claimedDeviceId: String): SyncDevice? =
+    fun authenticateSyncDevice(token: String, claimedDeviceId: String, preferenceKey: String? = null): SyncDevice? =
         dataSource.connection.use { connection ->
+            if (preferenceKey != null) {
+                val owner = strictUuid(claimedDeviceId) ?: return@use null
+                if (!Regex("[a-fA-F0-9]{64}").matches(preferenceKey)) return@use null
+                return@use connection.tx { tx ->
+                    val pairId = tx.prepareStatement(
+                        """
+                        SELECT d.pair_id FROM devices d JOIN pairs p ON p.id = d.pair_id
+                        WHERE d.token_hash = ? AND (d.device_key = '' OR lower(d.device_key) = ?)
+                          AND p.deleted_at IS NULL
+                        FOR UPDATE OF d
+                        """.trimIndent()
+                    ).use { statement ->
+                        statement.setString(1, Db.hash(token))
+                        statement.setString(2, owner.toString())
+                        statement.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                    } ?: return@tx null
+                    val reserved = tx.prepareStatement(
+                        """
+                        INSERT INTO preference_owner_bindings (pair_id, owner_device_id, secret_hash)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT (pair_id, owner_device_id) DO UPDATE
+                            SET secret_hash = preference_owner_bindings.secret_hash
+                        WHERE preference_owner_bindings.secret_hash = EXCLUDED.secret_hash
+                        RETURNING owner_device_id
+                        """.trimIndent()
+                    ).use { statement ->
+                        statement.setObject(1, java.util.UUID.fromString(pairId))
+                        statement.setObject(2, owner)
+                        statement.setString(3, Db.hash(preferenceKey.lowercase()))
+                        statement.executeQuery().use { it.next() }
+                    }
+                    if (!reserved) return@tx null
+                    tx.prepareStatement(
+                        "UPDATE devices SET device_key = ?, preferences_owner_device_id = ? WHERE token_hash = ?"
+                    ).use { statement ->
+                        statement.setString(1, claimedDeviceId)
+                        statement.setObject(2, owner)
+                        statement.setString(3, Db.hash(token))
+                        statement.executeUpdate()
+                    }
+                    SyncDevice(pairId, claimedDeviceId, Db.hash(token))
+                }
+            }
             if (claimedDeviceId.isBlank()) {
                 return@use connection.prepareStatement(
                     "SELECT pair_id, device_key FROM devices WHERE token_hash = ?"
@@ -123,7 +208,12 @@ class Repository(private val dataSource: DataSource) {
             }
         }
 
-    fun pull(pairId: String, since: Long, viewerDeviceId: String): ChangesDto = dataSource.connection.use { connection ->
+    fun pull(
+        pairId: String,
+        since: Long,
+        viewerDeviceId: String,
+        preferencesTokenHash: String? = null
+    ): ChangesDto = dataSource.connection.use { connection ->
         val pair = connection.prepareStatement(
             """
             SELECT id, name_a, name_b, since_millis, birthday_a, birthday_b, updated_at
@@ -407,15 +497,72 @@ class Repository(private val dataSource: DataSource) {
             }
         }
 
+        val partnerPreferences = if (preferencesTokenHash == null) emptyList() else connection.prepareStatement(
+            """
+            SELECT p.id, p.pair_id, p.owner_device_id, p.sizes, p.treats, p.flowers,
+                   p.fragrances, p.avoid, p.note, p.updated_at, p.deleted_at, p.version, p.shoe_size,
+                   p.disliked_treats, p.disliked_flowers, p.disliked_fragrances
+            FROM partner_preferences p
+            WHERE p.pair_id = ? AND p.revision > ?
+              AND EXISTS (SELECT 1 FROM pairs current_pair
+                          WHERE current_pair.id = p.pair_id AND current_pair.deleted_at IS NULL)
+              AND EXISTS (SELECT 1 FROM devices viewer
+                          WHERE viewer.pair_id = p.pair_id AND viewer.token_hash = ?
+                            AND viewer.preferences_owner_device_id::text = lower(?)
+                            AND lower(viewer.device_key) = lower(?))
+              AND (p.deleted_at IS NOT NULL OR EXISTS (SELECT 1 FROM devices owner
+                          WHERE owner.pair_id = p.pair_id AND owner.preferences_owner_device_id = p.owner_device_id))
+            ORDER BY p.updated_at, p.id
+            """.trimIndent()
+        ).use { statement ->
+            statement.setObject(1, java.util.UUID.fromString(pairId))
+            statement.setLong(2, since)
+            statement.setString(3, preferencesTokenHash)
+            statement.setString(4, viewerDeviceId)
+            statement.setString(5, viewerDeviceId)
+            statement.executeQuery().use { rows ->
+                buildList {
+                    while (rows.next()) add(
+                        PartnerPreferencesDto(
+                            id = rows.getString(1),
+                            pairId = rows.getString(2),
+                            ownerDeviceId = rows.getString(3),
+                            sizes = rows.getString(4),
+                            treats = rows.getString(5),
+                            flowers = rows.getString(6),
+                            fragrances = rows.getString(7),
+                            avoid = rows.getString(8),
+                            note = rows.getString(9),
+                            updatedAt = rows.getLong(10),
+                            deletedAt = rows.getLong(11).takeUnless { rows.wasNull() },
+                            version = rows.getLong(12),
+                            shoeSize = rows.getString(13),
+                            dislikedTreats = rows.getString(14),
+                            dislikedFlowers = rows.getString(15),
+                            dislikedFragrances = rows.getString(16)
+                        )
+                    )
+                }
+            }
+        }
+
         ChangesDto(
             pair = pair, events = events, wishes = wishes, gifts = gifts, pokes = pokes,
 quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays,
             cycleSettings = cycleSettings, diaryEntries = diaryEntries,
-            diaryReminders = diaryReminders
+            diaryReminders = diaryReminders, partnerPreferences = partnerPreferences
         )
     }
 
-    fun push(pairId: String, deviceId: String, changes: ChangesDto): Int = dataSource.connection.use { connection ->
+    fun push(
+        pairId: String,
+        deviceId: String,
+        changes: ChangesDto,
+        preferencesTokenHash: String? = null
+    ): Int = dataSource.connection.use { connection ->
+        // Повторяем проверку identity на границе записи, даже если вызов пришёл не из HTTP.
+        val preferencesError = validatePartnerPreferences(pairId, deviceId, changes.partnerPreferences)
+        require(preferencesError == null) { preferencesError.orEmpty() }
         connection.tx { tx ->
             // Ревизия и строки изменяются атомарно; блокировка pairs сериализует push пары.
             tx.prepareStatement(
@@ -758,7 +905,109 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
                 }
             }
 
+            if (preferencesTokenHash != null && changes.partnerPreferences.isNotEmpty()) {
+                val authorized = tx.prepareStatement(
+                    """
+                    SELECT 1 FROM devices d JOIN pairs p ON p.id = d.pair_id
+                    WHERE d.pair_id = ? AND d.token_hash = ? AND d.preferences_owner_device_id = ?
+                      AND lower(d.device_key) = lower(?) AND p.deleted_at IS NULL
+                    """.trimIndent()
+                ).use { statement ->
+                    statement.setObject(1, java.util.UUID.fromString(pairId))
+                    statement.setString(2, preferencesTokenHash)
+                    statement.setObject(3, java.util.UUID.fromString(deviceId))
+                    statement.setString(4, deviceId)
+                    statement.executeQuery().use { it.next() }
+                }
+                if (authorized) changes.partnerPreferences.forEach { card ->
+                    applied += pushPartnerPreferences(tx, card)
+                }
+            }
+
             applied
+        }
+    }
+
+    private fun pushPartnerPreferences(connection: Connection, incoming: PartnerPreferencesDto): Int {
+        // Удаление стирает и те поля, о которых клиент ещё не знает.
+        val card = if (incoming.deletedAt == null) incoming else incoming.copy(
+            sizes = "", shoeSize = "", treats = "", flowers = "", fragrances = "",
+            dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "", avoid = "", note = ""
+        )
+        val id = java.util.UUID.fromString(card.id)
+        val pair = java.util.UUID.fromString(card.pairId)
+        val owner = java.util.UUID.fromString(card.ownerDeviceId)
+        // Обновляем слот (pair, owner), сохраняя canonical id после повторного join.
+        // Версия приоритетна: часы телефона могут отставать от серверного tombstone после leave.
+        // Чужой id нельзя использовать даже как псевдоним собственной карточки.
+        val updated = connection.prepareStatement(
+            """
+            UPDATE partner_preferences SET sizes = ?, treats = ?, flowers = ?, fragrances = ?, avoid = ?, note = ?,
+                updated_at = ?, deleted_at = ?, version = GREATEST(version + 1, ?),
+                shoe_size = COALESCE(?, shoe_size), disliked_treats = COALESCE(?, disliked_treats),
+                disliked_flowers = COALESCE(?, disliked_flowers), disliked_fragrances = COALESCE(?, disliked_fragrances)
+            WHERE pair_id = ? AND owner_device_id = ?
+              AND (version < ? OR (version = ? AND updated_at < ?))
+              AND NOT EXISTS (SELECT 1 FROM partner_preferences claimed_id
+                              WHERE claimed_id.id = ?
+                                AND (claimed_id.pair_id <> ? OR claimed_id.owner_device_id <> ?))
+            """.trimIndent()
+        ).use { statement ->
+            statement.setString(1, card.sizes)
+            statement.setString(2, card.treats)
+            statement.setString(3, card.flowers)
+            statement.setString(4, card.fragrances)
+            statement.setString(5, card.avoid)
+            statement.setString(6, card.note)
+            statement.setLong(7, card.updatedAt)
+            if (card.deletedAt != null) statement.setLong(8, card.deletedAt)
+            else statement.setNull(8, java.sql.Types.BIGINT)
+            statement.setLong(9, card.version)
+            statement.setString(10, card.shoeSize)
+            statement.setString(11, card.dislikedTreats)
+            statement.setString(12, card.dislikedFlowers)
+            statement.setString(13, card.dislikedFragrances)
+            statement.setObject(14, pair)
+            statement.setObject(15, owner)
+            statement.setLong(16, card.version)
+            statement.setLong(17, card.version)
+            statement.setLong(18, card.updatedAt)
+            statement.setObject(19, id)
+            statement.setObject(20, pair)
+            statement.setObject(21, owner)
+            statement.executeUpdate()
+        }
+        if (updated > 0) return updated
+        return connection.prepareStatement(
+            """
+            INSERT INTO partner_preferences (id, pair_id, owner_device_id, sizes, treats,
+                flowers, fragrances, avoid, note, updated_at, deleted_at, version, shoe_size,
+                disliked_treats, disliked_flowers, disliked_fragrances)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM partner_preferences WHERE pair_id = ? AND owner_device_id = ?)
+            ON CONFLICT DO NOTHING
+            """.trimIndent()
+        ).use { statement ->
+            statement.setObject(1, id)
+            statement.setObject(2, pair)
+            statement.setObject(3, owner)
+            statement.setString(4, card.sizes)
+            statement.setString(5, card.treats)
+            statement.setString(6, card.flowers)
+            statement.setString(7, card.fragrances)
+            statement.setString(8, card.avoid)
+            statement.setString(9, card.note)
+            statement.setLong(10, card.updatedAt)
+            if (card.deletedAt != null) statement.setLong(11, card.deletedAt)
+            else statement.setNull(11, java.sql.Types.BIGINT)
+            statement.setLong(12, card.version)
+            statement.setString(13, card.shoeSize.orEmpty())
+            statement.setString(14, card.dislikedTreats.orEmpty())
+            statement.setString(15, card.dislikedFlowers.orEmpty())
+            statement.setString(16, card.dislikedFragrances.orEmpty())
+            statement.setObject(17, pair)
+            statement.setObject(18, owner)
+            statement.executeUpdate()
         }
     }
 

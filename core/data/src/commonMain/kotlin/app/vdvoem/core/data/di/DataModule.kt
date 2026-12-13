@@ -8,6 +8,7 @@ import app.vdvoem.core.data.repository.RoomDiaryRepository
 import app.vdvoem.core.data.repository.RoomDiaryReminderRepository
 import app.vdvoem.core.data.repository.RoomGiftRepository
 import app.vdvoem.core.data.repository.RoomPairRepository
+import app.vdvoem.core.data.repository.RoomPartnerPreferencesRepository
 import app.vdvoem.core.data.repository.RoomPokeRepository
 import app.vdvoem.core.data.repository.RoomQuizScoreRepository
 import app.vdvoem.core.data.repository.RoomLessonRepository
@@ -26,6 +27,7 @@ import app.vdvoem.core.domain.repository.GiftRepository
 import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.ModuleSettingsRepository
 import app.vdvoem.core.domain.repository.PairRepository
+import app.vdvoem.core.domain.repository.PartnerPreferencesRepository
 import app.vdvoem.core.domain.repository.PokeRepository
 import app.vdvoem.core.domain.repository.QuizScoreRepository
 import app.vdvoem.core.domain.repository.TaskRepository
@@ -57,8 +59,10 @@ val dataModule = module {
     single { get<VdvoemDatabase>().cycleForecastSettingsDao() }
     single { get<VdvoemDatabase>().diaryDao() }
     single { get<VdvoemDatabase>().diaryReminderDao() }
+    single { get<VdvoemDatabase>().partnerPreferencesDao() }
 
     single<PairRepository> { RoomPairRepository(get()) }
+    single<PartnerPreferencesRepository> { RoomPartnerPreferencesRepository(get<VdvoemDatabase>(), get()) }
     single<CalendarRepository> { RoomCalendarRepository(get()) }
     single<WishRepository> { RoomWishRepository(get()) }
     single<GiftRepository> { RoomGiftRepository(get()) }

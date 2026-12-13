@@ -58,21 +58,35 @@ fun Application.configureRouting(repository: Repository, mediaRepository: MediaR
 
             post("/pairs/leave") {
                 val token = call.bearerToken()
-                val revoked = token != null && withContext(Dispatchers.IO) {
-                    repository.revokeDevice(token)
+                if (call.request.headers["X-Preference-Key"] != null) {
+                    val device = withContext(Dispatchers.IO) {
+                        token?.let { repository.authenticateSyncDevice(
+                            it, call.request.headers["X-Device-Id"].orEmpty(), call.request.headers["X-Preference-Key"]
+                        ) }
+                    }
+                    if (device == null) {
+                        call.respond(HttpStatusCode.Unauthorized, ErrorResponse("unauthorized"))
+                        return@post
+                    }
                 }
-                if (!revoked) {
+                val revoked = token?.let { withContext(Dispatchers.IO) {
+                    repository.revokeDeviceWithPreferences(it)
+                } }
+                if (revoked == null) {
                     call.respond(HttpStatusCode.Unauthorized, ErrorResponse("unauthorized"))
                     return@post
                 }
                 PushHub.revokeToken(Db.hash(token!!))
+                PushHub.notifyPair(revoked.pairId, exceptTokenHash = Db.hash(token), serverTime = revoked.cursor)
                 call.respond(HttpStatusCode.NoContent)
             }
 
             get("/sync") {
                 val token = call.bearerToken()
                 val device = withContext(Dispatchers.IO) {
-                    token?.let { repository.authenticateSyncDevice(it, call.request.headers["X-Device-Id"].orEmpty()) }
+                    token?.let { repository.authenticateSyncDevice(
+                        it, call.request.headers["X-Device-Id"].orEmpty(), call.request.headers["X-Preference-Key"]
+                    ) }
                 }
                 if (device == null) {
                     call.respond(HttpStatusCode.Unauthorized, ErrorResponse("unauthorized"))
@@ -84,7 +98,7 @@ fun Application.configureRouting(repository: Repository, mediaRepository: MediaR
                     val cursor = repository.currentCursor(pairId)
                     // Старые клиенты присылают epoch-millis: один раз делаем полный pull.
                     val effectiveSince = since.coerceAtLeast(0L).takeIf { it <= cursor } ?: 0L
-                    cursor to repository.pull(pairId, effectiveSince, device.deviceId)
+                    cursor to repository.pull(pairId, effectiveSince, device.deviceId, device.preferencesTokenHash)
                 }
                 if (call.isLegacySyncClient()) {
                     call.respond(legacySyncResponse(cursor, changes))
@@ -96,7 +110,9 @@ fun Application.configureRouting(repository: Repository, mediaRepository: MediaR
             post("/sync") {
                 val token = call.bearerToken()
                 val device = withContext(Dispatchers.IO) {
-                    token?.let { repository.authenticateSyncDevice(it, call.request.headers["X-Device-Id"].orEmpty()) }
+                    token?.let { repository.authenticateSyncDevice(
+                        it, call.request.headers["X-Device-Id"].orEmpty(), call.request.headers["X-Preference-Key"]
+                    ) }
                 }
                 if (device == null) {
                     call.respond(HttpStatusCode.Unauthorized, ErrorResponse("unauthorized"))
@@ -118,11 +134,15 @@ fun Application.configureRouting(repository: Repository, mediaRepository: MediaR
                     call.respond(HttpStatusCode.BadRequest, ErrorResponse(validationError))
                     return@post
                 }
+                if (request.changes.partnerPreferences.isNotEmpty() && device.preferencesTokenHash == null) {
+                    call.respond(HttpStatusCode.Forbidden, ErrorResponse("device proof required for partner preferences"))
+                    return@post
+                }
                 val (cursor, changes) = withContext(Dispatchers.IO) {
-                    repository.push(pairId, device.deviceId, request.changes)
+                    repository.push(pairId, device.deviceId, request.changes, device.preferencesTokenHash)
                     val cursor = repository.currentCursor(pairId)
                     val effectiveSince = request.baseTime.coerceAtLeast(0L).takeIf { it <= cursor } ?: 0L
-                    cursor to repository.pull(pairId, effectiveSince, device.deviceId)
+                    cursor to repository.pull(pairId, effectiveSince, device.deviceId, device.preferencesTokenHash)
                 }
                 PushHub.notifyPair(pairId, exceptTokenHash = token?.let(Db::hash), serverTime = cursor)
                 if (call.isLegacySyncClient()) {
@@ -187,6 +207,7 @@ internal fun validateSyncRequest(pairId: String, deviceId: String, changes: Chan
         changes.cycleSettings.forEach { add(it.id) }
         changes.diaryEntries.forEach { add(it.id) }
         changes.diaryReminders.forEach { add(it.id) }
+        changes.partnerPreferences.forEach { add(it.id) }
     }
     if (ids.size > MAX_SYNC_CHANGES) return "too many changes"
     if (ids.any { runCatching { UUID.fromString(it) }.isFailure }) return "invalid entity id"
@@ -194,6 +215,7 @@ internal fun validateSyncRequest(pairId: String, deviceId: String, changes: Chan
     if (deviceId.isBlank() && (changes.wishes.any { it.surprise } || changes.gifts.any { it.surprise })) {
         return "device identity required for surprises"
     }
+    validatePartnerPreferences(pairId, deviceId, changes.partnerPreferences)?.let { return it }
 
     val timestamps = buildList {
         changes.pair?.let { add(it.updatedAt) }
@@ -208,9 +230,46 @@ internal fun validateSyncRequest(pairId: String, deviceId: String, changes: Chan
         changes.cycleSettings.forEach { add(it.updatedAt) }
         changes.diaryEntries.forEach { add(it.updatedAt) }
         changes.diaryReminders.forEach { add(it.updatedAt) }
+        changes.partnerPreferences.forEach { add(it.updatedAt) }
     }
     val newestAllowed = System.currentTimeMillis() + MAX_CLOCK_SKEW_MILLIS
     if (timestamps.any { it < 0L || it > newestAllowed }) return "invalid updatedAt"
+    return null
+}
+
+internal const val MAX_PARTNER_PREFERENCES_FIELD_CHARS = 4_000
+
+/** UUID.fromString принимает сокращённые UUID; новые поля допускают только полный формат. */
+internal fun strictUuid(value: String): UUID? = runCatching {
+    UUID.fromString(value).takeIf { it.toString().equals(value, ignoreCase = true) }
+}.getOrNull()
+
+internal fun validatePartnerPreferences(
+    pairId: String,
+    deviceId: String,
+    preferences: List<PartnerPreferencesDto>
+): String? {
+    if (preferences.isEmpty()) return null
+    val actualPair = strictUuid(pairId) ?: return "invalid preferences pair id"
+    val actualOwner = strictUuid(deviceId) ?: return "device identity required for partner preferences"
+    preferences.forEach { card ->
+        if (strictUuid(card.id) == null) return "invalid entity id"
+        val claimedPair = strictUuid(card.pairId) ?: return "invalid preferences pair id"
+        val claimedOwner = strictUuid(card.ownerDeviceId) ?: return "invalid preferences owner id"
+        if (claimedPair != actualPair) return "pair id mismatch"
+        if (claimedOwner != actualOwner) return "preferences owner mismatch"
+        if (card.version < 1L) return "invalid preferences version"
+        val fields = listOfNotNull(
+            card.sizes, card.shoeSize, card.treats, card.flowers, card.fragrances,
+            card.dislikedTreats, card.dislikedFlowers, card.dislikedFragrances, card.avoid, card.note
+        )
+        if (fields.any { it.length > MAX_PARTNER_PREFERENCES_FIELD_CHARS }) {
+            return "preferences field too long"
+        }
+        if (card.deletedAt != null && (card.deletedAt < 0L || card.deletedAt > card.updatedAt)) {
+            return "invalid preferences deletedAt"
+        }
+    }
     return null
 }
 

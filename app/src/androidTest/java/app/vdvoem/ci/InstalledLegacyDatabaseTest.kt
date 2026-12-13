@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
 
-/** Opt-in acceptance of the v13 file migrated to v14 on the QA application's first launch. */
+/** Opt-in acceptance of the v13 file migrated on the QA application's first launch. */
 @RunWith(AndroidJUnit4::class)
 class InstalledLegacyDatabaseTest {
     @Test(timeout = 60_000L)
@@ -45,8 +45,8 @@ class InstalledLegacyDatabaseTest {
             assertFalse("Installed legacy E2E requires unconfigured sync", koin.get<SyncSettingsStore>().settings.first().isConfigured)
             // The Application already owns this singleton. Never rebuild, wrap or close it here.
             val database = koin.get<VdvoemDatabase>()
-            val expectedIdentity = V14MigrationSchema.identity(instrumentation.context)
-            val expectedSchema = V14MigrationSchema.expected(instrumentation.context)
+            val expectedIdentity = CurrentMigrationSchema.identity(instrumentation.context)
+            val expectedSchema = CurrentMigrationSchema.expected(instrumentation.context)
             val root = File(context.cacheDir, "installed-legacy-v13-${UUID.randomUUID()}")
             check(root.mkdir()) { "Could not create the frozen baseline directory" }
             val expected = try {
@@ -55,7 +55,7 @@ class InstalledLegacyDatabaseTest {
                 assertTrue("Every frozen table must contain fixtures", baseline.values.all { it.rows.isNotEmpty() })
                 assertEquals("Frozen fixture must include all five tombstones", 5, baseline.values.sumOf { it.tombstoneCount })
                 assertInstalledRows(database, mainFile, baseline, expectedIdentity)
-                assertEquals("Installed v14 columns, SQL defaults and indexes", expectedSchema, V14MigrationSchema.read(database))
+                assertEquals("Installed columns, SQL defaults and indexes", expectedSchema, CurrentMigrationSchema.read(database))
                 assertDaoValues(database)
                 baseline
             } finally {
@@ -126,12 +126,12 @@ class InstalledLegacyDatabaseTest {
             }
             connection.usePrepared("PRAGMA user_version") { statement ->
                 assertTrue(statement.step())
-                assertEquals(14L, statement.getLong(0))
+                assertEquals(CurrentMigrationSchema.VERSION.toLong(), statement.getLong(0))
                 assertFalse(statement.step())
             }
             connection.usePrepared("SELECT identity_hash FROM room_master_table WHERE id = 42") { statement ->
                 assertTrue(statement.step())
-                assertEquals("Installed database must have the generated v14 identity", expectedIdentity, statement.getText(0))
+                assertEquals("Installed database must have the current generated identity", expectedIdentity, statement.getText(0))
                 assertFalse(statement.step())
             }
             expected.forEach { (table, snapshot) ->
@@ -147,10 +147,10 @@ class InstalledLegacyDatabaseTest {
                     assertTrue("All installed $table rows must match the frozen baseline", snapshot.rows == rows)
                 }
             }
-            V14MigrationSchema.newTables.forEach { table ->
+            CurrentMigrationSchema.newTables.forEach { table ->
                 connection.usePrepared("SELECT COUNT(*) FROM `$table`") { rows ->
                     assertTrue(rows.step())
-                    assertEquals("Installed migration must not invent cycle facts in $table", 0L, rows.getLong(0))
+                    assertEquals("Installed migration must not invent records in $table", 0L, rows.getLong(0))
                 }
             }
         }
@@ -205,7 +205,7 @@ class InstalledLegacyDatabaseTest {
             .put("passed", true)
             .put("normalDb", true)
             .put("sourceRoomVersion", 13)
-            .put("roomVersion", 14)
+            .put("roomVersion", CurrentMigrationSchema.VERSION)
             .put("identityHash", expectedIdentity)
             .put("newCycleTablesEmpty", true)
             .put("tableCount", verified.size)

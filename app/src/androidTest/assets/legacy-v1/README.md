@@ -1,4 +1,4 @@
-# Независимый fixture v1 и реальная цепочка Room 1→13
+# Независимый fixture v1 и реальная цепочка Room 1→17
 
 `MigrationChainTest.v1RowsAndTombstoneSurviveAllMigrationsAndReopen` — один Android
 instrumentation-тест. Входной файл создаёт Android `SQLiteDatabase` из этих SQL
@@ -39,19 +39,20 @@ Unicode, апострофом и `;`, чтобы проверить DAO-филь
    без current identity и новых колонок `birthdayA/B`.
 2. Реальная Android actual-фабрика и common `configureDatabase()` с
    `BundledSQLiteDriver` открывают этот файл. Первый `useReaderConnection` вынуждает
-   lazy Room выполнить зарегистрированные миграции 1→2→…→13 и `onValidateSchema`.
+   lazy Room выполнить зарегистрированные миграции 1→2→…→17 и `onValidateSchema`.
    Тест не вызывает `Migration.migrate` самостоятельно, не извлекает SQL из
    production-кода, не добавляет callbacks или destructive fallback.
 3. `PRAGMA database_list` подтверждает canonical path именно изолированного файла;
-   `user_version = 13` и v13 identity проверяются через Room.
+   `user_version = 17` и v17 identity проверяются через Room.
 4. DAO возвращают прежние UUID, pairId, имена, title, annual, updatedAt и tombstone.
    Календарный DAO скрывает tombstone, а sync-выборка его сохраняет. Новые birthdays
    равны NULL. Ожидаемые даты вычислены независимым `java.time`: исходный календарный
    день в часовом поясе устройства представлен UTC-полночью, без production SQL.
 5. После `close()` Android SQLite читает файл с диска. Проверяются version, identity,
-   все значения и SQL-типы через `quote()`, наличие всех 12 таблиц, отсутствие
+   все значения и SQL-типы через `quote()`, наличие всех 15 таблиц, отсутствие
    неожиданных строк в новых таблицах и foreign keys, все колонки/nullable/primary
-   key/SQL defaults и явный индекс `index_tasks_pairId`. Defaults проверяются как
+   key/SQL defaults и все явные индексы, включая уникальный `(pairId, ownerDeviceId)`
+   таблицы `partner_preferences`. Defaults проверяются как
    метаданные схемы; вставки в новые таблицы этот тест не выполняет.
 6. Новая Room instance снова открывает тот же файл: повторяются DAO/header/path
    проверки, затем после закрытия полный снимок совпадает с первым. Даты не должны
@@ -59,7 +60,12 @@ Unicode, апострофом и `;`, чтобы проверить DAO-филь
 
 Структурный oracle — существующий `legacy-v13/schema.sql`, замороженный из старой
 Android Room 2.6.1. Для чтения его метаданных тест создаёт отдельную **in-memory
-Android SQLite** без Room. Это только эталон конечной схемы, не вход миграции.
+Android SQLite** без Room. Только новые `cycle_periods`/`cycle_forecast_settings`
+добавляются из exported v14. Таблица `partner_preferences` берётся из exported v17.
+Имена, типы, nullable/default десяти полей и sync metadata, а также уникальный owner
+index предпочтений дополнительно зафиксированы явным контрактом в
+`CurrentMigrationSchema`. Схема старых таблиц остаётся frozen v13, новые generated-файлы
+не подменяют legacy baseline. Это только эталон конечной схемы, не вход миграции.
 Порядок колонок не сравнивается: ALTER и свежий CREATE могут давать разный порядок.
 
 ## Известное отличие схем и ограничения

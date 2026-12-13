@@ -2,11 +2,9 @@ package app.vdvoem.ui.presents
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,6 +13,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,6 +26,7 @@ import app.vdvoem.core.domain.module.AppModule
 import app.vdvoem.core.domain.module.ModuleCategory
 import app.vdvoem.core.domain.module.ModuleManifest
 import app.vdvoem.core.ui.components.VdvoemSegmentedButton as SegmentedButton
+import app.vdvoem.core.ui.components.VdvoemOutlinedButton
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.feature.gifts.GiftsModule
 import app.vdvoem.feature.wishes.WishesModule
@@ -69,8 +70,25 @@ fun PresentsScreen(
     tabController: PresentsTabController = koinInject()
 ) {
     val selected by tabController.tab.collectAsStateWithLifecycle()
+    var preferencesExpanded by rememberSaveable { mutableStateOf(false) }
+
+    if (preferencesExpanded) {
+        PreferencesScreen(
+            onBack = { preferencesExpanded = false },
+            modifier = modifier
+        )
+        return
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
+        VdvoemOutlinedButton(
+            onClick = { preferencesExpanded = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = VdvoemSpacing.screenHorizontal, vertical = VdvoemSpacing.sm)
+        ) {
+            Text(stringResource(R.string.preferences_title))
+        }
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()

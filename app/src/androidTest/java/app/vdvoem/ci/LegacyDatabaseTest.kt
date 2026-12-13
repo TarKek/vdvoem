@@ -26,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Independent Android Room 2.6.1 v13 fixture -> v14 through the real KMP factory, then close/reopen.
+ * Independent Android Room 2.6.1 v13 fixture -> current schema through the real KMP factory, then close/reopen.
  * Assets are read from the instrumentation APK; all test-owned database files live under
  * a new UUID directory in the target application's cache, outside its normal databases.
  * The normal runner's target Application startup is outside this test; see fixture README.
@@ -71,26 +71,26 @@ class LegacyDatabaseTest {
             val before = readLegacyTables(file)
             assertTrue("Every legacy table must contain seeded data", before.values.all { it.rows.isNotEmpty() })
             assertRawHeader(file, 13, if (keepRoomIdentity) LEGACY_IDENTITY else null)
-            val expectedSchema = V14MigrationSchema.expected(assetsContext)
-            val expectedIdentity = V14MigrationSchema.identity(assetsContext)
+            val expectedSchema = CurrentMigrationSchema.expected(assetsContext)
+            val expectedIdentity = CurrentMigrationSchema.identity(assetsContext)
 
             // Each iteration builds a separate Room instance against the SAME existing file.
             repeat(2) { opening ->
                 val database = createDatabase(context)
                 try {
                     assertRoomFileAndRows(database, file, before, opening, expectedIdentity)
-                    assertEquals("All migrated columns, SQL defaults and indexes", expectedSchema, V14MigrationSchema.read(database))
+                    assertEquals("All migrated columns, SQL defaults and indexes", expectedSchema, CurrentMigrationSchema.read(database))
                     assertDaoValues(database)
                 } finally {
                     database.close()
                 }
-                assertRawHeader(file, 14, expectedIdentity)
+                assertRawHeader(file, CurrentMigrationSchema.VERSION, expectedIdentity)
                 SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { migrated ->
-                    assertEquals("Persisted v14 columns, SQL defaults and indexes", expectedSchema, V14MigrationSchema.read(migrated))
-                    V14MigrationSchema.newTables.forEach { table ->
+                    assertEquals("Persisted columns, SQL defaults and indexes", expectedSchema, CurrentMigrationSchema.read(migrated))
+                    CurrentMigrationSchema.newTables.forEach { table ->
                         migrated.rawQuery("SELECT COUNT(*) FROM `$table`", null).use { rows ->
                             assertTrue(rows.moveToFirst())
-                            assertEquals("Migration must not invent cycle facts in $table", 0L, rows.getLong(0))
+                            assertEquals("Migration must not invent records in $table", 0L, rows.getLong(0))
                         }
                     }
                 }
@@ -195,7 +195,7 @@ class LegacyDatabaseTest {
             }
             connection.usePrepared("PRAGMA user_version") { statement ->
                 assertTrue(statement.step())
-                assertEquals(14L, statement.getLong(0))
+                assertEquals(CurrentMigrationSchema.VERSION.toLong(), statement.getLong(0))
             }
             connection.usePrepared("SELECT identity_hash FROM room_master_table WHERE id = 42") { statement ->
                 assertTrue(statement.step())

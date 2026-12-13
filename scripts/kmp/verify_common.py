@@ -49,9 +49,10 @@ ROOM_TABLES = {
     "cycle_forecast_settings",
     "diary_entries",
     "diary_reminders",
+    "partner_preferences",
 }
 LEGACY_ROOM_VERSION = 13
-ROOM_VERSION = 14
+ROOM_VERSION = 17
 ROOM_NAME = "vdvoem.db"
 
 
@@ -417,10 +418,19 @@ def check_database_contract() -> Check:
             "tables": sorted(tables),
             "pair_row": connection.execute("SELECT id, nameA, nameB, deletedAt FROM pair").fetchone(),
             "event_row": connection.execute("SELECT id, title, deletedAt FROM events").fetchone(),
+            "preference_owner_index": [
+                (row[1], row[2]) for row in connection.execute("PRAGMA index_list(partner_preferences)")
+                if row[1] == "index_partner_preferences_pairId_ownerDeviceId"
+            ],
         }
         expected_columns = {
             "pair": {"id", "pairId", "nameA", "nameB", "sinceMillis", "birthdayA", "birthdayB", "updatedAt", "deletedAt"},
             "events": {"id", "pairId", "title", "dateMillis", "annual", "updatedAt", "deletedAt"},
+            "partner_preferences": {
+                "id", "pairId", "ownerDeviceId", "sizes", "treats", "flowers", "fragrances",
+                "avoid", "note", "updatedAt", "deletedAt", "version", "shoeSize",
+                "dislikedTreats", "dislikedFlowers", "dislikedFragrances",
+            },
         }
         column_errors = {table: sorted(expected - set(tables.get(table, []))) for table, expected in expected_columns.items() if not expected <= set(tables.get(table, []))}
         errors = []
@@ -430,6 +440,8 @@ def check_database_contract() -> Check:
             errors.append(f"tables={sorted(tables)}, expected {sorted(ROOM_TABLES)}")
         if column_errors:
             errors.append(f"missing columns: {column_errors}")
+        if preserved["preference_owner_index"] != [("index_partner_preferences_pairId_ownerDeviceId", 1)]:
+            errors.append(f"missing unique preference owner index: {preserved['preference_owner_index']}")
         if preserved["pair_row"] != ("pair-1", "A", "B", None) or preserved["event_row"] != ("event-1", "event", 1700000000000):
             errors.append(f"seed rows changed: {preserved['pair_row']}, {preserved['event_row']}")
         connection.close()

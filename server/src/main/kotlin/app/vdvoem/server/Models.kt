@@ -81,7 +81,30 @@ data class ChangesDto(
     @SerialName("cycleSettings") val cycleSettings: List<CycleSettingsDto> = emptyList(),
     @SerialName("diaryEntries") val diaryEntries: List<DiaryDto> = emptyList(),
     /** Общие напоминания дневника; приватные живут только на устройстве. */
-    @SerialName("diaryReminders") val diaryReminders: List<DiaryReminderDto> = emptyList()
+    @SerialName("diaryReminders") val diaryReminders: List<DiaryReminderDto> = emptyList(),
+    @SerialName("partnerPreferences") val partnerPreferences: List<PartnerPreferencesDto> = emptyList()
+)
+
+/** Карточка предпочтений: оба участника читают, изменяет только устройство владельца. */
+@Serializable
+data class PartnerPreferencesDto(
+    val id: String,
+    val pairId: String,
+    val ownerDeviceId: String,
+    val sizes: String = "",
+    val treats: String = "",
+    val flowers: String = "",
+    val fragrances: String = "",
+    val avoid: String = "",
+    val note: String = "",
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+    val version: Long = 1L,
+    // Старый клиент не знает этих ключей. В push null сохраняет прежний текст, а "" очищает поле.
+    @SerialName("shoeSize") val shoeSize: String? = null,
+    @SerialName("dislikedTreats") val dislikedTreats: String? = null,
+    @SerialName("dislikedFlowers") val dislikedFlowers: String? = null,
+    @SerialName("dislikedFragrances") val dislikedFragrances: String? = null
 )
 
 @Serializable

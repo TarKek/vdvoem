@@ -27,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Independent Android SQLite v1 -> real Room migrations/validation -> persisted v14 -> reopen. */
+/** Independent Android SQLite v1 -> real Room migrations/validation -> persisted current schema -> reopen. */
 @RunWith(AndroidJUnit4::class)
 class MigrationChainTest {
     @Test
@@ -54,7 +54,7 @@ class MigrationChainTest {
                 assertEquals(2, before.rows.getValue("events").size)
                 val expectedRows = expectedMigratedRows(before.rows, zone)
                 val expectedSchema = readExpectedMigratedSchema(assetsContext)
-                val expectedIdentity = V14MigrationSchema.identity(assetsContext)
+                val expectedIdentity = CurrentMigrationSchema.identity(assetsContext)
                 var migrated: PersistedState? = null
 
                 repeat(2) { opening ->
@@ -70,7 +70,7 @@ class MigrationChainTest {
                     }
                     // Android SQLite reads the closed on-disk file, independently of Room's cache.
                     val persisted = readPersistedState(file)
-                    assertEquals("Persisted user_version after opening $opening", 14, persisted.version)
+                    assertEquals("Persisted user_version after opening $opening", CurrentMigrationSchema.VERSION, persisted.version)
                     assertEquals(expectedIdentity, persisted.identity)
                     assertEquals("All migrated columns, SQL defaults and indexes", expectedSchema, persisted.schema)
                     assertEquals("Only date-only values and new birthday columns may change", expectedRows, persisted.rows)
@@ -113,7 +113,7 @@ class MigrationChainTest {
     }
 
     private suspend fun assertRealRoomOpen(database: VdvoemDatabase, file: File, expectedIdentity: String) {
-        // build() is lazy. Acquiring this connection forces the real 1->14 migration path
+        // build() is lazy. Acquiring this connection forces the full migration path from v1
         // and Room's generated onValidateSchema; no room_master_table exists in the v1 input.
         database.useReaderConnection { connection ->
             connection.usePrepared("PRAGMA database_list") { statement ->
@@ -129,7 +129,7 @@ class MigrationChainTest {
             }
             connection.usePrepared("PRAGMA user_version") { statement ->
                 assertTrue(statement.step())
-                assertEquals(14L, statement.getLong(0))
+                assertEquals(CurrentMigrationSchema.VERSION.toLong(), statement.getLong(0))
             }
             connection.usePrepared("SELECT identity_hash FROM room_master_table WHERE id = 42") { statement ->
                 assertTrue(statement.step())
@@ -188,12 +188,12 @@ class MigrationChainTest {
     private data class PersistedState(
         val version: Int,
         val identity: String?,
-        val schema: V14MigrationSchema.Schema,
+        val schema: CurrentMigrationSchema.Schema,
         val rows: Map<String, List<Map<String, String>>>
     )
 
-    private fun readExpectedMigratedSchema(assetsContext: Context): V14MigrationSchema.Schema =
-        V14MigrationSchema.expected(assetsContext).let { schema ->
+    private fun readExpectedMigratedSchema(assetsContext: Context): CurrentMigrationSchema.Schema =
+        CurrentMigrationSchema.expected(assetsContext).let { schema ->
             val lessons = schema.tables.getValue("lessons")
             val textbook = lessons.columns.getValue("textbook_by")
             assertNull("Frozen freshly-created v13 has no textbook_by SQL default", textbook.defaultValue)
@@ -206,7 +206,7 @@ class MigrationChainTest {
 
     private fun readPersistedState(file: File): PersistedState =
         SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { legacy ->
-            val schema = V14MigrationSchema.read(legacy)
+            val schema = CurrentMigrationSchema.read(legacy)
             val hasIdentity = legacy.rawQuery(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'room_master_table'", null
             ).use { it.moveToFirst() }
@@ -263,29 +263,31 @@ class MigrationChainTest {
         val TABLES = setOf(
             "pair", "events", "wishes", "gifts", "pokes", "quiz_scores", "lessons", "tasks",
             "cycle_days", "cycle_settings", "diary_entries", "diary_reminders",
-            "cycle_periods", "cycle_forecast_settings"
+            "cycle_periods", "cycle_forecast_settings", "partner_preferences"
         )
     }
 }
 
-/** Frozen v13 remains the legacy oracle; generated v14 supplies only the added tables and identity. */
-internal object V14MigrationSchema {
-    val newTables = setOf("cycle_periods", "cycle_forecast_settings")
+/** Frozen v13 stays the legacy oracle. Only the cycle (v14) and preferences tables come from exports. */
+internal object CurrentMigrationSchema {
+    const val VERSION = 17
+    private val cycleTables = setOf("cycle_periods", "cycle_forecast_settings")
+    val newTables = cycleTables + "partner_preferences"
 
     data class ColumnSchema(val type: String, val notNull: Int, val primaryKey: Int, val defaultValue: String?)
     data class TableSchema(val columns: Map<String, ColumnSchema>)
     data class IndexSchema(val table: String, val unique: Int, val partial: Int, val columns: List<String>)
     data class Schema(val tables: Map<String, TableSchema>, val indexes: Map<String, IndexSchema>)
 
-    private fun generated(context: Context): JSONObject = context.assets
-        .open("app.vdvoem.core.data.db.VdvoemDatabase/14.json").bufferedReader(Charsets.UTF_8).use {
+    fun generated(context: Context, version: Int): JSONObject = context.assets
+        .open("app.vdvoem.core.data.db.VdvoemDatabase/$version.json").bufferedReader(Charsets.UTF_8).use {
             JSONObject(it.readText()).getJSONObject("database").also { schema ->
-                assertEquals("Generated schema must describe v14", 14, schema.getInt("version"))
+                assertEquals("Generated schema must describe v$version", version, schema.getInt("version"))
             }
         }
 
-    fun identity(context: Context): String = generated(context).getString("identityHash").also {
-        assertTrue("Generated v14 identity must be present", it.isNotBlank())
+    fun identity(context: Context): String = generated(context, VERSION).getString("identityHash").also {
+        assertTrue("Generated v$VERSION identity must be present", it.isNotBlank())
     }
 
     fun expected(context: Context): Schema = SQLiteDatabase.create(null).use { oracle ->
@@ -300,20 +302,58 @@ internal object V14MigrationSchema {
             }
         }
         val legacyTables = read(oracle).tables.keys
-        val entities = generated(context).getJSONArray("entities")
+        addTables(oracle, generated(context, 14), legacyTables + cycleTables, cycleTables)
+        addTables(oracle, generated(context, VERSION), legacyTables + newTables, setOf("partner_preferences"))
+        read(oracle).also { schema ->
+            val text = ColumnSchema("TEXT", 1, 0, null)
+            val integer = ColumnSchema("INTEGER", 1, 0, null)
+            val expectedColumns = linkedMapOf(
+                "id" to text.copy(primaryKey = 1),
+                "pairId" to text,
+                "ownerDeviceId" to text,
+                "sizes" to text.copy(defaultValue = "''"),
+                "treats" to text.copy(defaultValue = "''"),
+                "flowers" to text.copy(defaultValue = "''"),
+                "fragrances" to text.copy(defaultValue = "''"),
+                "avoid" to text.copy(defaultValue = "''"),
+                "note" to text.copy(defaultValue = "''"),
+                "updatedAt" to integer,
+                "deletedAt" to integer.copy(notNull = 0),
+                "version" to integer.copy(defaultValue = "1"),
+                "shoeSize" to text.copy(defaultValue = "''"),
+                "dislikedTreats" to text.copy(defaultValue = "''"),
+                "dislikedFlowers" to text.copy(defaultValue = "''"),
+                "dislikedFragrances" to text.copy(defaultValue = "''")
+            )
+            assertEquals("Ten optional fields and sync metadata must match the v$VERSION contract",
+                TableSchema(expectedColumns), schema.tables.getValue("partner_preferences"))
+            assertEquals("One card per pair and owner must be enforced by a unique index",
+                mapOf("index_partner_preferences_pairId_ownerDeviceId" to IndexSchema(
+                    table = "partner_preferences", unique = 1, partial = 0,
+                    columns = listOf("pairId", "ownerDeviceId")
+                )), schema.indexes.filterValues { it.table == "partner_preferences" })
+        }
+    }
+
+    private fun addTables(
+        oracle: SQLiteDatabase,
+        schema: JSONObject,
+        expectedTables: Set<String>,
+        addedTables: Set<String>
+    ) {
+        val entities = schema.getJSONArray("entities")
         val generatedTables = (0 until entities.length()).map { entities.getJSONObject(it).getString("tableName") }.toSet()
-        assertEquals("v14 may only add the two local cycle tables", legacyTables + newTables, generatedTables)
+        assertEquals("v${schema.getInt("version")} may only add its documented tables", expectedTables, generatedTables)
         for (index in 0 until entities.length()) {
             val entity = entities.getJSONObject(index)
             val table = entity.getString("tableName")
-            if (table !in newTables) continue
+            if (table !in addedTables) continue
             oracle.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
             val indices = entity.optJSONArray("indices")
             if (indices != null) for (position in 0 until indices.length()) {
                 oracle.execSQL(indices.getJSONObject(position).getString("createSql").replace("\${TABLE_NAME}", table))
             }
         }
-        read(oracle)
     }
 
     fun read(database: SQLiteDatabase): Schema {

@@ -8,6 +8,7 @@ import app.vdvoem.core.domain.repository.DiaryReminderRepository
 import app.vdvoem.core.domain.repository.GiftRepository
 import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.PairRepository
+import app.vdvoem.core.domain.repository.PartnerPreferencesRepository
 import app.vdvoem.core.domain.repository.PokeRepository
 import app.vdvoem.core.domain.repository.QuizScoreRepository
 import app.vdvoem.core.domain.repository.TaskRepository
@@ -53,7 +54,8 @@ class PendingChanges(
     private val diaryRepository: DiaryRepository,
     private val diaryReminderRepository: DiaryReminderRepository,
     private val statusHolder: SyncStatusHolder,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val preferencesRepository: PartnerPreferencesRepository? = null
 ) {
 
     private val _pending = MutableStateFlow(0)
@@ -101,6 +103,9 @@ class PendingChanges(
             isPendingVersion(acknowledged, pairId, type, id, updatedAt)
 
         var total = 0
+        val ownerId = settingsStore.deviceId()
+        total += preferencesRepository?.observeAllIncludingDeleted()?.first().orEmpty()
+            .count { it.pairId == pairId && it.ownerDeviceId == ownerId && isPending("preferences", it.id, it.updatedAt) }
         if (pairRepository.current()?.let { it.id == pairId && isPending("pair", it.id, it.updatedAt) } == true) total++
         total += calendarRepository.observeEventsIncludingDeleted().first()
             .count { it.pairId == pairId && isPending("event", it.id, it.updatedAt) }

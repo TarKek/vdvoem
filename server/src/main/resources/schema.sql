@@ -180,6 +180,45 @@ CREATE TABLE IF NOT EXISTS diary_reminders (
 CREATE INDEX IF NOT EXISTS idx_diary_reminders_pair_updated ON diary_reminders (pair_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_diary_reminders_pair_revision ON diary_reminders (pair_id, revision);
 
+-- Карточка предпочтений каждого устройства пары. Tombstone сохраняет тот же id и владельца.
+-- Без FK на devices: выход отзывает токен, но не удаляет историю и tombstone карточки.
+CREATE TABLE IF NOT EXISTS partner_preferences (
+    id              UUID PRIMARY KEY,
+    pair_id         UUID NOT NULL REFERENCES pairs (id) ON DELETE CASCADE,
+    owner_device_id UUID NOT NULL,
+    sizes           TEXT NOT NULL DEFAULT '' CHECK (char_length(sizes) <= 4000),
+    treats          TEXT NOT NULL DEFAULT '' CHECK (char_length(treats) <= 4000),
+    flowers         TEXT NOT NULL DEFAULT '' CHECK (char_length(flowers) <= 4000),
+    fragrances      TEXT NOT NULL DEFAULT '' CHECK (char_length(fragrances) <= 4000),
+    avoid           TEXT NOT NULL DEFAULT '' CHECK (char_length(avoid) <= 4000),
+    note            TEXT NOT NULL DEFAULT '' CHECK (char_length(note) <= 4000),
+    updated_at      BIGINT NOT NULL,
+    deleted_at      BIGINT,
+    version         BIGINT NOT NULL DEFAULT 1 CHECK (version >= 1),
+    revision        BIGINT NOT NULL DEFAULT 0,
+    UNIQUE (pair_id, owner_device_id)
+);
+-- Старый свободный текст в sizes оставляем целиком, в том числе упоминания обуви.
+ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS shoe_size
+    TEXT NOT NULL DEFAULT '' CHECK (char_length(shoe_size) <= 4000);
+ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS disliked_treats
+    TEXT NOT NULL DEFAULT '' CHECK (char_length(disliked_treats) <= 4000);
+ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS disliked_flowers
+    TEXT NOT NULL DEFAULT '' CHECK (char_length(disliked_flowers) <= 4000);
+ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS disliked_fragrances
+    TEXT NOT NULL DEFAULT '' CHECK (char_length(disliked_fragrances) <= 4000);
+CREATE INDEX IF NOT EXISTS idx_partner_preferences_pair_revision ON partner_preferences (pair_id, revision);
+
+-- Постоянная резервация identity: удаление devices при leave не освобождает владельца.
+-- Новому токену для повторной привязки нужен тот же секрет установки (хранится только SHA-256).
+CREATE TABLE IF NOT EXISTS preference_owner_bindings (
+    pair_id         UUID NOT NULL REFERENCES pairs (id) ON DELETE CASCADE,
+    owner_device_id UUID NOT NULL,
+    secret_hash     TEXT NOT NULL,
+    PRIMARY KEY (pair_id, owner_device_id)
+);
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS preferences_owner_device_id UUID;
+
 -- Монотонный курсор синхронизации. sync_cursor увеличивается в той же транзакции,
 -- что и revision изменённых строк, поэтому гонки sequence/commit не теряют записи.
 ALTER TABLE pairs ADD COLUMN IF NOT EXISTS sync_cursor BIGINT NOT NULL DEFAULT 0;
@@ -267,6 +306,9 @@ CREATE TRIGGER assign_revision BEFORE INSERT OR UPDATE ON diary_entries
     FOR EACH ROW EXECUTE FUNCTION vdvoem_assign_revision();
 DROP TRIGGER IF EXISTS assign_revision ON diary_reminders;
 CREATE TRIGGER assign_revision BEFORE INSERT OR UPDATE ON diary_reminders
+    FOR EACH ROW EXECUTE FUNCTION vdvoem_assign_revision();
+DROP TRIGGER IF EXISTS assign_revision ON partner_preferences;
+CREATE TRIGGER assign_revision BEFORE INSERT OR UPDATE ON partner_preferences
     FOR EACH ROW EXECUTE FUNCTION vdvoem_assign_revision();
 
 -- Вложения (фото, видео, голосовые): метаданные синкаются, файл лежит на диске по storage_key.

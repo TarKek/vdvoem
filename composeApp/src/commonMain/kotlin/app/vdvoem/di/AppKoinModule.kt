@@ -29,6 +29,7 @@ import app.vdvoem.ui.ModulesViewModel
 import app.vdvoem.ui.dashboard.DashboardViewModel
 import app.vdvoem.ui.presents.PresentsModule
 import app.vdvoem.ui.presents.PresentsTabController
+import app.vdvoem.ui.presents.PreferencesViewModel
 import app.vdvoem.ui.productivity.ProductivityModule
 import app.vdvoem.ui.pair.ConnectPairViewModel
 import app.vdvoem.ui.sync.BackupViewModel
@@ -59,6 +60,7 @@ val appKoinModule = module {
     )
     single { PresentsModule() }
     single { PresentsTabController() }
+    viewModel { PreferencesViewModel(repository = get(), savedStateHandle = get()) }
     single { ProductivityModule() }
     single {
         ModuleRegistry(
