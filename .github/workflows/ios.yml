@@ -1,0 +1,66 @@
+name: iOS Simulator
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      intel_only:
+        description: 'Проверить только iosX64 на macos-15-intel'
+        type: boolean
+        required: false
+        default: false
+      include_intel:
+        description: 'Также проверить iosX64 на macos-15-intel (все KMP-модули должны объявлять эту цель)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.intel_only && '{"include":[{"runner":"macos-15-intel","architecture":"x86_64"}]}' || github.event_name == 'workflow_dispatch' && inputs.include_intel && '{"include":[{"runner":"macos-15","architecture":"arm64"},{"runner":"macos-15-intel","architecture":"x86_64"}]}' || '{"include":[{"runner":"macos-15","architecture":"arm64"}]}') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      EXPECTED_XCODE_VERSION: '26.0.1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Cache Kotlin Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-${{ hashFiles('build.gradle.kts', 'core/**/build.gradle.kts', 'composeApp/build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-
+      - name: Check preinstalled Xcode and runner architecture
+        env:
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+        run: bash scripts/ci/check-apple-toolchain.sh
+      - name: Signed app, XCTest smoke and Kotlin Native tests
+        run: bash scripts/ci/ios-simulator.sh
+      - name: Upload simulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-${{ matrix.architecture }}
+          path: |
+            build/ci/ios/evidence/**
+            **/build/reports/tests/ios*Test/**
+            **/build/test-results/ios*Test/**
+          retention-days: 14

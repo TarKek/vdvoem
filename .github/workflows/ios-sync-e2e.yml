@@ -1,0 +1,131 @@
+name: iOS Android sync E2E (disposable backend)
+
+on:
+  workflow_dispatch:
+    inputs:
+      intel_only:
+        description: 'Только macos-15-intel / iosX64; должно быть true'
+        type: boolean
+        required: true
+        default: true
+      backend_url:
+        description: 'Одноразовый HTTPS endpoint Android-пары: *.trycloudflare.com или *.app.lhr.life; без production'
+        type: string
+        required: true
+      invite_code:
+        description: 'Синтетический код из 8 символов, созданный Android через настоящий sync'
+        type: string
+        required: true
+      marker:
+        description: 'Маркер 1–48 [A-Za-z0-9-]; Android отправил A/D/R/T и создал приватные P/W/G'
+        type: string
+        required: true
+      handoff:
+        description: 'Включить координированный online → backend stop → offline same-Simulator handoff'
+        type: boolean
+        required: false
+        default: false
+      backend_run_id:
+        description: 'Точный disposable backend workflow run ID (нужен для handoff)'
+        type: string
+        required: false
+        default: ''
+      backend_run_attempt:
+        description: 'Точный backend workflow attempt (нужен для handoff)'
+        type: string
+        required: false
+        default: '1'
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ios-sync-e2e-${{ github.ref }}-${{ inputs.marker }}
+  cancel-in-progress: false
+
+jobs:
+  simulator:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      EXPECTED_XCODE_VERSION: '26.0.1'
+      EXPECTED_ARCHITECTURE: x86_64
+      SYNC_E2E_INTEL_ONLY: ${{ inputs.intel_only }}
+      SYNC_E2E_BACKEND_URL: ${{ inputs.backend_url }}
+      SYNC_E2E_INVITE_CODE: ${{ inputs.invite_code }}
+      SYNC_E2E_MARKER: ${{ inputs.marker }}
+      SYNC_E2E_BACKEND_RUN_ID: ${{ inputs.backend_run_id }}
+      SYNC_E2E_BACKEND_ATTEMPT: ${{ inputs.backend_run_attempt }}
+      SYNC_E2E_PRIVATE: ${{ github.workspace }}/build/ci/ios-sync-e2e/private-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Mask the synthetic invite in job logs
+        run: printf '::add-mask::%s\n' "$SYNC_E2E_INVITE_CODE"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache Kotlin Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-${{ hashFiles('build.gradle.kts', 'core/**/build.gradle.kts', 'composeApp/build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-
+      - name: Shared Compose join, exchange and process relaunch
+        if: ${{ !inputs.handoff }}
+        run: bash scripts/ci/ios-sync-e2e.sh
+      - name: Online exchange and private same-job checkpoint
+        if: ${{ inputs.handoff }}
+        env:
+          SYNC_E2E_PHASE: online
+        run: bash scripts/ci/ios-sync-e2e.sh
+      - name: Upload sanitized online-ready checkpoint
+        if: ${{ inputs.handoff && success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sync-e2e-online-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/ci/ios-sync-e2e/evidence/${{ github.run_id }}-${{ github.run_attempt }}-online/online-ready.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for backend cancellation and transport-down confirmation
+        if: ${{ inputs.handoff && success() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SYNC_E2E_PHASE: online
+        run: >-
+          python3 scripts/ci/ios_sync_e2e_handoff.py wait-backend
+          --backend-url "$SYNC_E2E_BACKEND_URL"
+          --run-id "$SYNC_E2E_BACKEND_RUN_ID"
+          --attempt "$SYNC_E2E_BACKEND_ATTEMPT"
+          --output "$SYNC_E2E_PRIVATE/backend-stopped.json"
+      - name: Offline cold launch, same Simulator, database comparison and Native tests
+        if: ${{ inputs.handoff && success() }}
+        env:
+          SYNC_E2E_PHASE: offline
+          SYNC_E2E_STOP_REPORT: ${{ github.workspace }}/build/ci/ios-sync-e2e/private-${{ github.run_id }}-${{ github.run_attempt }}/backend-stopped.json
+        run: bash scripts/ci/ios-sync-e2e.sh
+      # The Android peer must subsequently sync and assert B-<marker>. This job
+      # records that outstanding half explicitly; it does not claim full acceptance.
+      - name: Upload existing full-run evidence
+        if: ${{ always() && !inputs.handoff }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sync-e2e-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/ci/ios-sync-e2e/evidence/**
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Upload filtered handoff evidence
+        if: ${{ always() && inputs.handoff }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sync-e2e-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/ci/ios-sync-e2e/evidence/${{ github.run_id }}-${{ github.run_attempt }}-offline/scope.json
+            build/ci/ios-sync-e2e/evidence/${{ github.run_id }}-${{ github.run_attempt }}-offline/database-checks.json
+            build/ci/ios-sync-e2e/evidence/${{ github.run_id }}-${{ github.run_attempt }}-offline/database-handoff.json
+            build/ci/ios-sync-e2e/evidence/${{ github.run_id }}-${{ github.run_attempt }}-offline/*.png
+            build/ci/ios-sync-e2e/evidence/${{ github.run_id }}-${{ github.run_attempt }}-online/online-ready.json
+          if-no-files-found: error
+          retention-days: 3

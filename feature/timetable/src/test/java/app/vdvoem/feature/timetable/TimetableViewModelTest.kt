@@ -23,8 +23,13 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import app.vdvoem.feature.timetable.resources.Res as R
+import app.vdvoem.feature.timetable.resources.timetable_error_loading
+import app.vdvoem.feature.timetable.resources.timetable_error_missing
+import app.vdvoem.feature.timetable.resources.timetable_error_save
+import app.vdvoem.core.domain.time.*
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -52,26 +57,26 @@ class TimetableViewModelTest {
 
         // 27 ноября 2026 — пятница. Раньше addLesson читал ещё не обновлённый state
         // и мог открыть черновик на предыдущем дне недели.
-        viewModel.selectDate(LocalDate.of(2026, 11, 27))
+        viewModel.selectDate(LocalDate(2026, 11, 27))
         viewModel.addLesson()
         runCurrent()
 
         assertEquals(5, viewModel.state.value.draft?.weekday)
-        assertEquals(LocalDate.of(2026, 11, 27), viewModel.state.value.selectedDate)
+        assertEquals(LocalDate(2026, 11, 27), viewModel.state.value.selectedDate)
         viewModel.viewModelScope.cancel()
     }
 
     @Test
     fun `refresh today moves the day but keeps the selected date`() = runViewModelTest {
-        var now = LocalDate.of(2026, 11, 22)
+        var now = LocalDate(2026, 11, 22)
         val viewModel = createViewModel { now }
         runCurrent()
 
-        val selected = LocalDate.of(2026, 11, 23)
+        val selected = LocalDate(2026, 11, 23)
         viewModel.selectDate(selected)
         runCurrent()
 
-        now = LocalDate.of(2026, 11, 23)
+        now = LocalDate(2026, 11, 23)
         viewModel.refreshToday()
         runCurrent()
 
@@ -233,16 +238,16 @@ class TimetableViewModelTest {
     fun `millis until next midnight includes a one second safety margin`() {
         assertEquals(
             43_201_000L,
-            millisUntilNextMidnight(LocalDateTime.of(2026, 11, 22, 12, 0))
+            millisUntilNextMidnight(LocalDateTime(2026, 11, 22, 12, 0))
         )
         assertEquals(
             2_000L,
-            millisUntilNextMidnight(LocalDateTime.of(2026, 11, 22, 23, 59, 59))
+            millisUntilNextMidnight(LocalDateTime(2026, 11, 22, 23, 59, 59))
         )
     }
 
     private fun createViewModel(
-        todayProvider: () -> LocalDate = { LocalDate.of(2026, 11, 22) }
+        todayProvider: () -> LocalDate = { LocalDate(2026, 11, 22) }
     ) = TimetableViewModel(
         repository = FakeLessonRepository(),
         pairRepository = FakePairRepository(),

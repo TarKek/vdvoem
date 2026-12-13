@@ -1,0 +1,65 @@
+name: Ephemeral backend integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vdvoem_ci
+          POSTGRES_USER: vdvoem_ci
+          POSTGRES_PASSWORD: vdvoem_ci_ephemeral
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vdvoem_ci -d vdvoem_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PORT: '18080'
+      JDBC_URL: jdbc:postgresql://127.0.0.1:5432/vdvoem_ci
+      DB_USER: vdvoem_ci
+      DB_PASSWORD: vdvoem_ci_ephemeral
+      DB_POOL: '3'
+      STORAGE_DIR: ${{ github.workspace }}/build/ci/backend/storage
+      ADMIN_TOKEN: ''
+      VDVOEM_TEST_DATABASE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Server tests and distribution
+        run: bash server/gradlew -p server test installDist --console=plain --stacktrace --max-workers=2
+      - name: Real PostgreSQL and HTTP API contract
+        run: bash scripts/ci/backend-integration.sh
+      - name: Upload backend evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-integration
+          path: |
+            build/ci/backend/**
+            server/build/reports/tests/**
+            server/build/test-results/**
+          retention-days: 14

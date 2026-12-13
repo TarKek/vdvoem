@@ -2,7 +2,6 @@ package app.vdvoem.widget
 
 import android.content.Context
 import app.vdvoem.R
-import app.vdvoem.core.domain.model.CalendarEvent
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.birthdays
 import app.vdvoem.core.domain.model.upcomingDate
@@ -10,8 +9,9 @@ import app.vdvoem.core.domain.repository.CalendarRepository
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.time.Dates
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
 import org.koin.core.context.GlobalContext
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -51,7 +51,9 @@ internal object CalendarWidgetState {
 
         return CalendarWidgetData(
             headerLabel = context.getString(R.string.widget_calendar_label),
-            dateLabel = today.format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())),
+            dateLabel = today.toJavaLocalDate().format(
+                DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())
+            ),
             emptyLabel = context.getString(R.string.widget_calendar_empty),
             items = upcomingEvents(
                 events,
@@ -86,6 +88,6 @@ internal object CalendarWidgetState {
     private fun whenLabel(context: Context, date: LocalDate, daysUntil: Long): String = when (daysUntil) {
         0L -> context.getString(R.string.widget_calendar_today)
         1L -> context.getString(R.string.widget_calendar_tomorrow)
-        else -> date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+        else -> date.toJavaLocalDate().format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
     }
 }

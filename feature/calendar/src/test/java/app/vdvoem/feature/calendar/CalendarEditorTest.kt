@@ -2,7 +2,7 @@ package app.vdvoem.feature.calendar
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class CalendarEditorTest {
     @Test
@@ -16,7 +16,7 @@ class CalendarEditorTest {
             id = "anniversary",
             pairId = "pair-id",
             title = "Годовщина",
-            date = LocalDate.of(2026, 12, 20),
+            date = LocalDate(2026, 12, 20),
             dateMillis = 1L,
             annual = true,
             daysLeft = 13

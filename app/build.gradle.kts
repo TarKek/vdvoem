@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("com.android.application")
@@ -29,6 +30,19 @@ android {
         targetSdk = 35
         versionCode = 34
         versionName = "0.22.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Device smoke must never install over a user's production package or data.
+    if (providers.gradleProperty("kmpQa").orNull == "true") {
+        flavorDimensions += "environment"
+        productFlavors {
+            create("kmpQa") {
+                dimension = "environment"
+                applicationIdSuffix = ".kmpqa"
+                versionNameSuffix = "-kmpqa"
+            }
+        }
     }
 
     signingConfigs {
@@ -71,6 +85,22 @@ android {
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
+    // Одна исходная локализация для общего UI и Android-уведомлений/виджетов.
+    sourceSets["main"].res.srcDir("../composeApp/src/commonMain/composeResources")
+    sourceSets["androidTest"].assets.srcDir("../core/data/schemas")
+    // The migrated dashboard comes from :composeApp; keep its legacy Android copy out of compilation.
+    sourceSets["main"].java.exclude("**/ui/dashboard/DashboardScreen.kt")
+}
+
+kotlin.sourceSets.named("main") {
+    // Legacy-копия сохранена локально; Android-хост использует общий экран из :composeApp.
+    kotlin.exclude("**/ui/dashboard/DashboardScreen.kt")
+}
+
+// AGP contributes app/src/main/java directly to KotlinCompile after Kotlin
+// source-set configuration; filter the task as the final compilation boundary.
+tasks.withType<KotlinCompile>().configureEach {
+    exclude("**/ui/dashboard/DashboardScreen.kt")
 }
 
 dependencies {
@@ -85,8 +115,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("io.insert-koin:koin-android:4.0.0")
-    implementation("io.insert-koin:koin-androidx-compose:4.0.0")
+    implementation("io.insert-koin:koin-android:4.1.1")
+    implementation("io.insert-koin:koin-androidx-compose:4.1.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
@@ -113,11 +143,14 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // JVM-тесты чистой логики: только тестовая конфигурация.
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
+    implementation(project(":composeApp"))
+    implementation("androidx.room:room-runtime:2.7.2")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlin:kotlin-test:2.0.21")
+    testImplementation(kotlin("test"))
     // org.json в JVM-тестах не заглушка из android.jar, а рабочая реализация.
     testImplementation("org.json:json:20240303")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

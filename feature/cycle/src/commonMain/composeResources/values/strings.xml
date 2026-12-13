@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="cycle_months">
+        <item>Январь</item><item>Февраль</item><item>Март</item><item>Апрель</item>
+        <item>Май</item><item>Июнь</item><item>Июль</item><item>Август</item>
+        <item>Сентябрь</item><item>Октябрь</item><item>Ноябрь</item><item>Декабрь</item>
+    </string-array>
+    <string name="cycle_module_title">Цикл</string>
+    <string name="cycle_module_description">Календарь цикла: дневные данные общие для пары, новые даты месячных и параметры оценки — только на этом устройстве</string>
+
+    <!-- Фазы -->
+    <string name="cycle_phase_period">Месячные</string>
+    <string name="cycle_phase_follicular">Фолликулярная фаза</string>
+    <string name="cycle_phase_ovulation">Овуляция</string>
+    <string name="cycle_phase_luteal">Лютеиновая фаза</string>
+
+    <!-- Hero -->
+    <string name="cycle_hero_period_day">Месячные: %1$d-й день</string>
+    <string name="cycle_hero_today">Ориентировочное начало — сегодня</string>
+    <string name="cycle_hero_unknown">Нет данных для прогноза</string>
+    <string name="cycle_badge_late">Задержка</string>
+    <string name="cycle_ovulation_on">Приблизительная календарная оценка овуляции: %1$s</string>
+    <string name="cycle_hero_ongoing">Дата окончания пока не записана</string>
+    <string name="cycle_hero_expected_date">Ориентировочная дата начала: %1$s</string>
+    <string name="cycle_hero_expected_passed">Ожидались %1$s. Нового начала пока нет в записях.</string>
+    <string name="cycle_estimate_approximate">Все даты прогноза приблизительные. Они не подтверждают начало месячных или овуляцию.</string>
+    <string name="cycle_estimate_needs_data">Добавляйте фактические даты начала и окончания.</string>
+    <string name="cycle_estimate_source_none">Для оценки нужны записанные начала и длина цикла из истории или ваших настроек.</string>
+    <string name="cycle_estimate_source_settings">Источник: указанная вами длина цикла. Она используется, когда в истории ещё нет интервалов между началами; значения по умолчанию не подставляются.</string>
+    <string name="cycle_estimate_source_preliminary">Предварительная оценка: медиана доступных интервалов между началами (не более 6 последних). Половина дня округляется вверх; истории пока мало.</string>
+    <string name="cycle_estimate_source_history">Источник: медиана не более 6 последних интервалов между записанными началами. Половина дня округляется вверх.</string>
+    <string name="cycle_estimate_variable">Длина записанных циклов различается. Календарная оценка может быть менее точной.</string>
+    <string name="cycle_estimate_not_contraception">Эта оценка не подходит для контрацепции и определения безопасных дней.</string>
+    <string name="cycle_period_estimate_unknown">Длительность месячных для прогноза пока неизвестна.</string>
+    <string name="cycle_period_estimate_history">по завершённым записям</string>
+    <string name="cycle_period_estimate_preliminary">предварительно, по завершённым записям</string>
+    <string name="cycle_period_estimate_settings">из настроек</string>
+
+    <plurals name="cycle_period_duration_estimate">
+        <item quantity="one">Оценка длительности: %1$d день (%2$s)</item>
+        <item quantity="few">Оценка длительности: %1$d дня (%2$s)</item>
+        <item quantity="many">Оценка длительности: %1$d дней (%2$s)</item>
+        <item quantity="other">Оценка длительности: %1$d дня (%2$s)</item>
+    </plurals>
+
+    <plurals name="cycle_days_left">
+        <item quantity="one">Ориентировочно до начала %1$d день</item>
+        <item quantity="few">Ориентировочно до начала %1$d дня</item>
+        <item quantity="many">Ориентировочно до начала %1$d дней</item>
+        <item quantity="other">Ориентировочно до начала %1$d дня</item>
+    </plurals>
+
+    <plurals name="cycle_late">
+        <item quantity="one">Задержка на %1$d день</item>
+        <item quantity="few">Задержка на %1$d дня</item>
+        <item quantity="many">Задержка на %1$d дней</item>
+        <item quantity="other">Задержка на %1$d дня</item>
+    </plurals>
+
+    <plurals name="cycle_cycle_lasted">
+        <item quantity="one">Цикл длился %1$d день</item>
+        <item quantity="few">Цикл длился %1$d дня</item>
+        <item quantity="many">Цикл длился %1$d дней</item>
+        <item quantity="other">Цикл длился %1$d дня</item>
+    </plurals>
+
+    <plurals name="cycle_hero_average">
+        <item quantity="one">Обычно цикл длится %1$d день</item>
+        <item quantity="few">Обычно цикл длится %1$d дня</item>
+        <item quantity="many">Обычно цикл длится %1$d дней</item>
+        <item quantity="other">Обычно цикл длится %1$d дня</item>
+    </plurals>
+
+    <plurals name="cycle_history_length">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+
+    <!-- Действия -->
+    <string name="cycle_action_period">Изменить месячные</string>
+    <string name="cycle_action_symptoms">Симптомы</string>
+    <string name="cycle_action_note">Заметка</string>
+
+    <!-- Календарь -->
+    <string name="cycle_calendar_title">Календарь</string>
+    <string name="cycle_legend_period">Записанные месячные</string>
+    <string name="cycle_legend_forecast">Приблизительный прогноз</string>
+    <string name="cycle_legend_ovulation">Оценка овуляции</string>
+    <string name="cycle_legend_selected">Выбранный день</string>
+    <string name="cycle_calendar_hint">Заливка — записанные месячные, пунктир — прогноз. Кругом отмечено сегодня, рамкой — выбранный день. Нажмите день для записей.</string>
+    <string name="cycle_day_fertile">Приблизительная календарная оценка фертильного дня</string>
+    <string name="cycle_day_has_record">Есть запись</string>
+
+    <!-- История -->
+    <string name="cycle_history_title">История циклов</string>
+    <string name="cycle_history_empty">История появится после второго цикла</string>
+    <string name="cycle_history_range">%1$s — %2$s</string>
+    <string name="cycle_current_cycle">Текущий цикл: %1$d-й день</string>
+
+    <!-- График -->
+    <string name="cycle_chart_title">Динамика цикла</string>
+    <string name="cycle_chart_empty">Нужно хотя бы два цикла, чтобы построить график</string>
+    <string name="cycle_chart_average">Медиана</string>
+    <string name="cycle_chart_shortest">Короткая</string>
+    <string name="cycle_chart_longest">Длинная</string>
+
+    <!-- Советы -->
+    <string name="cycle_tips_title">Советы на день</string>
+
+    <!-- Пустое состояние -->
+    <string name="cycle_empty_title">Отметьте начало месячных</string>
+    <string name="cycle_empty_message">Начните с фактической даты начала месячных. Новые записи месячных и параметры оценки хранятся только на этом устройстве и не синхронизируются. Дневные записи остаются общими для пары.</string>
+    <string name="cycle_empty_action">Добавить месячные</string>
+
+    <!-- Шторка «Месячные» -->
+    <string name="cycle_sheet_period_title">Месячные</string>
+    <string name="cycle_sheet_period_started">Начались сегодня</string>
+    <string name="cycle_sheet_period_ended">Месячные закончились</string>
+    <string name="cycle_sheet_period_pick">Выбрать дату начала</string>
+    <string name="cycle_sheet_period_hint">Откроется редактор записи. Новые записи месячных и параметры оценки хранятся только на этом устройстве и не синхронизируются. Дневные записи остаются общими для пары.</string>
+
+    <!-- Явные записи месячных -->
+    <string name="cycle_periods_title">Записи месячных</string>
+    <string name="cycle_periods_empty">Записей пока нет. Добавьте фактическую дату начала; окончание можно указать позже.</string>
+    <string name="cycle_period_add">Добавить месячные</string>
+    <string name="cycle_period_edit">Изменить запись месячных</string>
+    <string name="cycle_period_start_value">Начало: %1$s</string>
+    <string name="cycle_period_end_value">Окончание: %1$s</string>
+    <string name="cycle_period_end_unknown">Окончание пока не записано</string>
+    <string name="cycle_period_start_label">Первый день (ГГГГ-ММ-ДД)</string>
+    <string name="cycle_period_end_label">Последний день включительно (ГГГГ-ММ-ДД)</string>
+    <string name="cycle_date_format">Год-месяц-день, например 2026-12-01. Указывайте фактические даты, не будущие.</string>
+    <string name="cycle_period_ongoing">Ещё идут / окончание неизвестно</string>
+    <string name="cycle_period_ongoing_hint">Дата окончания останется пустой. Когда она станет известна, выключите переключатель и укажите последний день.</string>
+    <string name="cycle_period_local_privacy">Даты начала и окончания этой записи хранятся только на этом устройстве и не синхронизируются с партнёром.</string>
+    <string name="cycle_period_delete">Удалить месячные</string>
+    <string name="cycle_period_delete_title">Удалить запись месячных?</string>
+    <string name="cycle_period_delete_message">Начало и окончание будут удалены из локальных записей, прогноз пересчитается. Дневные симптомы и заметки сохранятся.</string>
+    <string name="cycle_day_add_period">Добавить месячные с этого дня</string>
+    <string name="cycle_day_edit_period">Изменить месячные за этот день</string>
+    <string name="cycle_day_privacy">Симптомы, выделения, настроение, вес и заметка за день общие для пары. Новые даты месячных и параметры оценки хранятся только на этом устройстве и не синхронизируются.</string>
+
+    <!-- Настройки: только явный резерв для оценки -->
+    <string name="cycle_settings_title">Настройки оценки</string>
+    <string name="cycle_settings_meaning">Укажите свои значения как резерв, пока в истории нет нужных данных. Пустое поле означает «не задано». Значения по умолчанию не подставляются и не считаются нормой.</string>
+    <string name="cycle_settings_cycle_length">Длина цикла, дней</string>
+    <string name="cycle_settings_period_length">Длительность месячных, дней</string>
+    <string name="cycle_settings_cycle_hint">От первого дня одних месячных до первого дня следующих. Резерв для оценки, пока в истории нет интервалов между началами.</string>
+    <string name="cycle_settings_period_hint">Сколько дней обычно идут месячные. Резерв, пока нет записей с известным окончанием; фактическую дату окончания не заполняет.</string>
+    <string name="cycle_settings_positive">Введите положительное целое число или оставьте поле пустым.</string>
+    <string name="cycle_settings_privacy">Новые параметры оценки сохраняются только на этом устройстве и не синхронизируются с партнёром. До первого локального сохранения используются прежние общие настройки; они сохраняются без изменений. Дневные записи остаются общими для пары.</string>
+
+    <!-- Шторка дня -->
+    <string name="cycle_sheet_day_today">Сегодня</string>
+    <string name="cycle_sheet_period_toggle">День месячных</string>
+    <string name="cycle_field_flow">Выделения</string>
+    <string name="cycle_flow_none">Нет</string>
+    <string name="cycle_flow_light">Слабые</string>
+    <string name="cycle_flow_medium">Средние</string>
+    <string name="cycle_flow_heavy">Сильные</string>
+    <string name="cycle_sheet_symptoms">Симптомы</string>
+    <string name="cycle_sheet_mood">Настроение</string>
+    <string name="cycle_sheet_weight">Вес, кг</string>
+    <string name="cycle_sheet_note">Заметка</string>
+    <string name="cycle_sheet_note_hint">Как прошёл день?</string>
+    <string name="cycle_sheet_save">Сохранить</string>
+    <string name="cycle_sheet_cancel">Отмена</string>
+    <string name="cycle_sheet_clear">Удалить запись</string>
+    <string name="cycle_clear_confirm_title">Удалить запись за день?</string>
+    <string name="cycle_clear_confirm_message">Запись за этот день будет удалена у обоих партнёров.</string>
+    <string name="cycle_ok">Готово</string>
+    <string name="cycle_error_save">Не удалось сохранить изменения. Попробуй ещё раз.</string>
+    <string name="cycle_error_loading">Записи ещё загружаются. Сохрани изменения чуть позже.</string>
+    <string name="cycle_error_missing">Исходная запись удалена или недоступна. Твои правки остались в черновике.</string>
+    <string name="cycle_error_dates">Введите даты в формате ГГГГ-ММ-ДД. Последний день не может быть раньше первого.</string>
+    <string name="cycle_error_future">Фактическая дата не может быть в будущем. Исправьте начало или окончание.</string>
+    <string name="cycle_error_overlap">Эти даты пересекаются с другой записью месячных. Проверьте начало и окончание обеих записей.</string>
+
+    <!-- Симптомы -->
+    <string name="cycle_symptom_cramps">Спазмы</string>
+    <string name="cycle_symptom_headache">Головная боль</string>
+    <string name="cycle_symptom_backache">Боль в спине</string>
+    <string name="cycle_symptom_acne">Высыпания</string>
+    <string name="cycle_symptom_bloating">Вздутие</string>
+    <string name="cycle_symptom_fatigue">Усталость</string>
+    <string name="cycle_symptom_nausea">Тошнота</string>
+    <string name="cycle_symptom_breasts">Грудь</string>
+    <string name="cycle_symptom_sleep">Плохой сон</string>
+
+    <!-- Настроение -->
+    <string name="cycle_mood_happy">Радостно</string>
+    <string name="cycle_mood_calm">Спокойно</string>
+    <string name="cycle_mood_sad">Грустно</string>
+    <string name="cycle_mood_irritable">Раздражение</string>
+    <string name="cycle_mood_anxious">Тревожно</string>
+    <string name="cycle_mood_energetic">Энергично</string>
+
+    <string-array name="cycle_weekdays">
+        <item>Пн</item>
+        <item>Вт</item>
+        <item>Ср</item>
+        <item>Чт</item>
+        <item>Пт</item>
+        <item>Сб</item>
+        <item>Вс</item>
+    </string-array>
+
+    <string-array name="cycle_tips_period">
+        <item>Тепло и покой</item>
+        <item>Больше железа</item>
+        <item>Лёгкое движение</item>
+    </string-array>
+
+    <string-array name="cycle_tips_period_text">
+        <item>Грелка на живот и тёплый чай расслабляют мышцы и уменьшают спазмы.</item>
+        <item>Гречка, печень, гранат и зелень поддержат силы в дни потери крови.</item>
+        <item>Прогулка или растяжка снимают боль лучше, чем полный покой.</item>
+    </string-array>
+
+    <string-array name="cycle_tips_follicular">
+        <item>Энергия растёт</item>
+        <item>Больше белка</item>
+        <item>Планы на двоих</item>
+    </string-array>
+
+    <string-array name="cycle_tips_follicular_text">
+        <item>Первая половина цикла — лучшее время для новых дел и тренировок.</item>
+        <item>Белок и овощи помогут восстановиться после месячных.</item>
+        <item>Договоритесь о совместных выходных, пока сил больше всего.</item>
+    </string-array>
+
+    <string-array name="cycle_tips_ovulation">
+        <item>Пик сил</item>
+        <item>Вода и клетчатка</item>
+        <item>Больше тепла</item>
+    </string-array>
+
+    <string-array name="cycle_tips_ovulation_text">
+        <item>Овуляция часто совпадает с максимумом энергии — используйте это.</item>
+        <item>Так меньше отёков и легче пищеварение.</item>
+        <item>Обнимайтесь: в эти дни близость особенно приятна.</item>
+    </string-array>
+
+    <string-array name="cycle_tips_luteal">
+        <item>Магний и сон</item>
+        <item>Берегите себя</item>
+        <item>Меньше соли</item>
+    </string-array>
+
+    <string-array name="cycle_tips_luteal_text">
+        <item>Орехи и зелень плюс восемь часов сна сглаживают перепады настроения.</item>
+        <item>ПМС — это гормоны, а не характер. Снизьте темп без вины.</item>
+        <item>Соль задерживает воду — отсюда отёки и тяжесть.</item>
+    </string-array>
+    <string name="cycle_error_weight">Введите вес от 20 до 300 кг</string>
+    <string name="cycle_previous_month">Предыдущий месяц</string>
+    <string name="cycle_next_month">Следующий месяц</string>
+</resources>

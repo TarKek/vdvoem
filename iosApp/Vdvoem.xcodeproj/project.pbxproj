@@ -1,0 +1,385 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* AppDelegate.swift */; };
+		A10000000000000000000002 /* AppSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* AppSmokeTests.swift */; };
+		A10000000000000000000003 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A60000000000000000000001 /* InfoPlist.strings */; };
+		B10000000000000000000001 /* CalendarWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* CalendarWidget.swift */; };
+		B10000000000000000000002 /* CycleWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* CycleWidget.swift */; };
+		B10000000000000000000003 /* SnapshotTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* SnapshotTimelineProvider.swift */; };
+		B10000000000000000000004 /* VdvoemWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* VdvoemWidgets.swift */; };
+		B10000000000000000000005 /* WidgetCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000005 /* WidgetCopy.swift */; };
+		B10000000000000000000006 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000006 /* WidgetSnapshot.swift */; };
+		B10000000000000000000007 /* WidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000007 /* WidgetSnapshotStore.swift */; };
+		B10000000000000000000008 /* WishWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000008 /* WishWidget.swift */; };
+		B10000000000000000000009 /* VdvoemWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B2000000000000000000000B /* VdvoemWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A30000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A90000000000000000000001;
+			remoteInfo = Vdvoem;
+		};
+		B30000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B90000000000000000000001;
+			remoteInfo = VdvoemWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B00000000000000000000001 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (B10000000000000000000009 /* VdvoemWidgets.appex in Embed App Extensions */,);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A20000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A20000000000000000000002 /* AppSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSmokeTests.swift; sourceTree = "<group>"; };
+		A20000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000000000000000000004 /* Vdvoem.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vdvoem.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000005 /* VdvoemUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VdvoemUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000006 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A20000000000000000000007 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A20000000000000000000008 /* Vdvoem.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Vdvoem.entitlements; sourceTree = "<group>"; };
+		B20000000000000000000001 /* CalendarWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarWidget.swift; sourceTree = "<group>"; };
+		B20000000000000000000002 /* CycleWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CycleWidget.swift; sourceTree = "<group>"; };
+		B20000000000000000000003 /* SnapshotTimelineProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotTimelineProvider.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* VdvoemWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VdvoemWidgets.swift; sourceTree = "<group>"; };
+		B20000000000000000000005 /* WidgetCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetCopy.swift; sourceTree = "<group>"; };
+		B20000000000000000000006 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		B20000000000000000000007 /* WidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotStore.swift; sourceTree = "<group>"; };
+		B20000000000000000000008 /* WishWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishWidget.swift; sourceTree = "<group>"; };
+		B20000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B2000000000000000000000A /* VdvoemWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VdvoemWidgets.entitlements; sourceTree = "<group>"; };
+		B2000000000000000000000B /* VdvoemWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VdvoemWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A40000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A40000000000000000000002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B40000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A50000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A50000000000000000000002 /* Sources */,
+				A50000000000000000000003 /* UITests */,
+				B50000000000000000000001 /* iosWidgets */,
+				A20000000000000000000003 /* Info.plist */,
+				A20000000000000000000008 /* Vdvoem.entitlements */,
+				A60000000000000000000001 /* InfoPlist.strings */,
+				A50000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A50000000000000000000002 /* Sources */ = {isa = PBXGroup; children = (A20000000000000000000001 /* AppDelegate.swift */,); path = Sources; sourceTree = "<group>"; };
+		A50000000000000000000003 /* UITests */ = {isa = PBXGroup; children = (A20000000000000000000002 /* AppSmokeTests.swift */,); path = UITests; sourceTree = "<group>"; };
+		A50000000000000000000004 /* Products */ = {isa = PBXGroup; children = (A20000000000000000000004 /* Vdvoem.app */, A20000000000000000000005 /* VdvoemUITests.xctest */, B2000000000000000000000B /* VdvoemWidgets.appex */,); name = Products; sourceTree = "<group>"; };
+		B50000000000000000000001 /* iosWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				B20000000000000000000001 /* CalendarWidget.swift */,
+				B20000000000000000000002 /* CycleWidget.swift */,
+				B20000000000000000000003 /* SnapshotTimelineProvider.swift */,
+				B20000000000000000000004 /* VdvoemWidgets.swift */,
+				B20000000000000000000005 /* WidgetCopy.swift */,
+				B20000000000000000000006 /* WidgetSnapshot.swift */,
+				B20000000000000000000007 /* WidgetSnapshotStore.swift */,
+				B20000000000000000000008 /* WishWidget.swift */,
+				B20000000000000000000009 /* Info.plist */,
+				B2000000000000000000000A /* VdvoemWidgets.entitlements */,
+			);
+			name = iosWidgets;
+			path = ../iosWidgets;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXVariantGroup section */
+		A60000000000000000000001 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = (A20000000000000000000006 /* ru */, A20000000000000000000007 /* en */,); name = InfoPlist.strings; sourceTree = "<group>"; };
+/* End PBXVariantGroup section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A70000000000000000000001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000003 /* InfoPlist.strings in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
+		A70000000000000000000002 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B70000000000000000000001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A80000000000000000000001 /* Compile shared Kotlin framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			name = "Compile shared Kotlin framework";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "set -euo pipefail\nif [ \"${OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED:-}\" = \"YES\" ]; then\n  exit 0\nfi\ncd \"$SRCROOT/..\"\nbash ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --console=plain --max-workers=2\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A80000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* AppDelegate.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		A80000000000000000000003 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000002 /* AppSmokeTests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		B80000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000001 /* CalendarWidget.swift in Sources */,
+				B10000000000000000000002 /* CycleWidget.swift in Sources */,
+				B10000000000000000000003 /* SnapshotTimelineProvider.swift in Sources */,
+				B10000000000000000000004 /* VdvoemWidgets.swift in Sources */,
+				B10000000000000000000005 /* WidgetCopy.swift in Sources */,
+				B10000000000000000000006 /* WidgetSnapshot.swift in Sources */,
+				B10000000000000000000007 /* WidgetSnapshotStore.swift in Sources */,
+				B10000000000000000000008 /* WishWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		A90000000000000000000001 /* Vdvoem */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC0000000000000000000002 /* Build configuration list for PBXNativeTarget Vdvoem */;
+			buildPhases = (A80000000000000000000001 /* Compile shared Kotlin framework */, A80000000000000000000002 /* Sources */, A40000000000000000000001 /* Frameworks */, A70000000000000000000001 /* Resources */, B00000000000000000000001 /* Embed App Extensions */,);
+			buildRules = ();
+			dependencies = (BB0000000000000000000001 /* PBXTargetDependency */,);
+			name = Vdvoem;
+			productName = Vdvoem;
+			productReference = A20000000000000000000004 /* Vdvoem.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A90000000000000000000002 /* VdvoemUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC0000000000000000000003 /* Build configuration list for PBXNativeTarget VdvoemUITests */;
+			buildPhases = (A80000000000000000000003 /* Sources */, A40000000000000000000002 /* Frameworks */, A70000000000000000000002 /* Resources */,);
+			buildRules = ();
+			dependencies = (AB0000000000000000000001 /* PBXTargetDependency */,);
+			name = VdvoemUITests;
+			productName = VdvoemUITests;
+			productReference = A20000000000000000000005 /* VdvoemUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		B90000000000000000000001 /* VdvoemWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BC0000000000000000000001 /* Build configuration list for PBXNativeTarget VdvoemWidgets */;
+			buildPhases = (B80000000000000000000001 /* Sources */, B40000000000000000000001 /* Frameworks */, B70000000000000000000001 /* Resources */,);
+			buildRules = ();
+			dependencies = ();
+			name = VdvoemWidgets;
+			productName = VdvoemWidgets;
+			productReference = B2000000000000000000000B /* VdvoemWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					A90000000000000000000001 = {CreatedOnToolsVersion = 26.0; SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; }; };
+					A90000000000000000000002 = {CreatedOnToolsVersion = 26.0; TestTargetID = A90000000000000000000001; };
+					B90000000000000000000001 = {CreatedOnToolsVersion = 26.0; SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; }; };
+				};
+			};
+			buildConfigurationList = AC0000000000000000000001 /* Build configuration list for PBXProject Vdvoem */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (ru, en, Base,);
+			mainGroup = A50000000000000000000001;
+			productRefGroup = A50000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A90000000000000000000001 /* Vdvoem */, A90000000000000000000002 /* VdvoemUITests */, B90000000000000000000001 /* VdvoemWidgets */,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXTargetDependency section */
+		AB0000000000000000000001 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = A90000000000000000000001 /* Vdvoem */; targetProxy = A30000000000000000000001 /* PBXContainerItemProxy */; };
+		BB0000000000000000000001 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = B90000000000000000000001 /* VdvoemWidgets */; targetProxy = B30000000000000000000001 /* PBXContainerItemProxy */; };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AD0000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)",);
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AD0000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AD0000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Vdvoem.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 33;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../composeApp/build/bin/$(KOTLIN_FRAMEWORK_TARGET)/debugFramework",);
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				KOTLIN_FRAMEWORK_TARGET = iosSimulatorArm64;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+				MARKETING_VERSION = 0.21.0;
+				OTHER_LDFLAGS = ("$(inherited)", "-framework", VdvoemApp,);
+				PRODUCT_BUNDLE_IDENTIFIER = app.vdvoem;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AD0000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Vdvoem.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 33;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../composeApp/build/bin/$(KOTLIN_FRAMEWORK_TARGET)/releaseFramework",);
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				KOTLIN_FRAMEWORK_TARGET = iosSimulatorArm64;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+				MARKETING_VERSION = 0.21.0;
+				OTHER_LDFLAGS = ("$(inherited)", "-framework", VdvoemApp,);
+				PRODUCT_BUNDLE_IDENTIFIER = app.vdvoem;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BD0000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ../iosWidgets/VdvoemWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 33;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../iosWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
+				MARKETING_VERSION = 0.21.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vdvoem.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BD0000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ../iosWidgets/VdvoemWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 33;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../iosWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
+				MARKETING_VERSION = 0.21.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vdvoem.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AD0000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vdvoem.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Vdvoem;
+			};
+			name = Debug;
+		};
+		AD0000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.vdvoem.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Vdvoem;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AC0000000000000000000001 /* Build configuration list for PBXProject Vdvoem */ = {isa = XCConfigurationList; buildConfigurations = (AD0000000000000000000001 /* Debug */, AD0000000000000000000002 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AC0000000000000000000002 /* Build configuration list for PBXNativeTarget Vdvoem */ = {isa = XCConfigurationList; buildConfigurations = (AD0000000000000000000003 /* Debug */, AD0000000000000000000004 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AC0000000000000000000003 /* Build configuration list for PBXNativeTarget VdvoemUITests */ = {isa = XCConfigurationList; buildConfigurations = (AD0000000000000000000005 /* Debug */, AD0000000000000000000006 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		BC0000000000000000000001 /* Build configuration list for PBXNativeTarget VdvoemWidgets */ = {isa = XCConfigurationList; buildConfigurations = (BD0000000000000000000001 /* Debug */, BD0000000000000000000002 /* Release */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = AA0000000000000000000001 /* Project object */;
+}

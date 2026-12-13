@@ -2,17 +2,20 @@ package app.vdvoem.widget
 
 import android.content.Context
 import app.vdvoem.R
-import app.vdvoem.core.domain.cycle.CyclePhase
 import app.vdvoem.core.domain.cycle.CycleStats
+import app.vdvoem.core.domain.cycle.actualPeriodDates
 import app.vdvoem.core.domain.cycle.buildForecast
 import app.vdvoem.core.domain.model.CycleDay
 import app.vdvoem.core.domain.model.CycleSettings
 import app.vdvoem.core.domain.repository.CycleRepository
 import app.vdvoem.core.domain.time.Dates
+import app.vdvoem.core.domain.time.isBefore
+import app.vdvoem.core.domain.time.plusDays
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
 import org.koin.core.context.GlobalContext
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -43,13 +46,18 @@ internal data class CycleWidgetData(
  * Виджет живёт в процессе приложения, поэтому берёт зависимости из общего Koin-контейнера.
  * Если контейнер ещё не поднялся (например, процесс разбудил только AppWidget),
  * виджет не падает, а показывает empty state.
+ * До отдельного opt-in используются только прежние общие дни и настройки;
+ * локальные периоды и локальные настройки прогноза сюда не передаются.
  */
 internal object CycleWidgetState {
 
     suspend fun load(context: Context): CycleWidgetData {
         val snapshot = runCatching {
             val repository = GlobalContext.get().get<CycleRepository>()
-            combine(repository.observeDays(), repository.observeSettings()) { days, settings ->
+            combine(
+                repository.observeDays(),
+                repository.observeSettings()
+            ) { days, settings ->
                 CycleSnapshot(days, settings)
             }.first()
         }.getOrNull()
@@ -57,58 +65,50 @@ internal object CycleWidgetState {
         val today = Dates.today()
         val days = snapshot?.days.orEmpty()
         val settings = snapshot?.settings
-        val stats = buildForecast(days = days, settings = settings, today = today)
-
-        // Удалённые дни не считаем: buildForecast их тоже игнорирует.
-        val periodDates = days.asSequence()
-            .filter { it.deletedAt == null && it.period }
-            .map { Dates.toLocalDate(it.dateMillis) }
-            .toSet()
-
-        val known = stats.lastPeriodStart != null
+        val stats = buildForecast(
+            days = days,
+            settings = settings,
+            today = today
+        )
+        val periodDates = actualPeriodDates(days = days, today = today)
+        val periodRecordedToday = today in periodDates
+        val known = stats.lastPeriodStart != null && stats.currentDay > 0
 
         return CycleWidgetData(
-            dateLabel = today.format(
+            dateLabel = today.toJavaLocalDate().format(
                 DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())
             ),
             dayLabel = if (known) context.getString(R.string.widget_cycle_day, stats.currentDay) else null,
-            phaseLabel = if (known) context.getString(phaseName(stats.phase)) else null,
-            hintLabel = hint(context, stats),
+            phaseLabel = if (periodRecordedToday) context.getString(R.string.widget_cycle_phase_period) else null,
+            hintLabel = hint(context, stats, periodRecordedToday),
             markers = markers(today = today, periodDates = periodDates, stats = stats)
         )
     }
 
-    private fun phaseName(phase: CyclePhase): Int = when (phase) {
-        CyclePhase.PERIOD -> R.string.widget_cycle_phase_period
-        CyclePhase.FOLLICULAR -> R.string.widget_cycle_phase_follicular
-        CyclePhase.OVULATION -> R.string.widget_cycle_phase_ovulation
-        CyclePhase.LUTEAL -> R.string.widget_cycle_phase_luteal
-    }
-
     /** Одна короткая строка под днём цикла: что происходит сейчас. */
-    private fun hint(context: Context, stats: CycleStats): String {
+    private fun hint(context: Context, stats: CycleStats, periodRecordedToday: Boolean): String {
         val daysUntil = stats.daysUntilNextPeriod
+        val expected = stats.nextPeriodStart
         return when {
-            stats.lastPeriodStart == null ->
-                context.getString(R.string.widget_cycle_empty)
-
-            stats.phase == CyclePhase.PERIOD ->
+            periodRecordedToday ->
                 context.getString(R.string.widget_cycle_period_now)
 
-            stats.isLate ->
+            expected != null && stats.expectedDatePassed ->
                 context.getString(
-                    R.string.widget_cycle_late,
-                    (stats.currentDay - stats.averageLength).coerceAtLeast(1)
+                    R.string.widget_cycle_expected_missing,
+                    expected.toJavaLocalDate().format(
+                        DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+                    )
                 )
 
-            daysUntil == null ->
-                context.getString(R.string.widget_cycle_empty)
-
-            daysUntil <= 0L ->
+            daysUntil == 0L ->
                 context.getString(R.string.widget_cycle_period_today)
 
+            daysUntil != null && daysUntil > 0L ->
+                context.getString(R.string.widget_cycle_approximate_until, daysUntil.toInt())
+
             else ->
-                context.getString(R.string.widget_cycle_until_period, daysUntil.toInt())
+                context.getString(R.string.widget_cycle_forecast_unknown)
         }
     }
 
@@ -128,8 +128,10 @@ internal object CycleWidgetState {
             val date = today.plusDays(offset.toLong())
             when {
                 date in periodDates -> CycleDayMarker.PERIOD
-                forecastStart != null && forecastEnd != null &&
-                    !date.isBefore(forecastStart) && date.isBefore(forecastEnd) ->
+                !stats.expectedDatePassed && forecastStart != null &&
+                    (date == forecastStart ||
+                        (stats.periodLength > 0 && forecastEnd != null &&
+                            !date.isBefore(forecastStart) && date.isBefore(forecastEnd))) ->
                     CycleDayMarker.FORECAST
 
                 else -> CycleDayMarker.NONE
