@@ -36,11 +36,16 @@ class SyncException(
  */
 class SyncApi(private val settings: SyncSettingsStore) {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        explicitNulls = false
-        encodeDefaults = true
-        coerceInputValues = true
+    private val json = wireJson
+
+    internal companion object Wire {
+        private const val TIMEOUT_MILLIS = 20_000L
+        val wireJson = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+            encodeDefaults = true
+            coerceInputValues = true
+        }
     }
 
     private val client = HttpClient(createHttpEngine()) {
@@ -114,7 +119,7 @@ class SyncApi(private val settings: SyncSettingsStore) {
             header("X-Device-Id", settings.deviceId())
             header("X-Preference-Key", settings.preferenceKey())
             contentType(ContentType.Application.Json)
-            setBody(PushRequestDto(baseTime = cfg.lastServerTime, changes = changes))
+            setBody(changes.pushBody(cfg.lastServerTime))
         }.bodyAsText()
         decode(text)
     }
@@ -174,7 +179,4 @@ class SyncApi(private val settings: SyncSettingsStore) {
         )
     }
 
-    private companion object {
-        const val TIMEOUT_MILLIS = 20_000L
-    }
 }

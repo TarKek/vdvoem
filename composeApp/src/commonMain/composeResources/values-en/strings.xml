@@ -14,8 +14,13 @@
     <string name="backup_export">Save data to file</string>
     <string name="backup_import">Load data from file</string>
     <string name="backup_export_done">File saved</string>
-    <string name="backup_import_done">Records loaded: %1$d</string>
-    <string name="backup_failed">Couldn\u0027t do it: the file is damaged or not suitable</string>
+    <string name="backup_import_done">Restored: %1$d. Skipped: %2$d</string>
+    <string name="backup_failed">The file is empty, damaged or contains data from another couple</string>
+    <string name="backup_cancelled">Cancelled</string>
+    <string name="backup_no_pair">A current couple profile is required to export</string>
+    <string name="backup_read_failed">Could not read the file</string>
+    <string name="backup_write_failed">Could not write the file</string>
+    <string name="backup_database_failed">Could not process data in the local database. Please try again</string>
 
     <string name="dashboard_hero_title">The two of you</string>
     <string name="dashboard_hero_text">Shared plans, wishes and gifts in one place. Start by setting up your couple.</string>
@@ -225,8 +230,8 @@
     <string name="more_store_title">Features</string>
     <string name="more_store_text">Everything is already built in — choose what to show in navigation</string>
     <string name="more_data_title">Data</string>
-    <string name="more_export_text">Back up shared couple data to a file</string>
-    <string name="more_import_text">Adds records from a backup, keeps your current data</string>
+    <string name="more_export_text">Unencrypted JSON includes couple data, legacy cycle and diary entries, private reminders, your surprises and homework with photos. Excludes notes, voice messages, preferences, favorites, drafts, partner answers and edits set aside when you left the couple.</string>
+    <string name="more_import_text">For the same couple or an empty profile. Newer records replace older ones. Personal entries in new modules and hidden surprises require the original installation. Paired quizzes and shared entries by your partner require a connection to that couple.</string>
     <string name="more_update_section">Updates</string>
     <string name="more_update_title">Updates</string>
     <string name="more_update_current">Version %1$s · tap to check for updates</string>
@@ -302,7 +307,9 @@
     <string name="connect_background_action">Allow background work</string>
     <string name="connect_leave">Leave couple</string>
     <string name="connect_leave_title">Leave the couple?</string>
-    <string name="connect_leave_text">Sync settings on this phone will be reset. Your data stays on the device and on the server.</string>
+    <string name="connect_leave_text">Sync will stop on this device. Partner data and couple quizzes will be removed from it. Your moods, support notes and assignments will stay private on this device. Your partner will lose access to them once the server confirms you have left. Unsent changes to dates, plans and topics will be restored only when you rejoin this couple.</string>
+    <string name="connect_leave_unconfirmed">Sync is off on this device. The server did not confirm that you left. Your partner may still see shared entries.</string>
+    <string name="connect_leave_failed">Could not finish leaving on this device. Restart the app and check your couple connection.</string>
     <string name="connect_leave_confirm">Leave</string>
     <string name="more_sync_section">Sync</string>
     <string name="more_sync_title">Connect couple</string>

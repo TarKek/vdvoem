@@ -230,6 +230,24 @@ class TasksViewModelTest {
         savedStateHandle = savedState
     )
 
+    @Test
+    fun `double save writes once and leaves the next draft open`() = runTest(dispatcher) {
+        val repository = FakeTaskRepository()
+        val handle = SavedStateHandle()
+        val vm = createViewModel(repository, handle)
+        vm.addTask()
+        vm.update { it.copy(title = "first") }
+        vm.save()
+        vm.save()
+        vm.addTask()
+        vm.update { it.copy(title = "next") }
+        runCurrent()
+        assertEquals("first", repository.savedTasks.single().title)
+        assertEquals("next", vm.state.value.draft?.title)
+        assertEquals("next", handle.get<String>("task.draft.title"))
+        vm.viewModelScope.cancel()
+    }
+
     private class FakeTaskRepository : TaskRepository {
         var failSave = false
         var initialEmission: CompletableDeferred<Unit>? = null

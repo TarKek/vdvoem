@@ -2,6 +2,8 @@ package app.vdvoem.ui.pair
 
 import app.vdvoem.core.domain.time.Dates
 
+enum class LeaveFailure { Server, Local }
+
 /**
  * Состояние экрана подключения пары.
  *
@@ -18,7 +20,8 @@ sealed interface ConnectState {
         val nameB: String = "",
         val sinceMillis: Long = Dates.startOfDay(Dates.today()),
         val busy: Boolean = false,
-        val error: String? = null
+        val error: String? = null,
+        val leaveFailure: LeaveFailure? = null
     ) : ConnectState
 
     /** Пара создана: показываем код, который нужно передать партнёру. */
@@ -40,7 +43,9 @@ sealed interface ConnectState {
         val sinceMillis: Long = 0L,
         val syncing: Boolean = false,
         val lastSyncMillis: Long = 0L,
-        val error: String? = null
+        val error: String? = null,
+        val leaving: Boolean = false,
+        val leaveFailure: LeaveFailure? = null
     ) : ConnectState
 
     companion object {

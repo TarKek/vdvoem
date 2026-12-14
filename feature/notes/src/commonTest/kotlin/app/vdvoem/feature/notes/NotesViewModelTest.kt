@@ -206,6 +206,25 @@ class NotesViewModelTest {
         }
     }
 
+    @Test
+    fun `double save writes once and leaves the next identical draft open`() = runTest(dispatcher) {
+        val repository = FakeNotesRepository()
+        val handle = SavedStateHandle()
+        val vm = NotesViewModel(repository, handle)
+        vm.addNote()
+        vm.update { it.copy(body = "text") }
+        vm.save()
+        vm.save()
+        vm.dismiss()
+        vm.addNote()
+        vm.update { it.copy(body = "text") }
+        runCurrent()
+        assertEquals(1, repository.savedNotes.size)
+        assertEquals("text", vm.state.value.draft?.body)
+        assertEquals("text", handle.get<String>("note.draft.body"))
+        vm.viewModelScope.cancel()
+    }
+
     private class FakeNotesRepository : NotesRepository {
         var failSave = false
         var initialEmission: CompletableDeferred<Unit>? = null

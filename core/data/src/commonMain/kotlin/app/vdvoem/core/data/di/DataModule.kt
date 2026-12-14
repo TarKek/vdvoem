@@ -72,7 +72,7 @@ val dataModule = module {
     single<CalendarRepository> { RoomCalendarRepository(get()) }
     single<WishRepository> { RoomWishRepository(get()) }
     single<GiftRepository> { RoomGiftRepository(get()) }
-    single<WishGiftConverter> { RoomWishGiftConverter(get(), get(), get(), get()) }
+    single<WishGiftConverter> { RoomWishGiftConverter(get()) }
     single<PokeRepository> { RoomPokeRepository(get()) }
     single<QuizScoreRepository> { RoomQuizScoreRepository(get()) }
     single<LessonRepository> { RoomLessonRepository(get()) }

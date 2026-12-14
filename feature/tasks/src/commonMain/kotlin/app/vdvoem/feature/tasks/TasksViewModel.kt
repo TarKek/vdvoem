@@ -51,6 +51,8 @@ class TasksViewModel(
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(restoreDraft())
+    private var revision = 0L
+    private var savingRevision: Long? = null
     private val pendingDelete = MutableStateFlow<SharedTask?>(null)
     private val error = MutableStateFlow<StringResource?>(null)
     private val _state = MutableStateFlow(TasksUiState(draft = draft.value))
@@ -106,20 +108,23 @@ class TasksViewModel(
 
     fun save() {
         val current = draft.value ?: return
+        val version = revision
+        if (savingRevision == version) return
         val title = current.title.trim()
         if (title.isEmpty()) {
             setDraft(current.copy(error = R.string.tasks_error_empty_title))
             return
         }
+        savingRevision = version
         viewModelScope.launch {
-            runCatching {
+            try {
                 if (current.id != null && loadedTasks == null) {
-                    setDraft(current.copy(error = R.string.tasks_error_loading))
+                    if (revision == version) setDraft(current.copy(error = R.string.tasks_error_loading))
                     return@launch
                 }
                 val existing = current.id?.let { id -> loadedTasks?.firstOrNull { it.id == id } }
                 if (current.id != null && existing == null) {
-                    setDraft(current.copy(error = R.string.tasks_error_missing))
+                    if (revision == version) setDraft(current.copy(error = R.string.tasks_error_missing))
                     return@launch
                 }
                 val pairId = existing?.pairId?.takeIf { it.isNotBlank() }
@@ -139,11 +144,13 @@ class TasksViewModel(
                     existing.copy(pairId = pairId).edit(title = title, note = current.note, dueAt = current.dueAt, now = now)
                 }
                 repository.save(task)
-            }.onSuccess {
-                setDraft(null)
-            }.onFailure {
-                if (it is CancellationException) throw it
-                setDraft(draft.value?.copy(error = R.string.tasks_error_save))
+                if (revision == version) setDraft(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (revision == version) setDraft(current.copy(error = R.string.tasks_error_save))
+            } finally {
+                if (savingRevision == version) savingRevision = null
             }
         }
     }
@@ -170,11 +177,12 @@ class TasksViewModel(
 
     fun confirmDelete() {
         val task = pendingDelete.value ?: return
+        val version = revision
+        pendingDelete.value = null
         viewModelScope.launch {
             runCatching { repository.delete(task) }
                 .onSuccess {
-                    pendingDelete.value = null
-                    setDraft(null)
+                    if (revision == version && draft.value?.id == task.id) setDraft(null)
                 }
                 .onFailure { error.value = R.string.tasks_error_save }
         }
@@ -199,6 +207,7 @@ class TasksViewModel(
     }
 
     private fun setDraft(value: TaskDraft?) {
+        revision++
         if (value == null) {
             savedStateHandle.keys().filter { it.startsWith("task.draft.") }
                 .forEach { savedStateHandle.remove<Any?>(it) }

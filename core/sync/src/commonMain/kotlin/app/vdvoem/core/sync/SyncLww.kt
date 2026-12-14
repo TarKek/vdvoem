@@ -11,7 +11,7 @@ package app.vdvoem.core.sync
  * Нужно ли применить серверную запись к локальной.
  *
  * - локальной записи нет — применяем всегда;
- * - серверная не новее локальной — не трогаем;
+ * - при равенстве побеждает уже принятая сервером версия;
  * - tombstone участвует в том же LWW: более новая серверная версия побеждает удаление.
  */
 internal fun shouldApplyRemote(
@@ -20,7 +20,7 @@ internal fun shouldApplyRemote(
     remoteUpdatedAt: Long
 ): Boolean {
     if (localUpdatedAt == null) return true
-    return remoteUpdatedAt > localUpdatedAt
+    return remoteUpdatedAt >= localUpdatedAt
 }
 
 /** Самый свежий `updatedAt` в отправляемом наборе — водяной знак отправки. */

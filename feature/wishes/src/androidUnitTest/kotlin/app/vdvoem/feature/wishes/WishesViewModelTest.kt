@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import app.vdvoem.core.domain.device.DeviceIdentity
 import app.vdvoem.core.domain.model.Pair
 import app.vdvoem.core.domain.model.Wish
+import app.vdvoem.core.domain.model.WishStatus
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.repository.WishGiftConverter
 import app.vdvoem.core.domain.repository.WishRepository
@@ -57,6 +58,23 @@ class WishesViewModelTest {
         runCurrent()
         assertEquals(original, pairs.current())
         assertEquals(original.id, wishes.items.value.single().pairId)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `status advances stored timestamp and ignores deleted wishes`() = runTest(dispatcher) {
+        val wishes = FakeWishes()
+        val vm = createViewModel(FakePairs(), wishes)
+        val wish = Wish("w", "p", "Желание", updatedAt = 9_000_000_000_000L)
+        wishes.items.value = listOf(wish)
+        vm.setStatus(wish.id, WishStatus.RESERVED)
+        runCurrent()
+        assertEquals(wish.updatedAt + 1, wishes.items.value.last().updatedAt)
+        val deleted = wish.copy(deletedAt = wish.updatedAt + 2)
+        wishes.items.value = listOf(deleted)
+        vm.setStatus(wish.id, WishStatus.WANTED)
+        runCurrent()
+        assertEquals(listOf(deleted), wishes.items.value)
         vm.viewModelScope.cancel()
     }
 

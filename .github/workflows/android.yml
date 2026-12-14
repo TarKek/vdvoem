@@ -41,6 +41,9 @@ jobs:
       - name: Shared architecture, resources and migration contracts
         run: python3 scripts/kmp/verify_common.py --report build/ci/common-report.json
 
+      - name: Room SQL regression tests
+        run: python3 -m unittest discover -s core/data/src/test/python -p '*_sql_test.py'
+
       # Ключ подписи общий с локальными сборками: иначе Android не даёт обновить
       # приложение поверх версии, подписанной другим ключом.
       - name: Set up signing key
@@ -61,13 +64,19 @@ jobs:
       - name: Prepare artifact
         env:
           SIGNED_BUILD: ${{ steps.signing.outputs.signed }}
-        run: python3 scripts/ci/package-android-artifacts.py
+        run: |
+          python3 scripts/ci/package-android-artifacts.py
+          if [[ "$GITHUB_REF_TYPE" == tag && -s "docs/releases/$GITHUB_REF_NAME.md" ]]; then
+            cp "docs/releases/$GITHUB_REF_NAME.md" build/ci/android/artifacts/release.md
+          fi
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: vdvoem-android-apks
-          path: build/ci/android/artifacts/*.apk
+          path: |
+            build/ci/android/artifacts/*.apk
+            build/ci/android/artifacts/release.md
           retention-days: 90
 
       - name: Upload test and lint reports
@@ -140,7 +149,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*-release.apk
-          generate_release_notes: true
+          name: Вдвоём ${{ github.ref_name }}
+          body_path: ${{ hashFiles('artifacts/release.md') != '' && 'artifacts/release.md' || '' }}
+          generate_release_notes: ${{ hashFiles('artifacts/release.md') == '' }}
 
   sideload:
     needs: release

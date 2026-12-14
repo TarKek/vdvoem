@@ -4,6 +4,8 @@ import app.vdvoem.core.domain.device.DeviceIdentity
 import app.vdvoem.core.domain.repository.PreferenceSession
 import app.vdvoem.core.sync.SyncPreferenceSession
 import app.vdvoem.core.data.platform.PlatformContext
+import app.vdvoem.core.data.db.VdvoemDatabase
+import app.vdvoem.core.data.db.withTransaction
 import app.vdvoem.core.sync.IncomingPokeHandler
 import app.vdvoem.core.sync.PendingChanges
 import app.vdvoem.core.sync.RealtimeSync
@@ -40,7 +42,9 @@ val syncModule: Module = module {
     single { SyncStatusHolder() }
 
     single {
+        val database = get<VdvoemDatabase>()
         SyncEngine(
+            transaction = { block -> database.withTransaction(block) },
             settingsStore = get(),
             api = get(),
             pairRepository = get(),

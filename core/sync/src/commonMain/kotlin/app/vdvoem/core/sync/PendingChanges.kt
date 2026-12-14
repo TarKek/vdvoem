@@ -114,9 +114,9 @@ class PendingChanges(
             .count { it.pairId == pairId && isPending("wish", it.id, it.updatedAt) }
         total += giftRepository.observeGiftsIncludingDeleted().first()
             .count { it.pairId == pairId && isPending("gift", it.id, it.updatedAt) }
-        total += pokeRepository.observe().first()
+        total += pokeRepository.observeIncludingDeleted().first()
             .count { it.pairId == pairId && isPending("poke", it.id, it.updatedAt) }
-        total += quizScoreRepository.observe().first()
+        total += quizScoreRepository.observeIncludingDeleted().first()
             .count { it.pairId == pairId && isPending("quiz", it.id, it.updatedAt) }
         total += lessonRepository.observeIncludingDeleted().first()
             .count { it.pairId == pairId && isPending("lesson", it.id, it.updatedAt) }

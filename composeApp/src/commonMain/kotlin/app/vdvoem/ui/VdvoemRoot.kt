@@ -77,7 +77,8 @@ import app.vdvoem.ui.productivity.canonicalProductivityRoute
 import app.vdvoem.ui.productivity.canonicalizeProductivityRoutes
 import app.vdvoem.ui.productivity.productivityTabForRoute
 import app.vdvoem.ui.sync.BackupViewModel
-import app.vdvoem.ui.sync.ImportResult
+import app.vdvoem.core.domain.repository.PreferenceSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.compose.koinInject
@@ -167,6 +168,7 @@ fun VdvoemRoot(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val appearanceSaveFailedMessage = stringResource(SettingsR.string.appearance_save_failed)
+    val backupSession: PreferenceSession = koinInject()
     val backupDoneMessage = stringResource(R.string.backup_export_done)
     val backupFailedMessage = stringResource(R.string.backup_failed)
     val updatePermissionMessage = stringResource(R.string.more_update_permission)
@@ -431,24 +433,55 @@ fun VdvoemRoot(
                         ?.let { "${it.nameA} и ${it.nameB}" },
                     onExport = {
                         scope.launch {
-                            val saved = runCatching {
-                                platform.exportBackup(backupViewModel.buildExport()) == true
-                            }.getOrDefault(false)
-                            snackbarHostState.showSnackbar(if (saved) backupDoneMessage else backupFailedMessage)
+                            val json = try {
+                                backupViewModel.buildExport(backupSession)
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                snackbarHostState.showSnackbar(getString(R.string.backup_database_failed))
+                                return@launch
+                            }
+                            if (json == null) {
+                                snackbarHostState.showSnackbar(getString(R.string.backup_no_pair))
+                                return@launch
+                            }
+                            val saved = try {
+                                platform.exportBackup(json)
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) { false }
+                            snackbarHostState.showSnackbar(when (saved) {
+                                true -> backupDoneMessage
+                                false -> getString(R.string.backup_write_failed)
+                                null -> getString(R.string.backup_cancelled)
+                            })
                         }
                     },
                     onImport = {
                         scope.launch {
-                            val result = runCatching {
-                                platform.importBackup()?.let { raw -> backupViewModel.import(raw) }
-                            }.getOrNull()
-                            when {
-                                result == null -> Unit
-                                result.ok -> snackbarHostState.showSnackbar(
-                                    getString(R.string.backup_import_done, result.imported)
-                                )
-                                else -> snackbarHostState.showSnackbar(backupFailedMessage)
+                            val raw = try {
+                                platform.importBackup()
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                snackbarHostState.showSnackbar(getString(R.string.backup_read_failed))
+                                return@launch
                             }
+                            if (raw == null) {
+                                snackbarHostState.showSnackbar(getString(R.string.backup_cancelled))
+                                return@launch
+                            }
+                            val result = try {
+                                backupViewModel.import(raw, backupSession)
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                snackbarHostState.showSnackbar(getString(R.string.backup_database_failed))
+                                return@launch
+                            }
+                            snackbarHostState.showSnackbar(if (result.ok)
+                                getString(R.string.backup_import_done, result.imported, result.skipped)
+                            else backupFailedMessage)
                         }
                     },
                     pendingCount = pendingSyncCount,

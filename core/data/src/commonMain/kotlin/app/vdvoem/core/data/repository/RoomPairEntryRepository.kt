@@ -5,7 +5,6 @@ import app.vdvoem.core.data.db.PairEntryEntity
 import app.vdvoem.core.data.db.VdvoemDatabase
 import app.vdvoem.core.data.db.withTransaction
 import app.vdvoem.core.domain.platform.currentTimeMillis
-import app.vdvoem.core.domain.platform.randomUuid
 import app.vdvoem.core.domain.repository.*
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.Json
@@ -18,7 +17,7 @@ private val parents = mapOf("answer" to "round", "topic" to "plan", "homeworkSta
 private val localOnly = setOf("favorite", "quizDraft")
 private val kindsAllowed = collaborative + immutable + localOnly + setOf("mood", "support", "homework", "homeworkStatus")
 
-private fun PairEntryEntity.visible(access: PreferenceAccess) = deletedAt == null &&
+private fun PairEntryEntity.visible(access: PreferenceAccess) = deletedAt == null && kind in kindsAllowed &&
     if (attached) access.connected && pairId == access.pairId && (shared || ownerDeviceId == access.ownerDeviceId)
     else ownerDeviceId == access.ownerDeviceId
 
@@ -106,20 +105,31 @@ class RoomPairEntryRepository(
 
     override suspend fun pending(access: PreferenceAccess) = db.withTransaction {
         check(access.connected && session.current() == access)
+        dao.restoreChanges(access.pairId)
         dao.attach(access.pairId, access.ownerDeviceId)
         dao.pending(access.pairId).mapNotNull { it.publication() }
     }
 
     override suspend fun merge(entries: List<PublishedEntry>, access: PreferenceAccess) = db.withTransaction {
         check(access.connected && session.current() == access)
+        // Первый pull предшествует pending(). Серверные удаления должны победить и здесь.
+        dao.restoreChanges(access.pairId)
         var applied = 0
         val starts = mutableListOf<PublishedEntry>()
         for (remote in entries.sortedBy { it.parentId.isNotEmpty() }) {
             if (remote.pairId != access.pairId || remote.kind !in kindsAllowed || remote.kind in localOnly) continue
             val old = dao.find(remote.id)
             if (old != null) {
-                if (!old.attached || old.pairId != remote.pairId || old.ownerDeviceId != remote.ownerDeviceId ||
+                if (old.pairId != remote.pairId || old.ownerDeviceId != remote.ownerDeviceId ||
                     old.kind != remote.kind || old.parentId != remote.parentId) continue
+                if (!old.attached) {
+                    // И живой оригинал после сбоя leave, и tombstone после успеха относятся
+                    // к той же личной копии. Следующее явное сохранение должно быть новее.
+                    if (!old.shared && old.ownerDeviceId == access.ownerDeviceId && remote.version > old.version) {
+                        dao.put(old.copy(version = remote.version))
+                    }
+                    continue
+                }
                 if (!old.shared && old.ownerDeviceId == access.ownerDeviceId) {
                     // Подтверждение отзыва никогда не стирает приватный оригинал.
                     if (remote.deletedAt != null && remote.version >= old.version) dao.put(old.copy(pending = false))
@@ -152,10 +162,9 @@ class RoomPairEntryRepository(
     }
 
     override suspend fun detach() = db.withTransaction {
-        val personal = dao.personal(session.current().ownerDeviceId)
+        dao.parkChanges()
+        dao.privatize(session.current().ownerDeviceId)
         dao.clearAttached()
-        // Даже при повторном вступлении не публикуем заново личные записи без согласия.
-        personal.forEach { dao.put(it.copy(id = randomUuid(), shared = false, pending = false, attached = false)) }
     }
 
     private companion object {

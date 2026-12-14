@@ -1,5 +1,9 @@
 package app.vdvoem.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.vdvoem.data.HomePreferences.Companion.DEFAULT_WIDGETS
 import app.vdvoem.data.HomePreferences.Companion.WIDGET_COUNTDOWN
 import app.vdvoem.data.HomePreferences.Companion.WIDGET_EVENT
@@ -7,12 +11,30 @@ import app.vdvoem.data.HomePreferences.Companion.WIDGET_GIFTS
 import app.vdvoem.data.HomePreferences.Companion.WIDGET_PRODUCTIVITY
 import app.vdvoem.data.HomePreferences.Companion.WIDGET_WISHES
 import app.vdvoem.data.HomePreferences.Companion.migrateProductivityWidgets
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomePreferencesTest {
+    @Test
+    fun historyRetainsLegacyAndNewSendersAfterTwoHundredHearts() = runTest {
+        val store = object : DataStore<Preferences> {
+            override val data = MutableStateFlow(preferencesOf(stringSetPreferencesKey("sent_poke_ids") to setOf("old")))
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                transform(data.value).also { data.value = it }
+        }
+        val home = HomePreferences(store)
+        repeat(250) { home.addSentPokeId("heart-$it") }
+        home.addSentPokeId("heart-0")
+        val sent = HomePreferences(store).sentPokeIds.first()
+        assertEquals(251, sent.size)
+        assertTrue("old" in sent && "heart-0" in sent && "heart-249" in sent)
+    }
+
 
     private val productivity = HomeWidget(id = WIDGET_PRODUCTIVITY, type = WIDGET_PRODUCTIVITY)
 

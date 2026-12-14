@@ -7,6 +7,8 @@ import sqlite3
 import tempfile
 import unittest
 
+from room_queries import queries as production_queries
+
 
 DATA = Path(__file__).resolve().parents[2]
 ROOT = DATA.parents[2]
@@ -15,16 +17,6 @@ PERIOD_DAO = DATA / "commonMain/kotlin/app/vdvoem/core/data/db/CyclePeriodDao.kt
 SHARED_DAO = DATA / "commonMain/kotlin/app/vdvoem/core/data/db/Daos.kt"
 FORECAST_DAO = DATA / "commonMain/kotlin/app/vdvoem/core/data/db/CycleForecastSettingsDao.kt"
 FIXTURES = ROOT / "app/src/androidTest/assets/legacy-v13"
-
-
-def production_queries(source):
-    return {
-        name: "".join(json.loads('"' + part + '"') for part in re.findall(r'"((?:\\.|[^"\\])*)"', expression))
-        for expression, name in re.findall(
-            r"@Query\((.*?)\)\s*(?:suspend\s+)?fun\s+(\w+)\(",
-            source.read_text(encoding="utf-8"), re.S,
-        )
-    }
 
 
 def migrate_13_14(connection):
@@ -48,8 +40,10 @@ def migrate_13_14(connection):
 class CyclePeriodSqlTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="cycle-period-", dir=DATA)
+        self.addCleanup(self.directory.cleanup)
         self.path = Path(self.directory.name) / "periods.db"
         self.connection = sqlite3.connect(self.path)
+        self.addCleanup(lambda: self.connection.close())
         for name in ("schema.sql", "seed.sql"):
             for line in (FIXTURES / name).read_text(encoding="utf-8").splitlines():
                 statement = line.strip()
@@ -61,10 +55,6 @@ class CyclePeriodSqlTest(unittest.TestCase):
             production_queries(PERIOD_DAO) | production_queries(SHARED_DAO)
             | production_queries(FORECAST_DAO)
         )
-
-    def tearDown(self):
-        self.connection.close()
-        self.directory.cleanup()
 
     def legacy_snapshot(self):
         tables = self.connection.execute(

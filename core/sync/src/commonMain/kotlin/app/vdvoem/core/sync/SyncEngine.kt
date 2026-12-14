@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
  *
  * Правила:
  * - `since` — непрозрачная серверная ревизия из `serverTime`, не часы телефона;
- * - запись в репозиторий только если серверная запись новее локальной (LWW по `updatedAt`);
+ * - при равном `updatedAt` канонична серверная запись;
  * - локальные изменения хранятся до подтверждения конкретной версии каждого ID;
  * - после успеха курсор обновляется, повторный проход не отправляет то же самое.
  *
@@ -69,7 +69,8 @@ class SyncEngine(
     private val pokeReceiver: suspend (List<Poke>) -> Unit = {},
     private val preferencesRepository: PartnerPreferencesRepository? = null,
     private val entries: app.vdvoem.core.domain.repository.PairEntryExchange? = null,
-    private val quizReceiver: IncomingQuizHandler = IncomingQuizHandler { }
+    private val quizReceiver: IncomingQuizHandler = IncomingQuizHandler { },
+    private val transaction: suspend (suspend () -> Unit) -> Unit = { it() }
 ) {
 
     private val mutex = Mutex()
@@ -211,7 +212,6 @@ class SyncEngine(
         }
 
         statusHolder.set(SyncStatus.Running)
-        val since = settings.lastServerTime
         val pairId = settings.pairId
 
         try {
@@ -219,72 +219,33 @@ class SyncEngine(
             var pulled = 0
             var applied = 0
 
+            val since = if (settingsStore.needsDateReconciliation()) 0L else settings.lastServerTime
             val remote = api.pull(since, settings)
             ensureCurrentPair(settings)
             preferencesRepository?.attachOwn(pairId)
             pulled += remote.size
 
-            val incomingPokes = mutableListOf<Poke>()
-
-            applied += applyPair(remote.pair)
-            applied += applyEvents(remote.events, pairId)
-            applied += applyWishes(remote.wishes, pairId)
-            applied += applyGifts(remote.gifts, pairId)
-            remote.pokes.forEach { poke ->
-                if (applyPoke(poke, pairId)) incomingPokes += poke.toDomain(fallbackPairId = pairId)
-            }
-            if (incomingPokes.isNotEmpty()) pokeReceiver(incomingPokes)
-
-            applied += applyQuizScores(remote.quizScores, pairId)
-            applied += applyLessons(remote.lessons, pairId)
-            applied += applyTasks(remote.tasks, pairId)
-            applied += applyCycleDays(remote.cycleDays, pairId)
-            applied += applyCycleSettings(remote.cycleSettings, pairId)
-            applied += applyDiaryEntries(remote.diaryEntries, pairId)
-            applied += applyDiaryReminders(remote.diaryReminders, pairId)
-            applied += applyPreferences(remote.partnerPreferences, settings)
-            applied += applyEntries(remote.pairEntries, settings)
-            settingsStore.markPushed(pairId, remote.copy(partnerPreferences = emptyList(),
-                wishes = confirmedWishes(remote.wishes)))
+            applied += applyRemote(remote, settings)
             val outgoing = collectLocalChanges(pairId)
-
-            var responseServerTime = 0L
-            var pushed = 0
-            if (!outgoing.isEmpty) {
-                pushed = outgoing.size
-                val response = pushChanges(outgoing, remote.partnerPreferences, settings)
-                responseServerTime = response.serverTime
-                // Старый сервер может проигнорировать новый ключ: подтверждаем карточку
-                // только по фактически возвращённой сервером версии.
-                val returnedWishes = (remote.wishes + response.wishes).associateBy { it.id }
-                settingsStore.markPushed(pairId, outgoing.copy(partnerPreferences = emptyList(),
-                    wishes = outgoing.wishes.filter { sent ->
-                        val stored = returnedWishes[sent.id]
-                        !sent.hasDetails() || (stored?.experience == sent.experience && stored?.steps == sent.steps &&
-                            stored?.updatedAt == sent.updatedAt)
-                    }))
+            var serverTime = remote.serverTime.takeIf { it > 0L } ?: since
+            for (batch in outgoing.batches()) {
+                ensureCurrentPair(settings)
+                val response = pushChanges(batch, remote.partnerPreferences, settings.copy(lastServerTime = serverTime))
                 pulled += response.size
-                applied += applyPair(response.pair)
-                applied += applyEvents(response.events, pairId)
-                applied += applyWishes(response.wishes, pairId)
-                applied += applyGifts(response.gifts, pairId)
-                response.pokes.forEach { poke ->
-                    if (applyPoke(poke, pairId)) incomingPokes += poke.toDomain(fallbackPairId = pairId)
+                applied += applyRemote(response, settings)
+                serverTime = response.serverTime.takeIf { it > 0L } ?: serverTime
+
+                // POST возвращает дельту. Отклонённая правка может проиграть строке до baseTime.
+                // Не подтверждаем отправленный снимок, применяем только данные самого сервера.
+                val sent = settingsStore.versionStamps(pairId, batch.copy(partnerPreferences = emptyList()))
+                val returned = settingsStore.versionStamps(pairId, response)
+                if (sent.any { (key, stamp) -> (returned[key] ?: Long.MIN_VALUE) < stamp }) {
+                    val snapshot = api.pull(0, settings)
+                    ensureCurrentPair(settings)
+                    pulled += snapshot.size
+                    applied += applyRemote(snapshot, settings)
+                    serverTime = snapshot.serverTime.takeIf { it > 0L } ?: serverTime
                 }
-                if (incomingPokes.isNotEmpty()) pokeReceiver(incomingPokes)
-
-                applied += applyQuizScores(response.quizScores, pairId)
-                applied += applyLessons(response.lessons, pairId)
-                applied += applyTasks(response.tasks, pairId)
-                applied += applyCycleDays(response.cycleDays, pairId)
-                applied += applyCycleSettings(response.cycleSettings, pairId)
-                applied += applyDiaryEntries(response.diaryEntries, pairId)
-                applied += applyDiaryReminders(response.diaryReminders, pairId)
-                applied += applyPreferences(response.partnerPreferences, settings)
-                applied += applyEntries(response.pairEntries, settings)
-
-                // Каждая запись подтверждается отдельно в markPushed: глобальный
-                // timestamp больше не может навсегда скрыть офлайн-правку.
             }
 
             // Не продвигаем общий курсор по ответам отдельных пакетов. Следующий pull
@@ -292,13 +253,12 @@ class SyncEngine(
             val pending = entries?.pending(settings.preferenceAccess()).orEmpty()
             for (batch in pending.entryBatches()) {
                 ensureCurrentPair(settings)
-                val reply = api.push(ChangesDto(pairEntries = batch), settings)
+                val reply = api.push(ChangesDto(pairEntries = batch), settings.copy(lastServerTime = serverTime))
                 ensureCurrentPair(settings)
                 applied += applyEntries(reply.pairEntries, settings)
                 pulled += reply.pairEntries.size
             }
-            val serverTime = maxOf(remote.serverTime, responseServerTime)
-                .takeIf { it > 0L } ?: settings.lastServerTime
+            ensureCurrentPair(settings)
             settingsStore.setLastServerTime(serverTime)
 
             val result = SyncResult.Success(pulled = pulled, applied = applied, serverTime = serverTime)
@@ -327,12 +287,55 @@ class SyncEngine(
 
     // --- применение серверных изменений (LWW) ---
 
+    private suspend fun applyRemote(remote: ChangesDto, settings: SyncSettings): Int {
+        val pairId = settings.pairId
+        val incoming = mutableListOf<Poke>()
+        var applied = 0
+        var confirmed = remote.copy(partnerPreferences = emptyList())
+        if (confirmed.size > confirmed.pairEntries.size) transaction {
+            applied += applyPair(remote.pair)
+            applied += applyEvents(remote.events, pairId)
+            applied += applyWishes(remote.wishes, pairId)
+            applied += applyGifts(remote.gifts, pairId)
+            applied += applyPokes(remote.pokes, pairId, incoming)
+            applied += applyQuizScores(remote.quizScores, pairId)
+            applied += applyLessons(remote.lessons, pairId)
+            applied += applyTasks(remote.tasks, pairId)
+            applied += applyCycleDays(remote.cycleDays, pairId)
+            applied += applyCycleSettings(remote.cycleSettings, pairId)
+            applied += applyDiaryEntries(remote.diaryEntries, pairId)
+            applied += applyDiaryReminders(remote.diaryReminders, pairId)
+            confirmed = confirmed.copy(wishes = confirmedWishes(remote.wishes))
+        }
+        settingsStore.markPushed(pairId, confirmed)
+        if (incoming.isNotEmpty()) pokeReceiver(incoming)
+        applied += applyPreferences(remote.partnerPreferences, settings)
+        applied += applyEntries(remote.pairEntries, settings)
+        return applied
+    }
+
+    // Room 9→10 перенёс дату в UTC без изменения версии. Для той же версии берём
+    // проверенную дату устройства, не вычисляя часовой пояс автора по текущему поясу.
+    private fun migratedDate(remote: Long?, local: Long?): Long? {
+        val day = 86_400_000L
+        return if (local != null && remote != null && local % day == 0L && remote % day != 0L &&
+            remote in (local - day + 1) until (local + day)) local else remote
+    }
+
     private suspend fun applyPair(remote: PairDto?): Int {
         if (remote == null) return 0
         val local = pairRepository.current()
         // LWW сравнивает версии одного профиля; вступление в другую пару меняет сам профиль.
-        if (local == null || local.id != remote.id || remote.updatedAt > local.updatedAt) {
-            pairRepository.save(remote.toDomain())
+        if (local == null || local.id != remote.id || remote.updatedAt >= local.updatedAt && local.toDto() != remote) {
+            val corrected = if (local?.id == remote.id && local.updatedAt == remote.updatedAt) {
+                remote.copy(
+                    sinceMillis = migratedDate(remote.sinceMillis, local.sinceMillis) ?: remote.sinceMillis,
+                    birthdayA = migratedDate(remote.birthdayA, local.birthdayA),
+                    birthdayB = migratedDate(remote.birthdayB, local.birthdayB)
+                )
+            } else remote
+            val profile = corrected.toDomain()
+            pairRepository.save(if (corrected == remote) profile else profile.copy(updatedAt = remote.updatedAt + 1))
             return 1
         }
         return 0
@@ -344,8 +347,12 @@ class SyncEngine(
         var applied = 0
         remote.forEach { dto ->
             val local = localById[dto.id]
-            if (local == null || dto.updatedAt > local.updatedAt) {
-                calendarRepository.upsert(dto.toDomain(fallbackPairId = pairId))
+            val event = dto.toDomain(fallbackPairId = pairId)
+            if (local == null || dto.updatedAt >= local.updatedAt && event != local) {
+                val date = if (local?.updatedAt == event.updatedAt && event.deletedAt == null)
+                    migratedDate(event.dateMillis, local.dateMillis) else null
+                calendarRepository.upsert(if (date != null && date != event.dateMillis)
+                    event.copy(dateMillis = date, updatedAt = event.updatedAt + 1) else event)
                 applied++
             }
         }
@@ -363,11 +370,14 @@ class SyncEngine(
             val revoked = dto.deletedAt != null && dto.title.isEmpty() && local?.deletedAt == null
             if (revoked || shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
                 val wish = dto.toDomain(fallbackPairId = pairId)
-                wishRepository.upsert(wish.copy(
+                val merged = wish.copy(
                     experience = if (dto.experience == null && dto.deletedAt == null) local?.experience else wish.experience,
                     steps = if (dto.steps == null && dto.deletedAt == null) local?.steps.orEmpty() else wish.steps
-                ))
-                applied++
+                )
+                if (merged != local) {
+                    wishRepository.upsert(merged)
+                    applied++
+                }
             }
         }
         return applied
@@ -380,20 +390,29 @@ class SyncEngine(
         remote.forEach { dto ->
             val local = localById[dto.id]
             if (shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
-                giftRepository.upsert(dto.toDomain(fallbackPairId = pairId))
+                val gift = dto.toDomain(fallbackPairId = pairId)
+                if (gift == local) return@forEach
+                giftRepository.upsert(gift)
                 applied++
             }
         }
         return applied
     }
 
-    /** true — сердечко реально новое (нужно показать уведомление). */
-    private suspend fun applyPoke(remote: PokeDto, pairId: String): Boolean {
-        val localById = pokeRepository.observe().first().associateBy { it.id }
-        val local = localById[remote.id]
-        if (local != null && remote.updatedAt <= local.updatedAt) return false
-        pokeRepository.save(remote.toDomain(fallbackPairId = pairId))
-        return true
+    private suspend fun applyPokes(remote: List<PokeDto>, pairId: String, incoming: MutableList<Poke>): Int {
+        if (remote.isEmpty()) return 0
+        val byId = pokeRepository.observeIncludingDeleted().first().associateByTo(mutableMapOf()) { it.id }
+        var applied = 0
+        for (dto in remote) {
+            val local = byId[dto.id]
+            val poke = dto.toDomain(pairId)
+            if (local == poke || local != null && local.updatedAt > dto.updatedAt) continue
+            pokeRepository.save(poke)
+            byId[dto.id] = poke
+            if (local == null && poke.deletedAt == null) incoming += poke
+            applied++
+        }
+        return applied
     }
 
     /** Только первый приём старта после записи в Room вызывает уведомление. */
@@ -413,12 +432,13 @@ class SyncEngine(
 
     private suspend fun applyQuizScores(remote: List<QuizScoreDto>, pairId: String): Int {
         if (remote.isEmpty()) return 0
-        val localById = quizScoreRepository.observe().first().associateBy { it.id }
+        val localById = quizScoreRepository.observeIncludingDeleted().first().associateBy { it.id }
         var applied = 0
         remote.forEach { dto ->
             val local = localById[dto.id]
-            if (local == null || dto.updatedAt > local.updatedAt) {
-                quizScoreRepository.save(dto.toDomain(fallbackPairId = pairId))
+            val score = dto.toDomain(fallbackPairId = pairId)
+            if (local == null || dto.updatedAt >= local.updatedAt && score != local) {
+                quizScoreRepository.save(score)
                 applied++
             }
         }
@@ -432,8 +452,9 @@ class SyncEngine(
         var applied = 0
         remote.forEach { dto ->
             val local = localById[dto.id]
-            if (local == null || dto.updatedAt > local.updatedAt) {
-                lessonRepository.save(dto.toDomain(fallbackPairId = pairId))
+            val lesson = dto.toDomain(fallbackPairId = pairId)
+            if (local == null || dto.updatedAt >= local.updatedAt && lesson != local) {
+                lessonRepository.save(lesson)
                 applied++
             }
         }
@@ -448,7 +469,9 @@ class SyncEngine(
         remote.forEach { dto ->
             val local = localById[dto.id]
             if (shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
-                taskRepository.save(dto.toDomain(fallbackPairId = pairId))
+                val task = dto.toDomain(fallbackPairId = pairId)
+                if (task == local) return@forEach
+                taskRepository.save(task)
                 applied++
             }
         }
@@ -463,7 +486,12 @@ class SyncEngine(
         remote.forEach { dto ->
             val local = localById[dto.id]
             if (shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
-                cycleRepository.saveDay(dto.toDomain(fallbackPairId = pairId))
+                val day = dto.toDomain(fallbackPairId = pairId)
+                if (day.toDto() == local?.toDto()) return@forEach
+                val date = if (local?.updatedAt == day.updatedAt && day.deletedAt == null)
+                    migratedDate(day.dateMillis, local.dateMillis) else null
+                cycleRepository.saveDay(if (date != null && date != day.dateMillis)
+                    day.copy(dateMillis = date, updatedAt = day.updatedAt + 1) else day)
                 applied++
             }
         }
@@ -478,7 +506,9 @@ class SyncEngine(
         remote.forEach { dto ->
             val local = localById[dto.id]
             if (shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
-                cycleRepository.saveSettings(dto.toDomain(fallbackPairId = pairId))
+                val settings = dto.toDomain(fallbackPairId = pairId)
+                if (settings == local) return@forEach
+                cycleRepository.saveSettings(settings)
                 applied++
             }
         }
@@ -492,8 +522,9 @@ class SyncEngine(
         var applied = 0
         remote.forEach { dto ->
             val local = localById[dto.id]
-            if (local == null || dto.updatedAt > local.updatedAt) {
-                diaryRepository.upsert(dto.toDomain(fallbackPairId = pairId))
+            val entry = dto.toDomain(fallbackPairId = pairId)
+            if (local == null || dto.updatedAt >= local.updatedAt && entry != local) {
+                diaryRepository.upsert(entry)
                 applied++
             }
         }
@@ -512,7 +543,9 @@ class SyncEngine(
         remote.forEach { dto ->
             val local = localById[dto.id]
             if (shouldApplyRemote(local?.updatedAt, local?.deletedAt, dto.updatedAt)) {
-                diaryReminderRepository.upsert(dto.toDomain(fallbackPairId = pairId))
+                val reminder = dto.toDomain(fallbackPairId = pairId)
+                if (reminder == local) return@forEach
+                diaryReminderRepository.upsert(reminder)
                 applied++
             }
         }
@@ -609,9 +642,9 @@ class SyncEngine(
             .filter { it.pairId == pairId && isPending("wish", it.id, it.updatedAt) }
         val gifts: List<Gift> = giftRepository.observeGiftsIncludingDeleted().first()
             .filter { it.pairId == pairId && isPending("gift", it.id, it.updatedAt) }
-        val pokes: List<Poke> = pokeRepository.observe().first()
+        val pokes: List<Poke> = pokeRepository.observeIncludingDeleted().first()
             .filter { it.pairId == pairId && isPending("poke", it.id, it.updatedAt) }
-        val quizScores: List<QuizScore> = quizScoreRepository.observe().first()
+        val quizScores: List<QuizScore> = quizScoreRepository.observeIncludingDeleted().first()
             .filter { it.pairId == pairId && isPending("quiz", it.id, it.updatedAt) }
         val lessons: List<Lesson> = lessonRepository.observeIncludingDeleted().first()
             .filter { it.pairId == pairId && isPending("lesson", it.id, it.updatedAt) }

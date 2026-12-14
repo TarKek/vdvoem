@@ -29,7 +29,7 @@ class SyncCommonContractsTest {
 
     @Test
     fun lwwUsesUpdatedAtForTombstonesToo() {
-        assertFalse(shouldApplyRemote(10, null, 10))
+        assertTrue(shouldApplyRemote(10, null, 10))
         assertFalse(shouldApplyRemote(10, 10, 9))
         assertTrue(shouldApplyRemote(10, 10, 11))
     }

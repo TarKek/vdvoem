@@ -27,10 +27,10 @@ object Dates {
     fun today(timeZone: TimeZone = TimeZone.currentSystemDefault()): LocalDate =
         Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(timeZone).date
 
-    /** Ближайшее наступление события: для годовщин — этот год или следующий. */
+    /** Ежегодный повтор начинается с сохранённой даты. */
     fun nextOccurrence(epochMillis: Long, annual: Boolean, today: LocalDate = today()): LocalDate {
         val date = toLocalDate(epochMillis)
-        if (!annual) return date
+        if (!annual || date >= today) return date
         val thisYear = date.withYear(today.year)
         return if (thisYear.isBefore(today)) date.withYear(today.year + 1) else thisYear
     }

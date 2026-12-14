@@ -14,8 +14,13 @@
     <string name="backup_export">Сохранить данные в файл</string>
     <string name="backup_import">Загрузить данные из файла</string>
     <string name="backup_export_done">Файл сохранён</string>
-    <string name="backup_import_done">Загружено записей: %1$d</string>
-    <string name="backup_failed">Не получилось: файл повреждён или не подходит</string>
+    <string name="backup_import_done">Восстановлено записей: %1$d. Пропущено: %2$d</string>
+    <string name="backup_failed">Файл пуст, повреждён или содержит данные другой пары</string>
+    <string name="backup_cancelled">Операция отменена</string>
+    <string name="backup_no_pair">Для экспорта нужен профиль текущей пары</string>
+    <string name="backup_read_failed">Не удалось прочитать файл</string>
+    <string name="backup_write_failed">Не удалось записать файл</string>
+    <string name="backup_database_failed">Не удалось обработать данные в локальной базе. Повторите попытку</string>
 
     <string name="dashboard_hero_title">Вы вдвоём</string>
     <string name="dashboard_hero_text">Общие планы, желания и подарки — в одном месте. Начните с настройки пары.</string>
@@ -237,8 +242,8 @@
     <string name="more_store_title">Возможности</string>
     <string name="more_store_text">Всё уже внутри — выбери, что показывать в навигации</string>
     <string name="more_data_title">Данные</string>
-    <string name="more_export_text">Резервная копия общих данных пары в файл</string>
-    <string name="more_import_text">Добавит записи из копии, текущие данные останутся</string>
+    <string name="more_export_text">JSON без шифрования. Включает данные пары, старые записи цикла и дневника, личные напоминания, свои сюрпризы и ДЗ с фото. Без заметок, голосовых, предпочтений, избранного, черновиков, ответов партнёра и правок, отложенных при выходе из пары.</string>
+    <string name="more_import_text">Только для той же пары или пустого профиля. Более свежие записи заменят старые. Личные записи новых модулей и скрытые сюрпризы доступны только на исходной установке. Для парных тестов и общих записей партнёра нужно подключение к этой паре.</string>
     <string name="more_update_section">Обновления</string>
     <string name="more_update_title">Обновления</string>
     <string name="more_update_current">Версия %1$s · нажми, чтобы проверить обновление</string>
@@ -320,7 +325,9 @@
     <string name="connect_background_action">Разрешить работу в фоне</string>
     <string name="connect_leave">Выйти из пары</string>
     <string name="connect_leave_title">Выйти из пары?</string>
-    <string name="connect_leave_text">Настройки синхронизации на этом телефоне сбросятся. Данные останутся локально и на сервере.</string>
+    <string name="connect_leave_text">На этом устройстве отключится синхронизация. Данные партнёра и тесты пары будут удалены с устройства. Ваши отметки настроения, памятка и задания останутся личными. После подтверждения выхода сервером партнёр потеряет к ним доступ. Неотправленные изменения свиданий, планов и тем восстановятся только при возвращении в эту пару.</string>
+    <string name="connect_leave_unconfirmed">Синхронизация на устройстве отключена. Сервер не подтвердил выход. Партнёр может по-прежнему видеть опубликованные записи.</string>
+    <string name="connect_leave_failed">Не удалось завершить выход на устройстве. Перезапустите приложение и проверьте подключение к паре.</string>
     <string name="connect_leave_confirm">Выйти</string>
     <string name="more_sync_section">Синхронизация</string>
     <string name="more_sync_title">Подключить пару</string>

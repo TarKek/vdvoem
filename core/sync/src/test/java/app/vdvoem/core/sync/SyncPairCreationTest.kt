@@ -3,12 +3,19 @@ package app.vdvoem.core.sync
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import app.vdvoem.core.data.LocalChangeSignal
 import app.vdvoem.core.domain.model.CalendarEvent
 import app.vdvoem.core.domain.model.CycleDay
 import app.vdvoem.core.domain.model.CycleSettings
 import app.vdvoem.core.domain.model.Flow as PeriodFlow
 import app.vdvoem.core.domain.model.Gift
 import app.vdvoem.core.domain.model.Pair
+import app.vdvoem.core.domain.model.Poke
+import app.vdvoem.core.domain.model.WishExperience
+import app.vdvoem.core.domain.model.WishStep
+import app.vdvoem.core.sync.SyncMappers.toDto
 import app.vdvoem.core.domain.model.SharedTask
 import app.vdvoem.core.domain.model.Wish
 import app.vdvoem.core.domain.repository.CalendarRepository
@@ -373,12 +380,188 @@ class SyncPairCreationTest {
 private const val LOCAL_PAIR = "local-pair"
 private const val SERVER_PAIR = "server-pair"
 
+class SyncExchangeTest {
+    private val task = SharedTask("task", SERVER_PAIR, "Сервер", createdAt = 1, updatedAt = 1001)
+
+    @Test
+    fun `equal edits converge on the accepted task and extended wish without another push`() = runBlocking {
+        val wish = Wish("wish", SERVER_PAIR, "Поездка", updatedAt = 1001,
+            experience = WishExperience("Sea", "Summer", "Travel"), steps = listOf(WishStep("step", "Билеты")))
+        val accepted = ChangesDto(tasks = listOf(task.toDto()), wishes = listOf(wish.toDto()), serverTime = 8)
+        PairSyncFixture().use { f ->
+            f.connect()
+            f.tasks.save(task.copy(title = "Телефон", version = 2))
+            f.wishes.upsert(wish.copy(experience = null, steps = listOf(WishStep("other", "Карта"))))
+            f.pull = { accepted }
+            val writeSignal = async(start = CoroutineStart.UNDISPATCHED) { LocalChangeSignal.changes.first() }
+            assertEquals(2, assertIs<SyncResult.Success>(f.engine.syncOnce()).applied)
+            kotlinx.coroutines.yield()
+            assertTrue(!writeSignal.isCompleted)
+            writeSignal.cancel()
+            assertEquals(task, f.tasks.observeIncludingDeleted().first().single())
+            assertEquals(wish, f.wishes.observeWishesIncludingDeleted().first().single())
+            assertEquals(0, assertIs<SyncResult.Success>(f.engine.syncOnce()).applied)
+            assertTrue(f.pushes.isEmpty())
+        }
+    }
+
+    @Test
+    fun `rejected deletion edit and tie before the cursor are recovered from a full pull`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            val canonical = listOf(task, task.copy(id = "edit"), task.copy(id = "tie"))
+            f.tasks.save(task.copy(updatedAt = 900, deletedAt = 900))
+            f.tasks.save(canonical[1].copy(title = "Правка", updatedAt = 901))
+            f.tasks.save(canonical[2].copy(title = "Другая"))
+            f.pull = { since -> ChangesDto(serverTime = 7,
+                tasks = if (since == 0L) canonical.map { it.toDto() } else emptyList()) }
+            f.push = { ChangesDto(serverTime = 7) }
+            assertIs<SyncResult.Success>(f.engine.syncOnce())
+            assertEquals(listOf(7L, 0L), f.cursors)
+            assertEquals(canonical, f.tasks.observeIncludingDeleted().first())
+            assertEquals(1001L, f.settings.acknowledgements(SERVER_PAIR)["$SERVER_PAIR/task/task"])
+            assertIs<SyncResult.Success>(f.engine.syncOnce())
+            assertEquals(1, f.pushes.size)
+        }
+    }
+
+    @Test
+    fun `old server cannot acknowledge steps until its upgraded echo returns them`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            val wish = Wish("w", SERVER_PAIR, "Дом", updatedAt = 1001, steps = listOf(WishStep("s", "План")))
+            f.wishes.upsert(wish)
+            val legacy = ChangesDto(wishes = listOf(wish.toDto().copy(steps = null, experience = null)), serverTime = 8)
+            f.pull = { legacy }
+            f.push = { legacy }
+            assertIs<SyncResult.Success>(f.engine.syncOnce())
+            assertTrue(f.settings.acknowledgements(SERVER_PAIR).isEmpty())
+            assertEquals(wish, f.wishes.observeWishesIncludingDeleted().first().single())
+            f.pull = { ChangesDto(serverTime = 8) }
+            f.push = { it.copy(serverTime = 9) }
+            repeat(2) { assertIs<SyncResult.Success>(f.engine.syncOnce()) }
+            assertEquals(listOf(wish.toDto(), wish.toDto()), f.pushes.flatMap { it.wishes })
+        }
+    }
+
+    @Test
+    fun `absence from both replies leaves a deletion pending`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            f.tasks.save(task.copy(deletedAt = 1001))
+            f.push = { ChangesDto(serverTime = 8) }
+            repeat(2) { assertIs<SyncResult.Success>(f.engine.syncOnce()) }
+            assertEquals(2, f.pushes.size)
+            assertTrue(f.settings.acknowledgements(SERVER_PAIR).isEmpty())
+        }
+    }
+
+    @Test
+    fun `merge reads after entering transaction and delayed echo keeps the next local edit`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            f.tasks.save(task.copy(updatedAt = 1000))
+            val newer = task.copy(title = "Новая", updatedAt = 1030)
+            f.beforeTransaction = { f.tasks.save(newer) }
+            f.pull = { ChangesDto(tasks = listOf(task.toDto().copy(updatedAt = 1020)), serverTime = 8) }
+            f.push = { sent ->
+                f.tasks.save(newer.copy(updatedAt = 1040))
+                sent.copy(serverTime = 9)
+            }
+            assertIs<SyncResult.Success>(f.engine.syncOnce())
+            assertEquals(newer.toDto(), f.pushes.single().tasks.single())
+            assertEquals(1040L, f.tasks.observeIncludingDeleted().first().single().updatedAt)
+            f.pull = { ChangesDto(serverTime = 9) }
+            f.push = { it.copy(serverTime = 10) }
+            repeat(2) { assertIs<SyncResult.Success>(f.engine.syncOnce()) }
+            assertEquals(listOf(1030L, 1040L), f.pushes.map { it.tasks.single().updatedAt })
+        }
+    }
+
+    @Test
+    fun `first sync after date migration publishes UTC rows once and respects newer remote edits`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            f.preferences.edit { it.remove(booleanPreferencesKey("utc_dates_reconciled")) }
+            val date = 1_700_006_400_000L
+            val legacy = date - 3 * 3_600_000L
+            val pair = Pair(SERVER_PAIR, "А", "Б", sinceMillis = date, birthdayA = date, updatedAt = 5)
+            val event = CalendarEvent("event", SERVER_PAIR, "Встреча", date, updatedAt = 6)
+            val day = CycleDay("day", SERVER_PAIR, date, updatedAt = 7)
+            f.pairs.save(pair)
+            f.calendar.upsert(event)
+            f.calendar.upsert(event.copy(id = "newer"))
+            f.cycle.saveDay(day)
+            f.pull = { since ->
+                if (since != 0L) ChangesDto(serverTime = 10) else ChangesDto(
+                    pair = pair.toDto().copy(sinceMillis = legacy, birthdayA = legacy),
+                    events = listOf(event.toDto().copy(dateMillis = legacy),
+                        event.toDto().copy(id = "newer", updatedAt = 8, dateMillis = date + 86_400_000)),
+                    cycleDays = listOf(day.toDto().copy(dateMillis = legacy)), serverTime = 8
+                )
+            }
+            f.push = { it.copy(serverTime = 9) }
+            repeat(2) { assertIs<SyncResult.Success>(f.engine.syncOnce()) }
+            val sent = f.pushes.single()
+            assertEquals(pair.copy(updatedAt = 6).toDto(), sent.pair)
+            assertEquals(event.copy(updatedAt = 7).toDto(), sent.events.single())
+            assertEquals(day.copy(updatedAt = 8).toDto(), sent.cycleDays.single())
+            assertEquals(date + 86_400_000, f.calendar.observeEvents().first().single { it.id == "newer" }.dateMillis)
+            assertEquals(listOf(0L, 9L), f.cursors)
+        }
+    }
+
+    @Test
+    fun `offline queue above server limit drains once without losing tasks`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            val ids = (1..5_001).map { "task-$it" }
+            for (id in ids) f.tasks.save(task.copy(id = id))
+            f.push = { batch ->
+                require(batch.size <= 5_000)
+                batch.copy(serverTime = 7L + f.pushes.size)
+            }
+            assertIs<SyncResult.Success>(f.engine.syncOnce())
+            assertEquals(listOf(5_000, 1), f.pushes.map { it.size })
+            assertEquals(ids, f.pushes.flatMap { batch -> batch.tasks.map { it.id } })
+            f.pull = { since -> ChangesDto(serverTime = since) }
+            assertIs<SyncResult.Success>(f.engine.syncOnce())
+            assertEquals(listOf(7L, 9L), f.cursors)
+            assertEquals(2, f.pushes.size)
+        }
+    }
+
+    @Test
+    fun `failed second batch keeps cursor and retries only pending rows with single poke delivery`() = runBlocking {
+        PairSyncFixture().use { f ->
+            f.connect()
+            val poke = PokeDto("p", "Привет", updatedAt = 20)
+            f.pull = { ChangesDto(pokes = listOf(poke), serverTime = 8) }
+            val large = task.copy(note = "я\n".repeat(260_000))
+            f.tasks.save(large)
+            f.tasks.save(large.copy(id = "next"))
+            f.failPush = 2
+            f.push = { it.copy(pokes = listOf(poke), serverTime = 9) }
+            assertIs<SyncResult.Error>(f.engine.syncOnce())
+            assertEquals(7L, f.settings.current().lastServerTime)
+            val ack = f.settings.acknowledgements(SERVER_PAIR)
+            assertEquals(1001L, ack["$SERVER_PAIR/task/task"])
+            assertNull(ack["$SERVER_PAIR/task/next"])
+            repeat(2) { assertIs<SyncResult.Success>(f.engine.syncOnce()) }
+            assertEquals(listOf("task", "next", "next"), f.pushes.map { it.tasks.single().id })
+            assertEquals(listOf("p"), f.received.map { it.id })
+            assertEquals(listOf(7L, 7L, 9L), f.cursors)
+        }
+    }
+}
+
 private class PairSyncFixture : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val preferences = MemorySyncPreferences()
     val settings = SyncSettingsStore(preferences, InMemoryTokenVault())
     private val records = MemoryPairRecords()
     val pairs = records.pairs
+    val calendar = records.calendar
     var beforePromotion: (suspend () -> Unit)?
         get() = records.beforePromotion
         set(value) { records.beforePromotion = value }
@@ -392,6 +575,14 @@ private class PairSyncFixture : AutoCloseable {
         get() = records.afterSave
         set(value) { records.afterSave = value }
     val pushes = mutableListOf<ChangesDto>()
+    val tasks = records.tasks
+    val wishes = records.wishes
+    val cursors = mutableListOf<Long>()
+    val received = mutableListOf<Poke>()
+    var beforeTransaction: (suspend () -> Unit)? = null
+    var pull: ((Long) -> ChangesDto)? = null
+    var push: suspend (ChangesDto) -> ChangesDto = { it.copy(serverTime = 2) }
+    var failPush = -1
     var visibleAtFirstPull: List<String>? = null
     var createRequests = 0
     var createError = false
@@ -410,6 +601,9 @@ private class PairSyncFixture : AutoCloseable {
         } else {
             val response = runBlocking {
                 if (method == "GET") {
+                    val since = path.substringAfter("since=").toLong()
+                    cursors += since
+                    pull?.let { return@runBlocking it(since) }
                     if (visibleAtFirstPull == null) visibleAtFirstPull = visibleIds()
                     ChangesDto(
                         pair = PairDto(id = SERVER_PAIR, nameA = "Анна", nameB = "Виктор",
@@ -418,15 +612,21 @@ private class PairSyncFixture : AutoCloseable {
                     )
                 } else {
                     pushes += json.decodeFromString(PushRequestDto.serializer(), body).changes
-                    ChangesDto(serverTime = 2)
+                    push(pushes.last())
                 }
             }
-            (if (pullError) 500 else 200) to json.encodeToString(ChangesDto.serializer(), response)
+            (if (pullError || method == "POST" && pushes.size == failPush) 500 else 200) to
+                json.encodeToString(ChangesDto.serializer(), response)
         }
     }
     private val api = SyncApi(settings)
     private val status = SyncStatusHolder()
-    private val pokes = emptyRepository<PokeRepository>()
+    private val pokes = object : PokeRepository {
+        private val rows = mutableMapOf<String, Poke>()
+        override fun observe() = flowOf(rows.values.filter { it.deletedAt == null })
+        override fun observeIncludingDeleted() = flowOf(rows.values.toList())
+        override suspend fun save(poke: Poke) { rows[poke.id] = poke }
+    }
     private val quizzes = emptyRepository<QuizScoreRepository>()
     private val lessons = emptyRepository<LessonRepository>()
     val cycle = records.cycle
@@ -435,12 +635,24 @@ private class PairSyncFixture : AutoCloseable {
     private val pending = PendingChanges(settings, pairs, records.calendar, records.wishes,
         records.gifts, pokes, quizzes, lessons, records.tasks, cycle, diary, reminders, status, scope)
     val engine = SyncEngine(settings, api, pairs, records.calendar, records.wishes, records.gifts,
-        pokes, quizzes, lessons, records.tasks, cycle, diary, reminders, status)
+        pokes, quizzes, lessons, records.tasks, cycle, diary, reminders, status,
+        pokeReceiver = { received.addAll(it) }, transaction = { block ->
+            beforeTransaction?.invoke()
+            beforeTransaction = null
+            block()
+        })
     val controller = SyncController(settings, api, engine, object : SyncScheduling {
         override fun schedulePeriodic() = Unit
         override fun cancelPeriodic() = Unit
         override fun syncNow() = Unit
     }, status, pending)
+
+    suspend fun connect() {
+        settings.setServerUrl("http://127.0.0.1:${server.port}")
+        settings.saveCredentials(SERVER_PAIR, "test-token", "ABCD")
+        settings.setLastServerTime(7)
+        pull = { ChangesDto(serverTime = 7) }
+    }
 
     suspend fun seedLocalRecords() {
         settings.setServerUrl("http://127.0.0.1:${server.port}")
@@ -564,6 +776,7 @@ private class MemoryPairRecords {
         override fun observeIncludingDeleted() = flowOf(taskRows.toList())
         override suspend fun save(task: SharedTask) {
             taskRows.removeAll { it.id == task.id }; taskRows += task
+            LocalChangeSignal.notifyLocalWrite()
         }
         override suspend fun delete(task: SharedTask) = error("unused")
     }

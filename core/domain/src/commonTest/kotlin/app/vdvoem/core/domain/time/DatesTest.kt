@@ -16,6 +16,14 @@ import kotlin.test.assertTrue
  * Чистая логика дат: без Android и JVM API. Date-only значения не зависят от системной зоны.
  */
 class DatesTest {
+    @Test
+    fun annualScheduleStartsOnStoredDate() {
+        val start = LocalDate(2032, 2, 29)
+        for (today in listOf(LocalDate(2026, 1, 1), LocalDate(2026, 12, 31), start)) {
+            assertEquals(start, Dates.nextOccurrence(millis(start), true, today))
+        }
+    }
+
 
     private fun millis(date: LocalDate): Long = Dates.startOfDay(date)
 

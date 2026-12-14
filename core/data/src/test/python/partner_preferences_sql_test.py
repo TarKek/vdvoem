@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 
+from room_queries import queries
+
 
 DATA = Path(__file__).resolve().parents[2]
 ROOT = DATA.parents[2]
@@ -27,16 +29,6 @@ spec = importlib.util.spec_from_file_location("preference_migration_audit", AUDI
 audit = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = audit
 spec.loader.exec_module(audit)
-
-
-def queries(source):
-    return {
-        name: "".join(json.loads('"' + part + '"') for part in re.findall(r'"((?:\\.|[^"\\])*)"', expression))
-        for expression, name in re.findall(
-            r"@Query\((.*?)\)\s*(?:suspend\s+)?fun\s+(\w+)\(",
-            source.read_text(encoding="utf-8"), re.S,
-        )
-    }
 
 
 class PartnerPreferencesSqlTest(unittest.TestCase):

@@ -11,9 +11,6 @@ interface ReminderScheduler {
         settings: ReminderSettings = ReminderSettings(enabled = true)
     )
 
-    fun cancel(eventId: String)
-    fun cancelAll()
-
     suspend fun scheduleNextAnnual(
         event: CalendarEvent,
         previousOccurrence: LocalDate,

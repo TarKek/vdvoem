@@ -165,12 +165,15 @@ interface EventDao : PairOwnerDao {
         upsert(event.copy(pairId = normalizeLocalPairId(event.pairId)))
     }
 
-    @Query("UPDATE events SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE events SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
 @Dao
 interface WishDao : PairOwnerDao {
+    @Query("SELECT * FROM wishes WHERE id = :id AND deletedAt IS NULL")
+    suspend fun activeWish(id: String): WishEntity?
+
     @Query("SELECT * FROM wishes WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<WishEntity>>
 
@@ -192,6 +195,12 @@ interface WishDao : PairOwnerDao {
 
 @Dao
 interface GiftDao : PairOwnerDao {
+    @Query("SELECT * FROM gifts WHERE wish_id = :wishId AND pairId = :pairId")
+    suspend fun linkedGifts(wishId: String, pairId: String): List<GiftEntity>
+
+    @Query("SELECT * FROM gifts WHERE id = :id")
+    suspend fun giftById(id: String): GiftEntity?
+
     @Query("SELECT * FROM gifts WHERE deletedAt IS NULL AND pairId = (SELECT id FROM pair WHERE deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1) ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<GiftEntity>>
 
@@ -204,11 +213,35 @@ interface GiftDao : PairOwnerDao {
 
     @Transaction
     suspend fun upsertLocal(gift: GiftEntity) {
-        upsert(gift.copy(pairId = normalizeLocalPairId(gift.pairId)))
+        val pairId = normalizeLocalPairId(gift.pairId)
+        val previous = giftById(gift.id)
+        if (previous != null && (previous.deletedAt != null || gift.deletedAt != null) &&
+            gift.updatedAt <= previous.updatedAt) return
+        val link = gift.wishId ?: previous?.takeIf { gift.deletedAt != null && it.pairId == pairId }?.wishId
+        upsert(gift.copy(pairId = pairId, wishId = link))
+        if (gift.deletedAt != null && link != null) {
+            releaseReservation(link, pairId, gift.updatedAt, local = false)
+        }
     }
 
-    @Query("UPDATE gifts SET deletedAt = :now, updatedAt = :now WHERE id = :id")
-    suspend fun softDelete(id: String, now: Long)
+    @Query("UPDATE gifts SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id AND deletedAt IS NULL")
+    suspend fun markGiftDeleted(id: String, now: Long): Int
+
+    @Transaction
+    suspend fun softDelete(id: String, now: Long) {
+        if (markGiftDeleted(id, now) == 0) return
+        val gift = giftById(id) ?: return
+        gift.wishId?.let { releaseReservation(it, gift.pairId, gift.updatedAt, local = true) }
+    }
+
+    // При синхронизации старое удаление не отменяет более поздний резерв.
+    @Query("""
+        UPDATE wishes SET status = 'WANTED', updatedAt = MAX(:timestamp, updatedAt + 1)
+        WHERE id = :wishId AND pairId = :pairId AND deletedAt IS NULL AND status = 'RESERVED'
+          AND (:local OR updatedAt <= :timestamp)
+          AND NOT EXISTS (SELECT 1 FROM gifts WHERE wish_id = :wishId AND pairId = :pairId AND deletedAt IS NULL)
+    """)
+    suspend fun releaseReservation(wishId: String, pairId: String, timestamp: Long, local: Boolean)
 }
 
 @Dao
@@ -261,7 +294,7 @@ interface LessonDao : PairOwnerDao {
         upsert(lesson.copy(pairId = normalizeLocalPairId(lesson.pairId)))
     }
 
-    @Query("UPDATE lessons SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE lessons SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
@@ -286,7 +319,7 @@ interface TaskDao : PairOwnerDao {
         upsert(task.copy(pairId = normalizeLocalPairId(task.pairId)))
     }
 
-    @Query("UPDATE tasks SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE tasks SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
@@ -307,7 +340,7 @@ interface CycleDayDao : PairOwnerDao {
         upsert(day.copy(pairId = normalizeLocalPairId(day.pairId)))
     }
 
-    @Query("UPDATE cycle_days SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE cycle_days SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
@@ -346,7 +379,7 @@ interface DiaryDao : PairOwnerDao {
         upsert(entry.copy(pairId = normalizeLocalPairId(entry.pairId)))
     }
 
-    @Query("UPDATE diary_entries SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE diary_entries SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }
 
@@ -373,9 +406,9 @@ interface DiaryReminderDao : PairOwnerDao {
         upsert(reminder.copy(pairId = normalizeLocalPairId(reminder.pairId)))
     }
 
-    @Query("UPDATE diary_reminders SET doneAt = :doneAt, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE diary_reminders SET doneAt = :doneAt, updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun setDone(id: String, doneAt: Long?, now: Long)
 
-    @Query("UPDATE diary_reminders SET deletedAt = :now, updatedAt = :now WHERE id = :id")
+    @Query("UPDATE diary_reminders SET deletedAt = MAX(:now, updatedAt + 1), updatedAt = MAX(:now, updatedAt + 1) WHERE id = :id")
     suspend fun softDelete(id: String, now: Long)
 }

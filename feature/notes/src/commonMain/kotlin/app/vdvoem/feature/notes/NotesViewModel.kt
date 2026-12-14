@@ -42,6 +42,8 @@ class NotesViewModel(
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(restoreDraft())
+    private var revision = 0L
+    private var savingRevision: Long? = null
     private val pendingDelete = MutableStateFlow<Note?>(null)
     private val _state = MutableStateFlow(NotesUiState(draft = draft.value))
     private var loadedNotes: List<Note>? = null
@@ -75,6 +77,8 @@ class NotesViewModel(
 
     fun save() {
         val current = draft.value ?: return
+        val version = revision
+        if (savingRevision == version) return
         val title = current.title.trim()
         val body = current.body.trim()
         if (title.isEmpty() && body.isEmpty()) {
@@ -98,14 +102,17 @@ class NotesViewModel(
             createdAt = existing?.createdAt ?: now,
             updatedAt = now
         )
+        savingRevision = version
         viewModelScope.launch {
             try {
                 repository.save(note)
-                setDraft(null)
+                if (revision == version) setDraft(null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                setDraft(draft.value?.copy(error = R.string.notes_error_save))
+                if (revision == version) setDraft(current.copy(error = R.string.notes_error_save))
+            } finally {
+                if (savingRevision == version) savingRevision = null
             }
         }
     }
@@ -124,16 +131,18 @@ class NotesViewModel(
 
     fun confirmDelete() {
         val note = pendingDelete.value ?: return
+        val version = revision
+        pendingDelete.value = null
         viewModelScope.launch {
             try {
                 repository.delete(note.id)
-                pendingDelete.value = null
-                setDraft(null)
+                if (revision == version && draft.value?.id == note.id) setDraft(null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                pendingDelete.value = null
-                setDraft(draft.value?.copy(error = R.string.notes_error_save))
+                if (revision == version && draft.value?.id == note.id) {
+                    setDraft(draft.value?.copy(error = R.string.notes_error_save))
+                }
             }
         }
     }
@@ -155,6 +164,7 @@ class NotesViewModel(
     }
 
     private fun setDraft(value: NoteDraft?) {
+        revision++
         if (value == null) {
             savedStateHandle.keys().filter { it.startsWith("note.draft.") }
                 .forEach { savedStateHandle.remove<Any?>(it) }

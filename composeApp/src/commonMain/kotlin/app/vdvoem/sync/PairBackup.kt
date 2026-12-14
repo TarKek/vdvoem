@@ -20,6 +20,10 @@ import app.vdvoem.core.domain.model.SharedTask
 import app.vdvoem.core.domain.model.Wish
 import app.vdvoem.core.domain.model.WishStatus
 import app.vdvoem.core.domain.platform.currentTimeMillis
+import app.vdvoem.core.domain.platform.randomUuid
+import app.vdvoem.core.domain.repository.PairEntry
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -36,20 +40,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/**
- * Переносит данные пары между устройствами файлом.
- *
- * Формат — временная замена синхронизации: тот же набор сущностей, что уйдёт на сервер,
- * поэтому после появления бэкенда обмен просто переедет в сетевой слой.
- */
+/** JSON v1 с необязательными коллекциями. Состояние подключения в файл не попадает. */
 object PairBackup {
 
     const val VERSION = 1
 
-    private val json = Json {
-        prettyPrint = true
-        prettyPrintIndent = "  "
-    }
+    private val json = Json
 
     data class Snapshot(
         val pair: Pair?,
@@ -67,19 +63,35 @@ object PairBackup {
          * (`isPrivate`): она переносит данные пары на новое устройство целиком.
          */
         val diaryReminders: List<DiaryReminder> = emptyList(),
-        val cycleSettings: CycleSettings? = null
+        val cycleSettings: CycleSettings? = null,
+        val pairEntries: List<PairEntry> = emptyList()
     ) {
         /** Сколько записей реально переносится — для сообщения «Загружено записей». */
         val total: Int
             get() = events.size + wishes.size + gifts.size + pokes.size + quizScores.size +
                 lessons.size + tasks.size + cycleDays.size + diaryEntries.size + diaryReminders.size +
-                (if (cycleSettings != null) 1 else 0)
+                pairEntries.size + listOfNotNull(pair, cycleSettings).size
     }
 
     fun export(snapshot: Snapshot): String {
         val root = buildJsonObject {
             put("version", VERSION)
             put("exportedAt", currentTimeMillis())
+            putJsonArray("pairEntries") {
+                snapshot.pairEntries.forEach { row ->
+                    addJsonObject {
+                        put("id", row.id)
+                        put("pairId", row.pairId)
+                        put("ownerDeviceId", row.ownerDeviceId)
+                        put("kind", row.kind)
+                        put("parentId", row.parentId)
+                        put("shared", row.shared)
+                        put("payload", row.payload)
+                        put("updatedAt", row.updatedAt)
+                        put("version", row.version)
+                    }
+                }
+            }
 
             snapshot.pair?.let { pair ->
                 putJsonObject("pair") {
@@ -276,7 +288,7 @@ object PairBackup {
 
     fun hasValidIds(snapshot: Snapshot): Boolean {
         val ids = buildList {
-            snapshot.pair?.let { add(it.id) }
+            snapshot.pair?.id?.takeUnless { it.isLegacy() }?.let { add(it) }
             snapshot.events.forEach { add(it.id) }
             snapshot.wishes.forEach { add(it.id) }
             snapshot.gifts.forEach { add(it.id) }
@@ -287,16 +299,93 @@ object PairBackup {
             snapshot.cycleDays.forEach { add(it.id) }
             snapshot.diaryEntries.forEach { add(it.id) }
             snapshot.diaryReminders.forEach { add(it.id) }
-            snapshot.cycleSettings?.let { add(it.id) }
+            snapshot.cycleSettings?.id?.takeUnless { it.isLegacy() }?.let { add(it) }
+            snapshot.pairEntries.forEach { add(it.id) }
         }
-        return ids.all(::isUuid)
+        return ids.all(::isUuid) && snapshot.gifts.all { it.wishId?.let(::isUuid) != false }
+    }
+
+    /** Старые копии могли содержать только строки или sentinel вместо UUID пары. */
+    internal fun prepare(source: Snapshot, localId: String?, connectedId: String?): Snapshot? = with(source) {
+        if (total == 0 || !hasValidIds(source)) return null
+        val pairs = mutableSetOf<String>()
+        fun accept(id: String?) {
+            if (id != null && !id.isLegacy()) pairs += id
+        }
+        accept(localId)
+        accept(connectedId)
+        accept(pair?.id)
+        fun <T> unique(rows: List<T>, id: (T) -> String, owner: (T) -> String): Boolean {
+            val seen = mutableSetOf<String>()
+            return rows.all { accept(owner(it)); seen.add(id(it).lowercase()) }
+        }
+        if (!unique(events, CalendarEvent::id, CalendarEvent::pairId) ||
+            !unique(wishes, Wish::id, Wish::pairId) || !unique(gifts, Gift::id, Gift::pairId) ||
+            !unique(pokes, Poke::id, Poke::pairId) || !unique(quizScores, QuizScore::id, QuizScore::pairId) ||
+            !unique(lessons, Lesson::id, Lesson::pairId) || !unique(tasks, SharedTask::id, SharedTask::pairId) ||
+            !unique(cycleDays, CycleDay::id, CycleDay::pairId) ||
+            !unique(diaryEntries, DiaryEntry::id, DiaryEntry::pairId) ||
+            !unique(diaryReminders, DiaryReminder::id, DiaryReminder::pairId) ||
+            !unique(pairEntries, PairEntry::id, PairEntry::pairId)) return null
+        accept(cycleSettings?.pairId)
+        if (pairs.size > 1 || pairs.any { !isUuid(it) }) return null
+        val target = pairs.singleOrNull() ?: randomUuid()
+        if (pairEntries.any { it.pairId != target || !validEntry(it) }) return null
+        return copy(
+            pair = pair?.copy(id = target) ?: if (localId == null || localId.isLegacy())
+                Pair(target, "", "", 0L, updatedAt = 0L) else null,
+            events = events.map { it.copy(pairId = target) },
+            wishes = wishes.map { it.copy(pairId = target) },
+            gifts = gifts.map { it.copy(pairId = target) },
+            pokes = pokes.map { it.copy(pairId = target) },
+            quizScores = quizScores.map { it.copy(pairId = target) },
+            lessons = lessons.map { it.copy(pairId = target) },
+            tasks = tasks.map { it.copy(pairId = target) },
+            cycleDays = cycleDays.map { it.copy(pairId = target) },
+            diaryEntries = diaryEntries.map { it.copy(pairId = target) },
+            diaryReminders = diaryReminders.map { it.copy(pairId = target) },
+            cycleSettings = cycleSettings?.copy(id = cycleSettings.id.takeUnless { it.isLegacy() } ?: target, pairId = target)
+        )
+    }
+
+    internal val parents = mapOf("topic" to "plan", "homeworkStatus" to "homework", "answer" to "round",
+        "quizSheet" to "quizStart")
+    internal val collaborative = setOf("date", "plan", "topic")
+    internal val personal = setOf("mood", "support", "homework")
+    internal val immutable = setOf("round", "answer", "quizStart", "quizSheet")
+    internal val kinds = collaborative + personal + immutable + "homeworkStatus"
+
+    internal fun validEntry(row: PairEntry): Boolean = with(row) {
+        if (kind !in kinds || !isUuid(id) || !isUuid(pairId) || !isUuid(ownerDeviceId) ||
+            version !in 1L until Long.MAX_VALUE || updatedAt !in 1L until Long.MAX_VALUE ||
+            (!shared && kind !in personal) || (if (kind in parents) !isUuid(parentId) else parentId.isNotEmpty()) ||
+            payload.encodeToByteArray().size > (if (kind == "homework") 1_500_000 else 128_000)) return false
+        val fields = try { json.parseToJsonElement(payload) as? JsonObject } catch (_: IllegalArgumentException) { null }
+            ?: return false
+        fun index(value: JsonElement?, range: IntRange) = value is JsonPrimitive && !value.isString &&
+            value.intOrNull?.let { it in range } == true
+        when (kind) {
+            "round" -> fields.size == 1 && index(fields["question"], 0..49)
+            "answer" -> fields.size == 2 && index(fields["answer"], 0..3) && index(fields["guess"], 0..3)
+            "quizStart" -> fields.size == 2 && index(fields["attempt"], 1..Int.MAX_VALUE) &&
+                (fields["quizId"] as? JsonPrimitive)?.content in setOf("compatibility", "love_language", "who_is_who", "home_money", "future_plans")
+            "quizSheet" -> fields.size == 1 && (fields["answers"] as? JsonArray)?.let { answers ->
+                answers.size == 7 && answers.all { index(it, 0..3) }
+            } == true
+            else -> true
+        }
+    }
+
+    internal fun quizKey(row: PairEntry): String {
+        val fields = json.parseToJsonElement(row.payload) as JsonObject
+        return """{"quizId":${fields["quizId"]},"attempt":${fields["attempt"]}}"""
     }
 
     /** Возвращает null, если файл не наш или повреждён. */
     fun parse(raw: String): Snapshot? {
         return try {
             val root = json.parseToJsonElement(raw) as? JsonObject ?: return null
-            if (root.optInt("version", 0) != VERSION) return null
+            if ((root["version"] as? JsonPrimitive)?.content?.toIntOrNull() != VERSION) return null
 
         val pair = root.optJSONObject("pair")?.let { json ->
             Pair(
@@ -312,6 +401,14 @@ object PairBackup {
 
         val snapshot = Snapshot(
             pair = pair,
+            pairEntries = root.optJSONArray("pairEntries").mapObjects { row ->
+                require(row.isNull("deletedAt"))
+                PairEntry(row.getString("id"), row.getString("kind"), row.getString("payload"),
+                    row.getString("ownerDeviceId"), row.getString("pairId"),
+                    requireNotNull((row["shared"] as? JsonPrimitive)?.booleanOrNull),
+                    requireNotNull((row["updatedAt"] as? JsonPrimitive)?.longOrNull),
+                    requireNotNull((row["version"] as? JsonPrimitive)?.longOrNull), row.optString("parentId"))
+            },
             events = root.optJSONArray("events").mapObjects { json ->
                 CalendarEvent(
                     id = json.getString("id"),
@@ -467,13 +564,9 @@ object PairBackup {
     }
 }
 
-private fun isUuid(value: String): Boolean {
-    val groups = value.split('-')
-    return value.length <= 36 && groups.size == 5 &&
-        groups.zip(listOf(8, 4, 4, 4, 12)).all { (group, length) ->
-            group.isNotEmpty() && group.length <= length && group.toLongOrNull(16) != null
-        }
-}
+private fun String.isLegacy() = isEmpty() || this == "local"
+private val uuid = Regex("[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
+private fun isUuid(value: String) = uuid.matches(value)
 
 private fun JsonObjectBuilder.putNullable(key: String, value: Long?) {
     put(key, value?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -491,13 +584,13 @@ private fun <T> JsonArray?.mapObjects(transform: (JsonObject) -> T): List<T> {
     if (this == null) return emptyList()
     return buildList {
         for (element in this@mapObjects) {
-            (element as? JsonObject)?.let { add(transform(it)) }
+            add(transform(requireNotNull(element as? JsonObject)))
         }
     }
 }
 
 private fun JsonObject.optLongOrNull(key: String): Long? =
-    if (isNull(key)) null else optLong(key)
+    if (isNull(key)) null else getLong(key)
 
 private fun JsonArray?.toStringList(): List<String> {
     if (this == null) return emptyList()
@@ -508,9 +601,11 @@ private inline fun <reified T : Enum<T>> enumOrDefault(name: String, default: T)
     enumValues<T>().firstOrNull { it.name == name } ?: default
 
 // Сохраняем преобразования opt/get из Android JSON v1, включая числа в строках.
-private fun JsonObject.optJSONObject(key: String): JsonObject? = this[key] as? JsonObject
+private fun JsonObject.optJSONObject(key: String): JsonObject? =
+    if (isNull(key)) null else requireNotNull(this[key] as? JsonObject)
 
-private fun JsonObject.optJSONArray(key: String): JsonArray? = this[key] as? JsonArray
+private fun JsonObject.optJSONArray(key: String): JsonArray? =
+    if (isNull(key)) null else requireNotNull(this[key] as? JsonArray)
 
 private fun JsonObject.isNull(key: String): Boolean = this[key] == null || this[key] == JsonNull
 
@@ -523,7 +618,7 @@ private fun JsonElement.stringValue(): String =
 
 private fun JsonObject.getString(key: String): String {
     val value = this[key] as? JsonPrimitive
-    return value?.content ?: throw IllegalArgumentException("Отсутствует поле $key")
+    return value?.contentOrNull ?: throw IllegalArgumentException("Отсутствует поле $key")
 }
 
 private fun JsonObject.optString(key: String): String =
@@ -542,7 +637,7 @@ private fun JsonObject.getLong(key: String): Long =
     this[key].longValueOrNull() ?: throw IllegalArgumentException("Неверное число в поле $key")
 
 private fun JsonObject.optLong(key: String, fallback: Long = 0L): Long =
-    this[key].longValueOrNull() ?: fallback
+    if (isNull(key)) fallback else getLong(key)
 
 private fun JsonObject.optInt(key: String, fallback: Int = 0): Int {
     val primitive = this[key] as? JsonPrimitive ?: return fallback

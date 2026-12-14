@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package app.vdvoem.feature.calendar
 
 import androidx.lifecycle.ViewModel
@@ -11,7 +13,10 @@ import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.time.*
 import app.vdvoem.core.domain.platform.currentTimeMillis
 import app.vdvoem.core.domain.platform.randomUuid
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +24,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** Фильтр списка по ближайшему вступлению события. */
 enum class CalendarFilter { ALL, TODAY, WEEK, MONTH }
@@ -62,20 +71,25 @@ data class CalendarUiState(
 class CalendarViewModel(
     private val calendarRepository: CalendarRepository,
     private val pairRepository: PairRepository,
-    private var reminderScheduler: ReminderScheduler? = null,
-    private var reminderPreferences: ReminderPreferences? = null
+    private val reminderPreferences: ReminderPreferences? = null,
+    private val now: () -> Long = ::currentTimeMillis,
+    private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() }
 ) : ViewModel() {
+    private val refresh = MutableStateFlow(0)
 
-    /** Состояние напоминаний: включается переключателем на экране календаря. */
-    private val reminderSettings = MutableStateFlow(ReminderSettings())
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val dates = refresh.transformLatest<Int, LocalDate> {
+        while (true) {
+            val timeZone = zone()
+            val today = Instant.fromEpochMilliseconds(now()).toLocalDateTime(timeZone).date
+            emit(today)
+            val midnight = today.plusDays(1).atStartOfDayIn(timeZone).toEpochMilliseconds()
+            delay((midnight - now()).coerceAtLeast(1L))
+        }
+    }
 
-    /** Последний полученный список — из него строится расписание напоминаний. */
-    private var latestEvents: List<CalendarEvent> = emptyList()
-
-    private var reminderJob: Job? = null
-
-    init {
-        if (reminderScheduler != null && reminderPreferences != null) observeReminders()
+    fun refreshDate() {
+        refresh.value++
     }
 
     private val filter = MutableStateFlow(CalendarFilter.ALL)
@@ -85,11 +99,11 @@ class CalendarViewModel(
         combine(
             calendarRepository.observeEvents(),
             pairRepository.observe(),
-            filter,
-            sort,
-            reminderSettings
-        ) { events, pair, selected, order, reminders ->
-            buildState(events, pair, selected, order, reminders)
+            combine(filter, sort) { selected, order -> selected to order },
+            reminderPreferences?.settings ?: flowOf(ReminderSettings()),
+            dates
+        ) { events, pair, options, reminders, today ->
+            buildState(events, pair, options.first, options.second, reminders, today)
         }
             .stateIn(
                 scope = viewModelScope,
@@ -97,71 +111,17 @@ class CalendarViewModel(
                 initialValue = CalendarUiState()
             )
 
-    /**
-     * Подключает напоминания, если зависимости не пришли в конструкторе.
-     * Экран календаря досоздаёт их из Koin, поэтому модуль работает без правок `app/`.
-     */
-    fun bindReminders(
-        scheduler: ReminderScheduler,
-        preferences: ReminderPreferences
-    ) {
-        if (reminderJob != null) return
-        reminderScheduler = scheduler
-        reminderPreferences = preferences
-        observeReminders()
-    }
-
-    /** Включение/выключение напоминаний: сразу пересобираем или снимаем задачи. */
     fun setRemindersEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            val preferences = reminderPreferences ?: return@launch
-            preferences.setEnabled(enabled)
-            val scheduler = reminderScheduler ?: return@launch
-            val settings = reminderSettings.value.copy(enabled = enabled)
-            if (enabled) scheduler.sync(latestEvents, settings) else scheduler.cancelAll()
-        }
+        viewModelScope.launch { reminderPreferences?.setEnabled(enabled) }
     }
 
-    /** За сколько дней предупреждать — пересобираем расписание сразу. */
     fun setReminderLeadDays(days: Int) {
-        viewModelScope.launch {
-            val preferences = reminderPreferences ?: return@launch
-            preferences.setLeadDays(days)
-            val scheduler = reminderScheduler ?: return@launch
-            val settings = reminderSettings.value.copy(leadDays = days)
-            if (settings.enabled) scheduler.sync(latestEvents, settings)
-        }
+        viewModelScope.launch { reminderPreferences?.setLeadDays(days) }
     }
 
     /** В котором часу присылать напоминания. */
     fun setReminderHour(hour: Int) {
-        viewModelScope.launch {
-            val preferences = reminderPreferences ?: return@launch
-            preferences.setHour(hour)
-            val scheduler = reminderScheduler ?: return@launch
-            val settings = reminderSettings.value.copy(hour = hour)
-            if (settings.enabled) scheduler.sync(latestEvents, settings)
-        }
-    }
-
-    private fun observeReminders() {
-        val preferences = reminderPreferences ?: return
-        val scheduler = reminderScheduler ?: return
-        // Настройка: включённые напоминания сразу получают расписание.
-        reminderJob = viewModelScope.launch {
-            preferences.settings.collect { settings ->
-                reminderSettings.value = settings
-                if (settings.enabled) scheduler.sync(latestEvents, settings) else scheduler.cancelAll()
-            }
-        }
-        // Список событий: любое изменение (создание, правка, удаление) — повод пересобрать задачи.
-        viewModelScope.launch {
-            calendarRepository.observeEvents().collect { events ->
-                latestEvents = events
-                val settings = reminderSettings.value
-                if (settings.enabled) scheduler.sync(events, settings)
-            }
-        }
+        viewModelScope.launch { reminderPreferences?.setHour(hour) }
     }
 
     fun setFilter(value: CalendarFilter) {
@@ -177,7 +137,11 @@ class CalendarViewModel(
         val clean = title.trim()
         if (clean.isEmpty()) return
         viewModelScope.launch {
-            val pairId = pairRepository.getOrCreateLocal().id
+            val existing = id?.let { key ->
+                calendarRepository.observeEvents().first().firstOrNull { it.id == key && it.deletedAt == null }
+                    ?: return@launch
+            }
+            val pairId = existing?.pairId ?: pairRepository.getOrCreateLocal().id
             calendarRepository.upsert(
                 CalendarEvent(
                     id = id ?: randomUuid(),
@@ -185,14 +149,13 @@ class CalendarViewModel(
                     title = clean,
                     dateMillis = Dates.startOfDay(Dates.toLocalDate(dateMillis)),
                     annual = annual,
-                    updatedAt = currentTimeMillis()
+                    updatedAt = if (existing == null) now() else maxOf(now(), existing.updatedAt + 1)
                 )
             )
         }
     }
 
     fun deleteEvent(id: String) {
-        reminderScheduler?.cancel(id)
         viewModelScope.launch { calendarRepository.delete(id) }
     }
 
@@ -201,9 +164,9 @@ class CalendarViewModel(
         pair: Pair?,
         selected: CalendarFilter,
         order: CalendarSort,
-        reminders: ReminderSettings
+        reminders: ReminderSettings,
+        today: LocalDate
     ): CalendarUiState {
-        val today = Dates.today()
         val all = events.map { event ->
             val date = Dates.nextOccurrence(event.dateMillis, event.annual, today)
             EventUi(

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -139,8 +140,8 @@ class WishesViewModel(
     ) {
         val clean = title.trim()
         if (clean.isEmpty()) return
-        val wish = state.value.wishes.firstOrNull { it.id == id } ?: return
         viewModelScope.launch {
+            val wish = loadWish(id) ?: return@launch
             wishRepository.upsert(
                 wish.copy(
                     title = clean,
@@ -158,12 +159,15 @@ class WishesViewModel(
     }
 
     fun setStatus(id: String, status: WishStatus) {
-        val wish = state.value.wishes.firstOrNull { it.id == id } ?: return
-        if (status == WishStatus.DONE && !wish.steps.canCompleteWish()) return
         viewModelScope.launch {
-            wishRepository.upsert(wish.copy(status = status, updatedAt = currentTimeMillis()))
+            val wish = loadWish(id) ?: return@launch
+            if (status == WishStatus.DONE && !wish.steps.canCompleteWish()) return@launch
+            wishRepository.upsert(wish.copy(status = status, updatedAt = maxOf(currentTimeMillis(), wish.updatedAt + 1)))
         }
     }
+
+    private suspend fun loadWish(id: String): Wish? = wishRepository.observeWishes().first()
+        .firstOrNull { it.id == id && it.deletedAt == null && isVisible(it, deviceId.value) }
 
     fun delete(id: String) {
         viewModelScope.launch { wishRepository.delete(id) }
@@ -175,6 +179,7 @@ class WishesViewModel(
      * лишний `observeWishes().first()` больше не нужен.
      */
     fun makeGift(wish: Wish) {
+        if (wish.deletedAt != null || wish.status == WishStatus.DONE) return
         viewModelScope.launch { wishGiftConverter.convert(wish.id) }
     }
 

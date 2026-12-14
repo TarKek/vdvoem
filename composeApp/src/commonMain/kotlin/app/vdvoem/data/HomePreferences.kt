@@ -18,16 +18,14 @@ import okio.IOException
 
 /**
  * Настройки главного экрана: какие виджеты подключены, их порядок и настройки,
- * плюс последнее отправленное сердечко.
+ * а также авторство отправленных с устройства сердечек.
  */
-class HomePreferences(context: PlatformContext) {
-
-    private val homeDataStore: DataStore<Preferences> = preferencesDataStore(context, "home_prefs")
+class HomePreferences internal constructor(private val homeDataStore: DataStore<Preferences>) {
+    constructor(context: PlatformContext) : this(preferencesDataStore(context, "home_prefs"))
 
     private val widgetsKey = stringPreferencesKey("widgets_json")
     private val productivityWidgetMigratedKey = booleanPreferencesKey("productivity_widget_migrated")
     private val legacyWidgetIdsKey = stringSetPreferencesKey("widget_ids")
-    private val lastPokeKey = stringPreferencesKey("last_poke")
     private val sentPokeIdsKey = stringSetPreferencesKey("sent_poke_ids")
     private val navRoutesKey = stringPreferencesKey("nav_routes")
 
@@ -39,12 +37,6 @@ class HomePreferences(context: PlatformContext) {
         }
         .map { prefs -> readWidgets(prefs) }
 
-    val lastPoke: Flow<String?> = homeDataStore.data
-        .catch { e ->
-            if (e is IOException) emit(emptyPreferences()) else throw e
-        }
-        .map { prefs -> prefs[lastPokeKey] }
-
     /** Идентификаторы сердечек, отправленных с этого телефона — чтобы отличать их в истории. */
     val sentPokeIds: Flow<Set<String>> = homeDataStore.data
         .catch { e ->
@@ -55,7 +47,8 @@ class HomePreferences(context: PlatformContext) {
     suspend fun addSentPokeId(id: String) {
         homeDataStore.edit { prefs ->
             val current = prefs[sentPokeIdsKey].orEmpty()
-            prefs[sentPokeIdsKey] = (current + id).toList().takeLast(MAX_SENT_POKE_IDS).toSet()
+            // История в Room не ограничена. Удаление ID меняло автора старых сообщений.
+            prefs[sentPokeIdsKey] = current + id
         }
     }
 
@@ -120,10 +113,6 @@ class HomePreferences(context: PlatformContext) {
         }
     }
 
-    suspend fun saveLastPoke(text: String) {
-        homeDataStore.edit { prefs -> prefs[lastPokeKey] = text }
-    }
-
     /**
      * Маршруты двух сменных вкладок нижней панели.
      *
@@ -167,8 +156,6 @@ class HomePreferences(context: PlatformContext) {
         "$type-${randomUuid().take(8)}"
 
     companion object {
-        /** Сколько идентификаторов отправленных сердечек помнить локально. */
-        private const val MAX_SENT_POKE_IDS = 200
 
         /** Сколько сменных вкладок в нижней панели (плюс закреплённые «Главная» и «Ещё»). */
         const val NAV_SLOTS = 2

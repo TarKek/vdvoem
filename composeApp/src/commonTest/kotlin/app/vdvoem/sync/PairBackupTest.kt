@@ -20,12 +20,175 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import app.vdvoem.core.data.db.PairEntryEntity
+import app.vdvoem.core.domain.repository.PairEntry
+import app.vdvoem.core.domain.repository.PreferenceAccess
+import app.vdvoem.ui.sync.exportEntries
+import app.vdvoem.ui.sync.exportReminders
+import app.vdvoem.ui.sync.restoreEntries
+import app.vdvoem.ui.sync.isNewer
 
 /**
  * Резервная копия пары: экспорт в JSON и разбор обратно. Проверяем, что файл,
  * выгруженный на одном устройстве, восстанавливается на другом без потерь.
  */
 class PairBackupTest {
+    private val pairId = "123e4567-e89b-12d3-a456-426614174000"
+    private val owner = pairId.dropLast(1) + "1"
+    private val other = pairId.dropLast(1) + "2"
+    private val access = PreferenceAccess(owner, pairId, true)
+    private val plan = PairEntry(pairId.dropLast(1) + "3", "plan", "{}", owner, pairId, true, 20, 2)
+    private val topic = plan.copy(id = pairId.dropLast(1) + "4", kind = "topic", parentId = plan.id)
+
+    private fun PairEntry.entity() = PairEntryEntity(id, kind, payload, ownerDeviceId, pairId, parentId,
+        shared, updatedAt, version, null, pending = false, attached = true)
+
+    @Test
+    fun `profile mismatch mixed pairs and duplicate ids fail before restore`() {
+        val event = CalendarEvent(plan.id, pairId, "test", 1)
+        val source = snapshot(Pair(pairId, "A", "B", 1), events = listOf(event))
+        assertNull(PairBackup.prepare(source, other, null))
+        assertNull(PairBackup.prepare(source, null, other))
+        assertNull(PairBackup.prepare(source.copy(diaryReminders = listOf(DiaryReminder(topic.id, other, "x", 1))), pairId, null))
+        assertNull(PairBackup.prepare(source.copy(events = listOf(event, event.copy(updatedAt = 10))), null, null))
+        assertNull(PairBackup.prepare(source.copy(pairEntries = listOf(plan, plan)), null, null))
+        assertNull(PairBackup.prepare(source.copy(events = listOf(event.copy(id = "1-2-3-4-5"))), null, null))
+        assertNull(PairBackup.prepare(snapshot(), null, null))
+        assertNull(PairBackup.parse("""{"version":1,"events":[null]}"""))
+        assertNull(PairBackup.parse("""{"version":1,"wishes":{}}"""))
+    }
+
+    @Test
+    fun `old rows without a profile use one stable id on a clean install`() {
+        val legacy = assertNotNull(PairBackup.parse("""{"version":"1","pokes":[{"id":"${plan.id}"}],
+            "diaryReminders":[{"id":"${topic.id}","pairId":"local"}]}"""))
+        val prepared = assertNotNull(PairBackup.prepare(legacy, null, null))
+        val id = assertNotNull(prepared.pair).id
+        assertEquals(id, prepared.pokes.single().pairId)
+        assertEquals(id, prepared.diaryReminders.single().pairId)
+        assertEquals(2, legacy.total)
+        assertEquals(id, PairBackup.prepare(legacy, id, null)?.pokes?.single()?.pairId)
+        val rows = legacy.copy(pokes = listOf(legacy.pokes.single().copy(pairId = pairId)))
+        assertEquals(pairId, PairBackup.prepare(rows, null, null)?.pair?.id)
+    }
+
+    @Test
+    fun `entry roundtrip counts profile settings and children without sync flags`() {
+        val original = snapshot(Pair(pairId, "A", "B", 1), cycleSettings = CycleSettings(pairId, pairId))
+            .copy(pairEntries = listOf(topic, plan))
+        val raw = PairBackup.export(original)
+        assertFalse("attached" in raw || "pending" in raw)
+        val decoded = assertNotNull(PairBackup.parse(raw))
+        assertEquals(original, PairBackup.prepare(decoded, null, null))
+        assertEquals(4, decoded.total)
+        val restored = restoreEntries(decoded.pairEntries, emptyMap(), pairId, access)
+        assertEquals(listOf(plan.id, topic.id), restored.map { it.id })
+        assertTrue(restoreEntries(decoded.pairEntries, restored.associateBy { it.id }, pairId, access).isEmpty())
+    }
+
+    @Test
+    fun `deletion wins over stale copy and parked changes survive detach`() {
+        assertFalse(isNewer(20, null, 10, 30))
+        assertFalse(isNewer(30, null, 30, 30))
+        assertTrue(isNewer(30, 30, 30, null))
+        val deleted = plan.entity().copy(deletedAt = 40, version = 1)
+        val parked = plan.entity().copy(kind = "parked:plan", attached = false, pending = true)
+        for (old in listOf(deleted, parked)) {
+            assertTrue(restoreEntries(listOf(topic, plan), mapOf(old.id to old), pairId, access).isEmpty())
+        }
+        val mood = plan.copy(kind = "mood")
+        val private = mood.entity().copy(shared = false, attached = false, version = 1)
+        assertTrue(restoreEntries(listOf(mood), mapOf(private.id to private), pairId, access).isEmpty())
+    }
+
+    @Test
+    fun `reminder snapshot retains completed private reminders only for current pair`() {
+        val reminder = DiaryReminder(plan.id, pairId, "test", 1, isPrivate = true, doneAt = 10)
+        val rows = listOf(reminder, reminder.copy(id = topic.id, pairId = other), reminder.copy(id = owner, deletedAt = 10))
+        assertEquals(listOf(reminder), exportReminders(rows, pairId))
+    }
+
+    @Test
+    fun `parked records stay out of the file and cannot be overwritten or used as parents after leave`() {
+        val date = plan.copy(kind = "date", id = pairId.dropLast(1) + "5")
+        val incoming = listOf(plan, topic, date)
+        val parked = incoming.map { it.entity().copy(kind = "parked:${it.kind}", version = 1, pending = true, attached = false) }
+        for (session in listOf(access, PreferenceAccess(owner), access.copy(pairId = other))) {
+            assertTrue(exportEntries(parked, pairId, session).isEmpty())
+            assertTrue(restoreEntries(incoming, parked.associateBy { it.id }, pairId, session).isEmpty())
+            assertTrue(restoreEntries(listOf(topic), mapOf(plan.id to parked.first()), pairId, session).isEmpty())
+            assertTrue(restoreEntries(listOf(topic), mapOf(plan.id to plan.entity(), topic.id to parked[1]), pairId, session).isEmpty())
+        }
+        assertNull(PairBackup.prepare(snapshot().copy(pairEntries = listOf(plan.copy(kind = "parked:plan"))), pairId, null))
+    }
+
+    @Test
+    fun `disconnected restore never attaches or queues rows and protects authorship`() {
+        val mood = plan.copy(kind = "mood")
+        val offline = PreferenceAccess(owner)
+        val personal = restoreEntries(listOf(mood), emptyMap(), pairId, offline).single()
+        assertFalse(personal.attached || personal.pending || personal.shared)
+        val rows = restoreEntries(listOf(topic, plan), emptyMap(), pairId, offline)
+        assertEquals(2, rows.size)
+        assertTrue(rows.none { it.attached || it.pending })
+        val partner = plan.copy(ownerDeviceId = other)
+        assertTrue(restoreEntries(listOf(partner), emptyMap(), pairId, offline).isEmpty())
+        assertFalse(restoreEntries(listOf(partner), emptyMap(), pairId, access).single().pending)
+        assertTrue(restoreEntries(listOf(mood.copy(ownerDeviceId = other)), emptyMap(), pairId, access).isEmpty())
+        assertTrue(restoreEntries(listOf(topic), emptyMap(), pairId, access).isEmpty())
+    }
+
+    @Test
+    fun `export omits private foreign detached deleted hidden and orphaned rows`() {
+        val old = plan.entity()
+        val hidden = listOf(old.copy(pairId = other), old.copy(deletedAt = 20), old.copy(kind = "quizDraft"),
+            old.copy(kind = "favorite"), old.copy(ownerDeviceId = other, attached = false),
+            old.copy(kind = "homework", ownerDeviceId = other, shared = false),
+            old.copy(kind = "mood", ownerDeviceId = other), topic.entity())
+        assertTrue(exportEntries(hidden, pairId, access).isEmpty())
+        assertEquals(listOf(plan, topic), exportEntries(listOf(old, topic.entity()), pairId, access))
+        assertTrue(exportEntries(listOf(old), pairId, PreferenceAccess(owner)).isEmpty())
+    }
+
+    @Test
+    fun `homework status needs a visible synced parent and allows updating only the same response`() {
+        val homework = plan.copy(kind = "homework", ownerDeviceId = other)
+        val status = topic.copy(kind = "homeworkStatus", payload = """{"status":"DONE"}""")
+        val local = mapOf(plan.id to homework.entity(), status.id to status.entity().copy(version = 1))
+        assertEquals(status.id, restoreEntries(listOf(status), local, pairId, access).single().id)
+        assertTrue(restoreEntries(listOf(status.copy(id = other)), local, pairId, access).isEmpty())
+        assertTrue(restoreEntries(listOf(homework, status), emptyMap(), pairId, access).isEmpty())
+        assertTrue(restoreEntries(listOf(status), local + (plan.id to homework.entity().copy(shared = false)), pairId, access).isEmpty())
+    }
+
+    @Test
+    fun `guess answers are immutable unique and private even in a shared round`() {
+        val round = plan.copy(kind = "round", ownerDeviceId = other, payload = """{"question":49}""")
+        val answer = topic.copy(kind = "answer", payload = """{"answer":2,"guess":1}""")
+        val restored = restoreEntries(listOf(answer, round, answer.copy(id = other)), emptyMap(), pairId, access)
+        assertEquals(listOf(round.id, answer.id), restored.map { it.id })
+        assertFalse(restored.first().pending)
+        assertTrue(restored.last().pending)
+        assertEquals(listOf(round), exportEntries(listOf(round.entity(), answer.entity().copy(ownerDeviceId = other)), pairId, access))
+        assertFalse(PairBackup.validEntry(answer.copy(payload = """{"answer":1,"guess":4}""")))
+    }
+
+    @Test
+    fun `quiz sheets require own start and valid seven answers and cannot be replaced`() {
+        val start = plan.copy(kind = "quizStart", payload = """{"quizId":"compatibility","attempt":1}""")
+        val sheet = topic.copy(kind = "quizSheet", payload = """{"answers":[0,1,2,3,2,1,0]}""")
+        val rows = listOf(start, sheet)
+        assertEquals(2, restoreEntries(rows, emptyMap(), pairId, access).size)
+        assertTrue(restoreEntries(rows, emptyMap(), pairId, PreferenceAccess(owner)).isEmpty())
+        assertFalse(PairBackup.validEntry(sheet.copy(payload = """{"answers":[0,1,2,3,2,1,4]}""")))
+        assertFalse(PairBackup.validEntry(start.copy(payload = """{"quizId":"future_plans","attempt":0}""")))
+        val existing = rows.associate { it.id to it.entity() }
+        assertTrue(restoreEntries(listOf(sheet.copy(version = 4), sheet.copy(id = other)), existing, pairId, access).isEmpty())
+        assertTrue(restoreEntries(listOf(start.copy(id = other)), existing, pairId, access).isEmpty())
+        assertEquals(listOf(start), exportEntries(listOf(start.entity(), sheet.entity().copy(ownerDeviceId = other)), pairId, access))
+    }
 
     @Test
     fun `experience steps and legacy items coexist in one backup`() {

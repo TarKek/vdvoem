@@ -124,14 +124,10 @@ class GiftsViewModel(
         viewModelScope.launch {
             val gift = loadGift(id) ?: return@launch
             giftRepository.upsert(
-                gift.copy(
+                gift.withStatus(status, currentTimeMillis()).copy(
                     title = cleanTitle,
                     note = note.trim(),
-                    budget = budget,
-                    status = status,
-                    boughtAt = if (status != GiftStatus.IDEA) gift.boughtAt ?: currentTimeMillis() else null,
-                    givenAt = if (status == GiftStatus.GIVEN) gift.givenAt ?: currentTimeMillis() else null,
-                    updatedAt = currentTimeMillis()
+                    budget = budget
                 )
             )
         }
@@ -140,14 +136,7 @@ class GiftsViewModel(
     fun setStatus(id: String, status: GiftStatus) {
         viewModelScope.launch {
             val gift = loadGift(id) ?: return@launch
-            giftRepository.upsert(
-                gift.copy(
-                    status = status,
-                    boughtAt = if (status != GiftStatus.IDEA) gift.boughtAt ?: currentTimeMillis() else null,
-                    givenAt = if (status == GiftStatus.GIVEN) gift.givenAt ?: currentTimeMillis() else null,
-                    updatedAt = currentTimeMillis()
-                )
-            )
+            giftRepository.upsert(gift.withStatus(status, currentTimeMillis()))
         }
     }
 
@@ -157,7 +146,7 @@ class GiftsViewModel(
 
     /** Берём запись из хранилища целиком: отфильтрованный список может её не содержать. */
     private suspend fun loadGift(id: String): Gift? =
-        giftRepository.observeGifts().first().firstOrNull { it.id == id }
+        giftRepository.observeGifts().first().firstOrNull { it.id == id && it.deletedAt == null }
 
     private fun buildState(
         gifts: List<Gift>,
@@ -195,13 +184,26 @@ private fun Gift.isVisible(localDeviceId: String): Boolean =
 private fun Gift.matches(needle: String): Boolean =
     needle.isEmpty() || title.contains(needle, ignoreCase = true) || note.contains(needle, ignoreCase = true)
 
-/** Подарок считается потраченным в этом году, если он куплен или подарен в текущем календарном году. */
-private fun Gift.isSpentThisYear(): Boolean {
-    if (status != GiftStatus.BOUGHT && status != GiftStatus.GIVEN) return false
-    val spentAt = if (status == GiftStatus.GIVEN) givenAt ?: boughtAt ?: updatedAt else boughtAt ?: updatedAt
-    val timeZone = TimeZone.currentSystemDefault()
+internal fun Gift.withStatus(next: GiftStatus, now: Long): Gift = copy(
+    status = next,
+    boughtAt = when {
+        next == GiftStatus.IDEA -> null
+        status == GiftStatus.IDEA -> now
+        else -> boughtAt ?: givenAt ?: updatedAt
+    },
+    givenAt = if (next == GiftStatus.GIVEN) givenAt ?: now else null,
+    updatedAt = maxOf(now, updatedAt + 1)
+)
+
+/** Для старых записей без даты покупки используем дату вручения или изменения. */
+internal fun Gift.isSpentThisYear(
+    now: Long = currentTimeMillis(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault()
+): Boolean {
+    if (deletedAt != null || status == GiftStatus.IDEA) return false
+    val spentAt = boughtAt ?: givenAt ?: updatedAt
     val year = Instant.fromEpochMilliseconds(spentAt).toLocalDateTime(timeZone).year
-    return year == Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(timeZone).year
+    return year == Instant.fromEpochMilliseconds(now).toLocalDateTime(timeZone).year
 }
 
 private val GiftSort.comparator: Comparator<Gift>

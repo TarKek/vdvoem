@@ -11,6 +11,7 @@ import app.vdvoem.feature.voice.data.VoiceNotesRepository
 import app.vdvoem.feature.voice.resources.*
 import app.vdvoem.feature.voice.resources.Res as R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +109,8 @@ class VoiceViewModel(
             durationMs = if (recording.durationMs > 0L) recording.durationMs else elapsed.toLong() * 1_000L,
             createdAt = now()
         )
-        viewModelScope.launch {
+        // Передаём файл хранилищу до первой возможной отмены при закрытии экрана.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 store.save(note)
             } catch (cancelled: CancellationException) {

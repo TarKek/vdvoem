@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkInfo
 import androidx.work.workDataOf
 import app.vdvoem.core.data.platform.PlatformContext
 import app.vdvoem.core.domain.model.CalendarEvent
@@ -28,18 +29,17 @@ internal class AndroidReminderScheduler(private val context: Context) : Reminder
 
     override suspend fun sync(events: List<CalendarEvent>, settings: ReminderSettings) = lock.withLock {
         withContext(Dispatchers.IO) {
-            workManager.cancelAllWorkByTag(ReminderScheduler.TAG)
             val now = currentTimeMillis()
+            // Холодный старт из Worker тоже запускает observer. Уже наступившие
+            // задачи сами сверят событие и настройки перед доставкой.
+            workManager.getWorkInfosByTag(ReminderScheduler.TAG).get().forEach { work ->
+                if (!work.state.isFinished && (!settings.enabled ||
+                    (work.state != WorkInfo.State.RUNNING && work.nextScheduleTimeMillis > now))) {
+                    workManager.cancelWorkById(work.id)
+                }
+            }
             calendarReminderSchedule(events, settings, now).forEach { enqueue(it, now) }
         }
-    }
-
-    override fun cancel(eventId: String) {
-        workManager.cancelAllWorkByTag(eventTag(eventId))
-    }
-
-    override fun cancelAll() {
-        workManager.cancelAllWorkByTag(ReminderScheduler.TAG)
     }
 
     override suspend fun scheduleNextAnnual(
@@ -49,9 +49,8 @@ internal class AndroidReminderScheduler(private val context: Context) : Reminder
     ) = lock.withLock {
         if (!event.annual || !settings.enabled) return@withLock
         withContext(Dispatchers.IO) {
-            val next = Dates.toLocalDate(event.dateMillis).withYear(previousOccurrence.year + 1)
             val now = currentTimeMillis()
-            remindersForOccurrence(event, next, settings, now, TimeZone.currentSystemDefault())
+            nextAnnualReminders(event, previousOccurrence, settings, now, TimeZone.currentSystemDefault())
                 .forEach { enqueue(it, now) }
         }
     }
@@ -63,17 +62,16 @@ internal class AndroidReminderScheduler(private val context: Context) : Reminder
                 ReminderWorker.KEY_EVENT_ID to reminder.eventId,
                 ReminderWorker.KEY_TITLE to reminder.title,
                 ReminderWorker.KEY_DATE_MILLIS to Dates.startOfDay(reminder.occurrence),
+                ReminderWorker.KEY_TRIGGER to reminder.triggerAtMillis,
                 ReminderWorker.KEY_OFFSET_DAYS to reminder.offsetDays
             ))
             .addTag(ReminderScheduler.TAG)
-            .addTag(eventTag(reminder.eventId))
             .build()
         workManager.enqueueUniqueWork(
-            "event_${reminder.eventId}_${reminder.offsetDays}",
-            ExistingWorkPolicy.REPLACE,
+            reminder.identifier,
+            ExistingWorkPolicy.KEEP,
             request
         )
     }
 
-    private fun eventTag(eventId: String): String = "calendar_event_$eventId"
 }

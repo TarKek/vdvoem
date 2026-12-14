@@ -88,10 +88,19 @@ fun ConnectPairScreen(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    val warning = when (state) {
+        is ConnectState.Form -> state.leaveFailure
+        is ConnectState.Connected -> state.leaveFailure
+        is ConnectState.Created -> null
+    }
+    LaunchedEffect(warning) {
+        if (warning != null) scroll.scrollTo(0)
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .pointerInput(focusManager) {
                 detectTapGestures(onTap = { focusManager.clearFocus() })
             }
@@ -103,6 +112,7 @@ fun ConnectPairScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.md)
     ) {
+        warning?.let { LeaveWarning(it) }
         if (state !is ConnectState.Connected) HeroCard()
 
         when (state) {
@@ -158,6 +168,18 @@ private fun HeroCard() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+@Composable
+private fun LeaveWarning(failure: LeaveFailure) {
+    Text(
+        text = stringResource(when (failure) {
+            LeaveFailure.Server -> R.string.connect_leave_unconfirmed
+            LeaveFailure.Local -> R.string.connect_leave_failed
+        }),
+        style = MaterialTheme.typography.bodyMedium,
+        color = adaptiveContentColor(MaterialTheme.colorScheme.error)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -628,6 +650,7 @@ private fun ConnectedContent(
 
     TextButton(
         onClick = { confirmLeave = true },
+        enabled = !state.leaving,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
@@ -674,6 +697,7 @@ private fun ConnectPairFormPreview() {
     VdvoemTheme {
         ConnectPairScreen(
             state = ConnectState.Form(
+                leaveFailure = LeaveFailure.Server,
                 serverUrl = "https://sync.example.com",
                 inviteCode = "AB12"
             ),

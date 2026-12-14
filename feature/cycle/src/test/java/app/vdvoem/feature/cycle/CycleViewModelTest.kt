@@ -940,7 +940,7 @@ class CycleViewModelTest {
 
     @Test
     fun `restored period edit waits for periods before overwriting the same record`() = runTest(dispatcher) {
-        val initial = period("existing", Dates.today().minusDays(10))
+        val initial = period("existing", Dates.today().minusDays(10)).copy(updatedAt = 9_000_000_000_000L)
         val savedState = SavedStateHandle()
         val repository = FakeCycleRepository().apply { periods.value = listOf(initial) }
         val original = CycleViewModel(repository, FakePairRepository(), savedState)
@@ -969,6 +969,7 @@ class CycleViewModelTest {
             runCurrent()
 
             assertEquals(initial.id, repository.savedPeriods.single().id)
+            assertEquals(initial.updatedAt + 1, repository.savedPeriods.single().updatedAt)
             assertEquals(initial.start.plusDays(4), repository.periods.value.single().endInclusive)
             assertNull(restored.state.value.sheet)
         } finally {
@@ -1020,6 +1021,94 @@ class CycleViewModelTest {
         val current = state.value.month
         val delta = (date.year - current.year) * 12 + date.monthNumber - current.monthNumber
         if (delta >= 0) repeat(delta) { nextMonth() } else repeat(-delta) { previousMonth() }
+    }
+
+    @Test
+    fun `nested period cancel and save return to full day draft across recreation`() = runTest(dispatcher) {
+        val repository = FakeCycleRepository()
+        val date = Dates.today().minusDays(3)
+        val handle = SavedStateHandle()
+        val original = CycleViewModel(repository, FakePairRepository(), handle)
+        val expected = try {
+            runCurrent()
+            original.openDay(date)
+            original.updateDraft { it.copy(note = "draft", symptoms = setOf("cramps"), weight = "61,5") }
+            val day = assertIs<CycleSheet.Day>(original.state.value.sheet)
+            assertEquals(date, day.draft.date)
+            original.startPeriodAt(Dates.startOfDay(date))
+            original.updatePeriodDraft { it.copy(ongoing = false, endInclusive = date.toString()) }
+            day
+        } finally {
+            original.viewModelScope.cancel()
+        }
+        val restoredHandle = handle.recreated()
+        val vm = CycleViewModel(repository, FakePairRepository(), restoredHandle)
+        try {
+            runCurrent()
+            val draft = assertIs<CycleSheet.PeriodEdit>(vm.state.value.sheet).draft
+            assertEquals(date.toString(), draft.start)
+            assertEquals(date.toString(), draft.endInclusive)
+            assertFalse(draft.ongoing)
+            vm.savePeriodDraft()
+            runCurrent()
+            assertNull(vm.state.value.error)
+            assertEquals(expected, vm.state.value.sheet)
+            val saved = repository.savedPeriods.single()
+            assertEquals("pair-real", saved.pairId)
+            assertEquals(draft.id, saved.id)
+            assertEquals(date, saved.start)
+            assertEquals(date, saved.endInclusive)
+            vm.editPeriod(saved.id)
+            assertIs<CycleSheet.PeriodEdit>(vm.state.value.sheet)
+            vm.dismissSheet()
+            runCurrent()
+            assertEquals(expected, vm.state.value.sheet)
+            assertEquals(1, repository.savedPeriods.size)
+            assertTrue(repository.savedDays.isEmpty())
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+        val again = CycleViewModel(repository, FakePairRepository(), restoredHandle.recreated())
+        try {
+            runCurrent()
+            assertEquals(expected, again.state.value.sheet)
+        } finally {
+            again.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `day edit and clear advance future timestamps`() = runTest(dispatcher) {
+        val date = Dates.today()
+        val day = CycleDay("id", "pair-real", Dates.startOfDay(date), note = "old", updatedAt = 9_000_000_000_000L)
+        val repository = FakeCycleRepository().apply { days.value = listOf(day) }
+        val vm = CycleViewModel(repository, FakePairRepository())
+        try {
+            runCurrent()
+            vm.openDay(date)
+            val draft = assertIs<CycleSheet.Day>(vm.state.value.sheet).draft
+            assertEquals(day.id, draft.id)
+            assertEquals(date, draft.date)
+            assertEquals(day.note, draft.note)
+            vm.updateDraft { it.copy(note = "new") }
+            vm.saveDraft()
+            runCurrent()
+            assertNull(vm.state.value.error)
+            assertNull(vm.state.value.sheet)
+            val edited = day.copy(note = "new", updatedAt = day.updatedAt + 1)
+            assertEquals(edited, repository.savedDays.single())
+            vm.openDay(date)
+            assertEquals(edited.note, assertIs<CycleSheet.Day>(vm.state.value.sheet).draft.note)
+            vm.clearDay()
+            runCurrent()
+            assertNull(vm.state.value.error)
+            assertNull(vm.state.value.sheet)
+            val deleted = edited.copy(updatedAt = day.updatedAt + 2, deletedAt = day.updatedAt + 2)
+            assertEquals(listOf(edited, deleted), repository.savedDays)
+            assertEquals(deleted, repository.days.value.single())
+        } finally {
+            vm.viewModelScope.cancel()
+        }
     }
 
     private class FakeCycleRepository : CycleRepository {

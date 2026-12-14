@@ -169,7 +169,7 @@ class TimetableViewModelTest {
     fun `restored edit waits for initial lessons and preserves lesson identity`() = runViewModelTest {
         val lesson = Lesson(
             id = "lesson-1", pairId = "original-pair", subject = "История", weekday = 5,
-            startMinute = 540, endMinute = 585, updatedAt = 456L
+            startMinute = 540, endMinute = 585, updatedAt = 9_000_000_000_000L
         )
         val repository = FakeLessonRepository().apply { lessons.value = listOf(lesson) }
         val savedState = SavedStateHandle()
@@ -197,6 +197,7 @@ class TimetableViewModelTest {
 
         assertEquals("lesson-1", repository.savedLessons.single().id)
         assertEquals("original-pair", repository.savedLessons.single().pairId)
+        assertEquals(lesson.updatedAt + 1, repository.savedLessons.single().updatedAt)
         assertEquals("Математика", repository.lessons.value.single().subject)
         assertNull(restored.state.value.draft)
     }
@@ -264,6 +265,23 @@ class TimetableViewModelTest {
         } finally {
             viewModels.forEach { it.viewModelScope.cancel() }
         }
+    }
+
+    @Test
+    fun `double save writes once and leaves the next draft open`() = runViewModelTest {
+        val repository = FakeLessonRepository()
+        val handle = SavedStateHandle()
+        val vm = trackedViewModel(repository, handle)
+        vm.addLesson(1)
+        vm.update { it.copy(subject = "first") }
+        vm.save()
+        vm.save()
+        vm.addLesson(2)
+        vm.update { it.copy(subject = "next") }
+        runCurrent()
+        assertEquals("first", repository.savedLessons.single().subject)
+        assertEquals("next", vm.state.value.draft?.subject)
+        assertEquals("next", handle.get<String>("lesson.draft.subject"))
     }
 
     private class FakeLessonRepository : LessonRepository {

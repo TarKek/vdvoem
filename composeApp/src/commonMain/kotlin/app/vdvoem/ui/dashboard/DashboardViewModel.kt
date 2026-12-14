@@ -68,7 +68,6 @@ data class TodayEvent(
 data class DashboardUiState(
     val pair: Pair? = null,
     val events: List<CalendarEvent> = emptyList(),
-    val nextEvent: CalendarEvent? = null,
     val eventCount: Int = 0,
     val wishCount: Int = 0,
     val giftCount: Int = 0,
@@ -123,7 +122,7 @@ class DashboardViewModel(
             val waitMs = (nextMidnight - now).inWholeMilliseconds
             delay(waitMs.coerceAtLeast(1_000L) + 1_000L)
         }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Dates.today())
 
     /** Уроки сегодняшнего дня недели: расписание циклическое, привязка — к дню недели. */
     private val todayLessonsFlow = combine(lessonRepository.observe(), todayFlow) { lessons, today ->
@@ -189,19 +188,9 @@ class DashboardViewModel(
             !gift.surprise || gift.status == app.vdvoem.core.domain.model.GiftStatus.GIVEN ||
                 gift.ownerDeviceId == myDevice
         }
-        val today = Dates.today()
-        val dated = events.map { event ->
-            event to Dates.nextOccurrence(event.dateMillis, event.annual, today)
-        }
-        // Сначала ближайшее сегодняшнее/будущее; если таких нет — самое свежее прошедшее,
-        // чтобы виджет не показывал отрицательные дни вроде «-1 день».
-        val upcoming = dated.filter { (_, date) -> !date.isBefore(today) }
-            .minByOrNull { (_, date) -> date }
-        val latestPast = dated.maxByOrNull { (_, date) -> date }
         DashboardUiState(
             pair = pair,
             events = events.sortedBy { it.dateMillis },
-            nextEvent = (upcoming ?: latestPast)?.first,
             // Дни рождения из профиля пары — тоже события: иначе их приходилось
             // заводить в календаре руками, а теперь они появляются там сами.
             eventCount = events.size +
@@ -289,7 +278,8 @@ class DashboardViewModel(
                     nameB = second,
                     sinceMillis = sinceMillis,
                     birthdayA = birthdayA,
-                    birthdayB = birthdayB
+                    birthdayB = birthdayB,
+                    updatedAt = maxOf(currentTimeMillis(), existing.updatedAt + 1)
                 )
             )
         }

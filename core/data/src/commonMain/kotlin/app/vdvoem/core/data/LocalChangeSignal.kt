@@ -3,8 +3,10 @@ package app.vdvoem.core.data
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 
 /**
  * Сигнал «на устройстве изменились данные».
@@ -20,23 +22,14 @@ object LocalChangeSignal {
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val changes: SharedFlow<Unit> = _changes.asSharedFlow()
 
-    private val muteMutex = Mutex()
-    private var muteDepth = 0
+    // Подавляем только записи из текущего прохода синхронизации и его дочерних корутин.
+    private object Muted : AbstractCoroutineContextElement(Key) {
+        object Key : CoroutineContext.Key<Muted>
+    }
 
     suspend fun notifyLocalWrite() {
-        val isMuted = muteMutex.withLock { muteDepth > 0 }
-        if (!isMuted) _changes.emit(Unit)
+        if (coroutineContext[Muted.Key] == null) _changes.emit(Unit)
     }
 
-    suspend fun <T> muted(block: suspend () -> T): T {
-        muteMutex.withLock { muteDepth++ }
-        return try {
-            block()
-        } finally {
-            muteMutex.withLock {
-                check(muteDepth > 0) { "LocalChangeSignal mute depth underflow" }
-                muteDepth--
-            }
-        }
-    }
+    suspend fun <T> muted(block: suspend () -> T): T = withContext(Muted) { block() }
 }

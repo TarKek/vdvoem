@@ -132,16 +132,19 @@ def check_architecture_dependencies() -> Check:
 
 
 def check_copied_screens() -> Check:
-    """Reject byte-for-byte legacy screen copies next to common screens."""
+    """Reject legacy copies of migrated sources even if the two versions have drifted."""
     duplicates: list[dict[str, str]] = []
     common_root = ROOT / "composeApp/src/commonMain/kotlin"
     legacy_root = ROOT / "app/src/main/java"
     if not common_root.exists() or not legacy_root.exists():
         return Check("copied_screen_implementations", "blocked", {"error": "common or legacy app source root is missing"})
-    for common in common_root.rglob("*Screen.kt"):
-        relative = common.relative_to(common_root)
-        legacy = legacy_root / relative
-        if legacy.exists() and common.read_bytes() == legacy.read_bytes():
+    modules = [ROOT / "composeApp", *ROOT.glob("core/*"), *ROOT.glob("feature/*")]
+    for module in modules:
+        android = legacy_root if module == ROOT / "composeApp" else module / "src/main/java"
+        for legacy in android.rglob("*.kt"):
+            common = module / "src/commonMain/kotlin" / legacy.relative_to(android)
+            if not common.is_file():
+                continue
             duplicates.append({"common": str(common.relative_to(ROOT)), "legacy": str(legacy.relative_to(ROOT))})
     return Check(
         "copied_screen_implementations",

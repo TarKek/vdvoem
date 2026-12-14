@@ -26,8 +26,9 @@ class SyncLwwTest {
     }
 
     @Test
-    fun `equal timestamps keep local copy`() {
-        assertFalse(shouldApplyRemote(localUpdatedAt = 10, localDeletedAt = null, remoteUpdatedAt = 10))
+    fun `server wins ties including deleted rows`() {
+        assertTrue(shouldApplyRemote(localUpdatedAt = 10, localDeletedAt = null, remoteUpdatedAt = 10))
+        assertTrue(shouldApplyRemote(10, 10, 10))
     }
 
     @Test

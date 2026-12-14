@@ -1,10 +1,11 @@
 """Host SQLite regressions using production @Query SQL; no Android runtime required."""
 
-import json
 from pathlib import Path
 import re
 import sqlite3
 import unittest
+
+from room_queries import iter_queries, queries
 
 
 DATA = Path(__file__).resolve().parents[2]
@@ -17,13 +18,7 @@ TABLES = (
 
 
 def production_queries():
-    return {
-        name: "".join(json.loads('"' + part + '"') for part in re.findall(r'"((?:\\.|[^"\\])*)"', expression))
-        for expression, name in re.findall(
-            r"@Query\((.*?)\)\s*(?:suspend\s+)?fun\s+(\w+)\(",
-            DAO_SOURCE.read_text(encoding="utf-8"), re.S,
-        )
-    }
+    return queries(DAO_SOURCE)
 
 
 def production_schema():
@@ -105,6 +100,16 @@ class LocalPairSqlTest(unittest.TestCase):
         self.database.execute(self.queries["deleteOtherPairs"], {"id": pair_id})
         self.seed("pair", pair_id, pair_id)
         self.repair(pair_id)
+
+    def test_local_deletion_advances_version_even_when_clock_moves_backwards(self):
+        deletes = [q for _, q in iter_queries(DAO_SOURCE) if ' SET deletedAt = ' in q]
+        for table in ("events", "lessons", "tasks", "cycle_days", "diary_entries", "diary_reminders", "wishes"):
+            with self.subTest(table=table):
+                self.seed(table, "record", "pair")
+                query = next(q for q in deletes if q.startswith(f'UPDATE {table} '))
+                self.database.execute(query, {"id": "record", "now": 123400})
+                times = self.database.execute(f'SELECT updatedAt, deletedAt FROM "{table}"').fetchone()
+                self.assertEqual((123457, 123457), times)
 
     def test_existing_profile_recovers_only_exact_sentinels_in_every_table(self):
         self.seed("pair", "pair-A", "pair-A")

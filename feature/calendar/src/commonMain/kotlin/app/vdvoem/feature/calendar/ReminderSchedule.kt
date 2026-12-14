@@ -66,12 +66,13 @@ internal fun calendarReminderSchedule(
     settings: ReminderSettings,
     nowMillis: Long = currentTimeMillis(),
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    annualOccurrences: Int = 1
+    annualOccurrences: Int = 1,
+    earliestDate: LocalDate? = null
 ): List<ScheduledCalendarReminder> {
     if (!settings.enabled) return emptyList()
     val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(timeZone).date
     return events.filter { it.deletedAt == null }.flatMap { event ->
-        var occurrence = Dates.nextOccurrence(event.dateMillis, event.annual, today)
+        var occurrence = Dates.nextOccurrence(event.dateMillis, event.annual, maxOf(today, earliestDate ?: today))
         if (event.annual && reminderTriggerMillis(occurrence, 0, settings.hour, timeZone) <= nowMillis) {
             occurrence = Dates.toLocalDate(event.dateMillis).withYear(occurrence.year + 1)
         }
@@ -83,3 +84,13 @@ internal fun calendarReminderSchedule(
         }.flatten()
     }.sortedBy { it.triggerAtMillis }
 }
+
+internal fun nextAnnualReminders(
+    event: CalendarEvent,
+    previous: LocalDate,
+    settings: ReminderSettings,
+    now: Long = currentTimeMillis(),
+    zone: TimeZone = TimeZone.currentSystemDefault()
+): List<ScheduledCalendarReminder> = if (!event.annual) emptyList() else calendarReminderSchedule(
+    listOf(event), settings, now, zone, earliestDate = previous.plusDays(1)
+)

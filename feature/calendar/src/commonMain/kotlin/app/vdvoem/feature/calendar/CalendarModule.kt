@@ -3,7 +3,8 @@ package app.vdvoem.feature.calendar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -16,7 +17,6 @@ import app.vdvoem.feature.calendar.resources.*
 import app.vdvoem.feature.calendar.resources.Res as R
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.dsl.module
-import org.koin.mp.KoinPlatform
 import org.koin.core.module.dsl.viewModel
 
 class CalendarModule : AppModule {
@@ -35,14 +35,7 @@ class CalendarModule : AppModule {
     @Composable
     override fun Screen(modifier: Modifier) {
         val viewModel: CalendarViewModel = koinViewModel()
-        // Напоминания подключаются здесь, чтобы модуль работал без правок сборки приложения.
-        LaunchedEffect(viewModel) {
-            val koin = KoinPlatform.getKoin()
-            viewModel.bindReminders(
-                scheduler = koin.get(),
-                preferences = koin.get()
-            )
-        }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDate() }
         val state by viewModel.state.collectAsStateWithLifecycle()
         CalendarScreen(
             state = state,
@@ -60,7 +53,7 @@ class CalendarModule : AppModule {
 
 val calendarFeatureModule = module {
     single { CalendarModule() }
-    viewModel { CalendarViewModel(calendarRepository = get(), pairRepository = get()) }
+    viewModel { CalendarViewModel(calendarRepository = get(), pairRepository = get(), reminderPreferences = get()) }
     single { ReminderPreferences(context = get<PlatformContext>()) }
     // «Главная» просит только срок показа событий, не зная про этот модуль.
     single<ReminderLeadSettings> { get<ReminderPreferences>() }

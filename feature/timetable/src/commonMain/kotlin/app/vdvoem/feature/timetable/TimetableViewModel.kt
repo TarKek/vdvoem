@@ -6,6 +6,7 @@ import app.vdvoem.core.domain.model.Lesson
 import app.vdvoem.core.domain.repository.LessonRepository
 import app.vdvoem.core.domain.repository.PairRepository
 import app.vdvoem.core.domain.time.*
+import app.vdvoem.core.domain.platform.currentTimeMillis
 import app.vdvoem.core.domain.platform.randomUuid
 import app.vdvoem.feature.timetable.resources.*
 import app.vdvoem.feature.timetable.resources.Res as R
@@ -95,6 +96,8 @@ class TimetableViewModel(
 
     private val initialToday = todayProvider()
     private val draft = MutableStateFlow(restoreDraft())
+    private var revision = 0L
+    private var savingRevision: Long? = null
     private val selectedDate = MutableStateFlow(initialToday)
     private val today = MutableStateFlow(initialToday)
     private val _state = MutableStateFlow(
@@ -170,6 +173,8 @@ class TimetableViewModel(
 
     fun save() {
         val current = draft.value ?: return
+        val version = revision
+        if (savingRevision == version) return
         val subject = current.subject.trim()
         if (subject.isBlank()) {
             setDraft(current.copy(error = R.string.timetable_error_subject))
@@ -203,17 +208,21 @@ class TimetableViewModel(
             endMinute = end,
             room = current.room.trim(),
             teacher = current.teacher.trim(),
-            textbookBy = current.textbookBy.trim()
+            textbookBy = current.textbookBy.trim(),
+            updatedAt = maxOf(currentTimeMillis(), (existing?.updatedAt ?: 0L) + 1)
         )
+        savingRevision = version
         viewModelScope.launch {
             try {
                 val pairId = lesson.pairId.ifBlank { pairRepository.getOrCreateLocal().id }
                 repository.save(lesson.copy(pairId = pairId))
-                setDraft(null)
+                if (revision == version) setDraft(null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                setDraft(draft.value?.copy(error = R.string.timetable_error_save))
+                if (revision == version) setDraft(current.copy(error = R.string.timetable_error_save))
+            } finally {
+                if (savingRevision == version) savingRevision = null
             }
         }
     }
@@ -222,14 +231,15 @@ class TimetableViewModel(
         val current = draft.value ?: return
         val id = current.id ?: return
         val existing = state.value.lessons.firstOrNull { it.id == id } ?: return
+        val version = revision
         viewModelScope.launch {
             try {
                 repository.delete(existing)
-                setDraft(null)
+                if (revision == version) setDraft(null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                setDraft(draft.value?.copy(error = R.string.timetable_error_save))
+                if (revision == version) setDraft(current.copy(error = R.string.timetable_error_save))
             }
         }
     }
@@ -250,6 +260,7 @@ class TimetableViewModel(
     }
 
     private fun setDraft(value: LessonDraft?) {
+        revision++
         if (value == null) {
             savedStateHandle.keys().filter { it.startsWith("lesson.draft.") }
                 .forEach { savedStateHandle.remove<Any?>(it) }

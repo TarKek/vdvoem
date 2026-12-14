@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -101,6 +104,44 @@ class CalendarViewModelTest {
         assertEquals(eventId, events.saved.single().id)
         assertEquals(pairId, events.saved.single().pairId)
         viewModel.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `today updates at local midnight and after resume without repository emissions`() = runTest(dispatcher) {
+        val date = Dates.startOfDay(LocalDate(2030, 1, 1))
+        var clock = date - 3_600_000L - 100L
+        val events = FakeCalendarRepository().apply { publish(listOf(CalendarEvent("e", "p", "День", date))) }
+        val pairs = FakePairRepository().apply { publish(Pair("p", "Я", "Ты", 0L)) }
+        val vm = CalendarViewModel(events, pairs, now = { clock + testScheduler.currentTime }, zone = { TimeZone.of("UTC+01:00") })
+        vm.setFilter(CalendarFilter.TODAY)
+        backgroundScope.launch(dispatcher) { vm.state.collect() }
+        runCurrent()
+        assertEquals(1L, vm.state.value.next?.daysLeft)
+        assertTrue(vm.state.value.events.isEmpty())
+        advanceTimeBy(100L)
+        runCurrent()
+        assertEquals(0L, vm.state.value.events.single().daysLeft)
+        clock += 86_400_000L
+        vm.refreshDate()
+        runCurrent()
+        assertTrue(vm.state.value.events.isEmpty())
+        assertEquals(-1L, vm.state.value.editableEvents.single().daysLeft)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `edit advances future timestamp and stale editor cannot restore deleted event`() = runTest(dispatcher) {
+        val events = FakeCalendarRepository()
+        val vm = CalendarViewModel(events, FakePairRepository(), now = { 10L })
+        events.publish(listOf(CalendarEvent("e", "p", "До", 0L, updatedAt = 50L)))
+        vm.saveEvent("e", "После", 0L, false)
+        runCurrent()
+        assertEquals(51L, events.saved.single().updatedAt)
+        events.publish(emptyList())
+        vm.saveEvent("e", "После удаления", 0L, false)
+        runCurrent()
+        assertTrue(events.saved.isEmpty())
+        vm.viewModelScope.cancel()
     }
 
     private class FakeCalendarRepository : CalendarRepository {

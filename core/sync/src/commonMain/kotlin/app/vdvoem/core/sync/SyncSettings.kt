@@ -150,8 +150,14 @@ class SyncSettingsStore internal constructor(
     }
 
     suspend fun setLastServerTime(time: Long) {
-        dataStore.edit { it[KEY_LAST_SERVER_TIME] = time }
+        dataStore.edit {
+            it[KEY_LAST_SERVER_TIME] = time
+            it[KEY_UTC_DATES_RECONCILED] = true
+        }
     }
+
+    // Старый курсор мог пропустить строки, исправленные локально миграцией Room 9→10.
+    internal suspend fun needsDateReconciliation() = dataStore.data.first()[KEY_UTC_DATES_RECONCILED] != true
 
     suspend fun setEnabled(enabled: Boolean) {
         dataStore.edit { it[KEY_ENABLED] = enabled }
@@ -170,7 +176,16 @@ class SyncSettingsStore internal constructor(
 
     /** Отмечает только фактически отправленные/полученные версии, не глобальный timestamp. */
     suspend fun markPushed(pairId: String, changes: ChangesDto) {
-        val stamps = buildMap {
+        val stamps = versionStamps(pairId, changes)
+        if (stamps.isEmpty()) return
+        dataStore.edit { prefs ->
+            val current = decodeAcknowledgements(prefs[KEY_ACKNOWLEDGED].orEmpty())
+            prefs[KEY_ACKNOWLEDGED] = encodeAcknowledgements(current + stamps)
+        }
+    }
+
+    internal fun versionStamps(pairId: String, changes: ChangesDto): Map<String, Long> =
+        buildMap {
             changes.pair?.let { put(syncAckKey(pairId, "pair", it.id), it.updatedAt) }
             changes.events.forEach { put(syncAckKey(pairId, "event", it.id), it.updatedAt) }
             changes.wishes.forEach { put(syncAckKey(pairId, "wish", it.id), it.updatedAt) }
@@ -189,12 +204,6 @@ class SyncSettingsStore internal constructor(
                 put(syncAckKey(pairId, "diaryReminder", it.id), it.updatedAt)
             }
         }
-        if (stamps.isEmpty()) return
-        dataStore.edit { prefs ->
-            val current = decodeAcknowledgements(prefs[KEY_ACKNOWLEDGED].orEmpty())
-            prefs[KEY_ACKNOWLEDGED] = encodeAcknowledgements(current + stamps)
-        }
-    }
 
     private fun decodeAcknowledgements(raw: String): Map<String, Long> = buildMap {
         raw.lineSequence().forEach { line ->
@@ -388,6 +397,7 @@ class SyncSettingsStore internal constructor(
         val KEY_PAIR_ID = stringPreferencesKey("pair_id")
         val KEY_INVITE_CODE = stringPreferencesKey("invite_code")
         val KEY_LAST_SERVER_TIME = longPreferencesKey("last_server_time")
+        val KEY_UTC_DATES_RECONCILED = booleanPreferencesKey("utc_dates_reconciled")
         val KEY_LAST_PUSHED_AT = longPreferencesKey("last_pushed_at")
         val KEY_ACKNOWLEDGED = stringPreferencesKey("acknowledged_sync_versions")
         val KEY_ENABLED = booleanPreferencesKey("enabled")

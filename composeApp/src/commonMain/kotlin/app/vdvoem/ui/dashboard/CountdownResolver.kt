@@ -71,7 +71,7 @@ private fun at(
     since: Boolean,
     today: LocalDate
 ): CountdownResult? {
-    if (since && !annual) {
+    if (since) {
         val original = Dates.toLocalDate(epochMillis)
         if (original.isAfter(today)) return null
     }

@@ -37,6 +37,7 @@ import app.vdvoem.ui.presents.PresentsModule
 import app.vdvoem.ui.presents.PresentsTabController
 import app.vdvoem.ui.presents.PreferencesViewModel
 import app.vdvoem.ui.productivity.ProductivityModule
+import app.vdvoem.core.sync.SyncController
 import app.vdvoem.ui.pair.ConnectPairViewModel
 import app.vdvoem.ui.sync.BackupViewModel
 import org.koin.core.module.dsl.viewModel
@@ -109,7 +110,7 @@ val appKoinModule = module {
         )
     }
     single { HomePreferences(context = get<PlatformContext>()) }
-    viewModel { ConnectPairViewModel(controller = get(), pairRepository = get()) }
+    viewModel { ConnectPairViewModel(controller = get<SyncController>(), pairRepository = get()) }
     viewModel {
         BackupViewModel(
             pairRepository = get(),
