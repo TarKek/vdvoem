@@ -1,5 +1,6 @@
 package app.vdvoem.feature.dates
 
+import app.vdvoem.core.domain.model.isWebLink
 import app.vdvoem.core.domain.platform.randomUuid
 import app.vdvoem.core.domain.repository.PairEntryRepository
 import app.vdvoem.core.domain.repository.PreferenceAccess
@@ -25,9 +26,7 @@ internal data class DateDetails(
         (durationMinutes == null || durationMinutes > 0) && validDateLink(link)
 }
 
-internal fun validDateLink(value: String): Boolean = value.isEmpty() || webLink.matches(value)
-
-private val webLink = Regex("""https?://[\p{L}\p{N}.-]+(?::\d{1,5})?(?:[/?#][^\s]*)?""", RegexOption.IGNORE_CASE)
+internal fun validDateLink(value: String): Boolean = value.isEmpty() || isWebLink(value)
 
 internal data class SharedDate(
     override val id: String,

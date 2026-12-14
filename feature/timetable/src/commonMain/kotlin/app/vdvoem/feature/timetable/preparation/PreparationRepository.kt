@@ -1,5 +1,6 @@
 package app.vdvoem.feature.timetable.preparation
 
+import app.vdvoem.core.domain.model.isWebLink
 import app.vdvoem.core.domain.repository.PairEntry
 import app.vdvoem.core.domain.repository.PairEntryRepository
 import app.vdvoem.core.domain.repository.PreferenceAccess
@@ -96,11 +97,7 @@ internal data class PreparationPlan(
 
 internal data class PreparationFeed(val access: PreferenceAccess, val plans: List<PreparationPlan>)
 
-private val webAddress = Regex("""https?://[\p{L}\p{N}.-]+(?::\d{1,5})?(?:[/?#][^\s\\]*)?""", RegexOption.IGNORE_CASE)
-
-internal fun validPreparationLink(text: String): Boolean = webAddress.matches(text) &&
-    text.none { it.isWhitespace() || it.isISOControl() } &&
-    text.substringAfter("://").takeWhile { it !in "/:?#" }.any { it.isLetterOrDigit() }
+internal fun validPreparationLink(text: String): Boolean = isWebLink(text)
 
 internal fun preparationLinks(text: String): List<String> =
     text.lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()

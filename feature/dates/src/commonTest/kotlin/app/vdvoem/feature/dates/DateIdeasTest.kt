@@ -14,6 +14,15 @@ import kotlin.random.Random
 import kotlin.test.*
 
 class DateIdeasTest {
+    @Test
+    fun dateLinksAllowInternationalHostsAndRejectMalformedAddresses() {
+        assertTrue(validDateLink(""))
+        assertTrue(validDateLink("HTTPS://пример.рф:8443/ужин?день=1"))
+        assertFalse(validDateLink("https://..."))
+        assertFalse(validDateLink("https://example.org:123456"))
+        assertFalse(validDateLink("https://example.org/a b"))
+    }
+
     private val details = DateDetails(
         title = "Ужин", description = "Приготовить равиоли", link = "https://example.org/recipe?id=22",
         costRub = 1500, durationMinutes = 75, place = "На кухне", category = DateCategory.FOOD,

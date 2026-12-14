@@ -63,6 +63,13 @@ private class MemoryEntries : PairEntryRepository {
 }
 
 class PreparationRepositoryTest {
+    @Test
+    fun preparationLinksSupportInternationalHostsAndRequireAnAddress() {
+        assertTrue(validPreparationLink("https://пример.рф/тема#1"))
+        assertFalse(validPreparationLink(""))
+        assertFalse(validPreparationLink("https://example.org/a\\b"))
+    }
+
     private val entries = MemoryEntries()
     private val repository = PreparationRepository(entries)
     private val planId = randomUuid()
