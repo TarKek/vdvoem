@@ -98,6 +98,18 @@ Xcode build phase запускает `:composeApp:embedAndSignAppleFrameworkForX
 Одна `link…Framework…` этого не делает. CI проверяет наличие каталога до UI-тестов.
 Unsigned simulator build сохраняет `CODE_SIGNING_ALLOWED=NO`.
 
+### IPA для SideStore и AltStore Classic (`.github/workflows/ios-sideload.yml`)
+
+После публикации APK для тега `vX.Y.Z` задание `sideload` добавляет к тому же релизу
+`vdvoem-X.Y.Z-sideload.ipa`. Для существующего релиза запустите **iOS sideload IPA**
+в Actions из `main` и введите его тег. Скрипты упаковки берутся из выбранной ветки,
+исходники приложения — из тега. Повторная публикация заменяет одноимённый IPA.
+
+Xcode собирает Release для iPhoneOS arm64 без сертификата Apple. CI проверяет платформу
+исполняемых файлов, ресурсы Compose, идентификатор и версию приложения. В копии
+`Payload/Vdvoem.app` исключается расширение WidgetKit, которому нужна общая App Group.
+Пользователь подписывает IPA при установке через SideStore или AltStore Classic.
+
 ### iOS device archive (`.github/workflows/ios-device-archive.yml`)
 
 Manual `workflow_dispatch` only. It requires these repository/environment secrets:

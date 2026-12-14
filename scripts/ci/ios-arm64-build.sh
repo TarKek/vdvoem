@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+configuration="${1:-Debug}"
+case "$configuration" in
+  Debug) deadline=2400 ;;
+  Release) deadline=4200 ;;
+  *) echo 'Expected Debug or Release' >&2; exit 2 ;;
+esac
+cd "${2:-$(dirname "$0")/../..}"
 output="$PWD/build/ci/ios-arm64/evidence"
 derived="$PWD/build/ci/ios-arm64/DerivedData"
 mkdir -p "$output"
@@ -25,15 +31,15 @@ report_scope() {
   cat > "$output/scope.txt" <<EOF
 Результат: $result (exit=$status; этап=$stage).
 Toolchain: $toolchain. Xcode build: $build. Проверка bundle: $verification.
-Цель: Debug, generic/platform=iOS, iphoneos SDK 26.0, arm64, KOTLIN_FRAMEWORK_TARGET=iosArm64.
-Среда: macos-15-intel (x86_64), Xcode 26.0.1; лимит xcodebuild — 2400 секунд.
+Цель: $configuration, generic/platform=iOS, iphoneos SDK 26.0, arm64, KOTLIN_FRAMEWORK_TARGET=iosArm64.
+Среда: macos-15-intel (x86_64), Xcode 26.0.1; лимит xcodebuild — $deadline секунд.
 Успешный результат подтверждает компиляцию/линковку общего Kotlin framework,
 Xcode host и WidgetKit extension для iOS arm64, наличие ресурсов Compose в .app.
 Подпись отключена (CODE_SIGNING_ALLOWED=NO); подписанный IPA не создаётся.
 Подпись, provisioning, установка и запуск на физическом iPhone не проверены.
 Runtime, UI, сохранение данных, push, фоновые задачи и App Groups не проверены.
 Симулятор и тесты не запускаются; этот отчёт не подтверждает их прохождение.
-Артефакт содержит только журналы и этот отчёт, без .app, framework и DerivedData.
+Упаковка IPA для самостоятельной подписи проверяется отдельно.
 EOF
   cat "$output/scope.txt"
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
@@ -58,9 +64,9 @@ toolchain=PASS
 stage=xcodebuild
 # The project's embedAndSignAppleFrameworkForXcode phase links iosArm64 and
 # copies Compose resources. Do not pre-link or skip that phase.
-python3 scripts/ci/run-bounded.py --seconds 2400 -- xcodebuild \
+python3 scripts/ci/run-bounded.py --seconds "$deadline" -- xcodebuild \
   -project iosApp/Vdvoem.xcodeproj -scheme Vdvoem \
-  -configuration Debug -sdk iphoneos -destination generic/platform=iOS \
+  -configuration "$configuration" -sdk iphoneos -destination generic/platform=iOS \
   -derivedDataPath "$derived" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=YES KOTLIN_FRAMEWORK_TARGET=iosArm64 \
@@ -101,7 +107,7 @@ verify_bundle() {
 }
 
 stage=bundle_verification
-app="$derived/Build/Products/Debug-iphoneos/Vdvoem.app"
+app="$derived/Build/Products/$configuration-iphoneos/Vdvoem.app"
 {
   verify_bundle "$app"
   # Vdvoem has a required target dependency and Embed App Extensions phase.

@@ -141,3 +141,9 @@ jobs:
         with:
           files: artifacts/*-release.apk
           generate_release_notes: true
+
+  sideload:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/ios-sideload.yml

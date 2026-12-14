@@ -1,0 +1,83 @@
+name: iOS sideload IPA
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Тег опубликованного релиза, например v0.25.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+concurrency:
+  group: ios-sideload-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 85
+    steps:
+      - name: Check published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -x false
+      # Manual builds can target releases that predate the packaging scripts.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Cache Kotlin Native toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-${{ hashFiles('source/build.gradle.kts', 'source/core/**/build.gradle.kts', 'source/composeApp/build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-
+      - name: Build and verify iPhoneOS Release
+        run: bash tools/scripts/ci/ios-arm64-build.sh Release "$GITHUB_WORKSPACE/source"
+      - name: Package for SideStore and AltStore
+        run: |
+          app=source/build/ci/ios-arm64/DerivedData/Build/Products/Release-iphoneos/Vdvoem.app
+          bash tools/scripts/ci/package-sideload.sh "$app" "$RELEASE_TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vdvoem-ios-sideload
+          path: vdvoem-*-sideload.ipa
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vdvoem-ios-sideload
+      - name: Attach IPA to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" "vdvoem-${RELEASE_TAG#v}-sideload.ipa" -R "$GITHUB_REPOSITORY" --clobber
