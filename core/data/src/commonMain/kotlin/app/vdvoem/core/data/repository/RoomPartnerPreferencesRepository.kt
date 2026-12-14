@@ -1,5 +1,8 @@
 package app.vdvoem.core.data.repository
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
+
 import app.vdvoem.core.data.LocalChangeSignal
 import app.vdvoem.core.data.db.PartnerPreferencesDao
 import app.vdvoem.core.data.db.PartnerPreferencesEntity
@@ -220,7 +223,8 @@ private fun PartnerPreferencesEntity.toDomain() = PartnerPreferences(
         shoeSize = shoeSize,
         dislikedTreats = dislikedTreats,
         dislikedFlowers = dislikedFlowers,
-        dislikedFragrances = dislikedFragrances
+        dislikedFragrances = dislikedFragrances,
+        extra = Json.decodeFromString<Map<String, String>>(extra)
     ),
     updatedAt = updatedAt,
     deletedAt = deletedAt,
@@ -239,6 +243,7 @@ private fun PartnerPreferences.toEntity() = PartnerPreferencesEntity(
     dislikedTreats = fields.dislikedTreats,
     dislikedFlowers = fields.dislikedFlowers,
     dislikedFragrances = fields.dislikedFragrances,
+    extra = Json.encodeToString(fields.extra.entries.sortedBy { it.key }.associate { it.key to it.value }),
     avoid = fields.avoid,
     note = fields.note,
     updatedAt = updatedAt,

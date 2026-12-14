@@ -1,4 +1,4 @@
-"""Production Room v1->v17 migration, preference DAO SQL and file persistence."""
+"""Production Room v1->v19 migration, preference DAO SQL and file persistence."""
 
 from pathlib import Path
 import importlib.util
@@ -160,8 +160,15 @@ class PartnerPreferencesSqlTest(unittest.TestCase):
         info = self.connection.execute("PRAGMA table_info(partner_preferences)").fetchall()
         self.assertEqual([(name, "TEXT", 1, "''", 0) for name in DISLIKED_COLUMNS], [row[1:] for row in info[-3:]])
 
+    def test_v19_does_not_replace_legacy_preferences(self):
+        self.migrate(13, 18)
+        self.connection.execute("INSERT INTO partner_preferences(id,pairId,ownerDeviceId,note,updatedAt,version) VALUES('card','p','a','чай',42,3)")
+        self.migrate(18, 19)
+        self.assertEqual(('чай', 42, 3, '{}'), self.connection.execute(
+            'SELECT note,updatedAt,version,extra FROM partner_preferences').fetchone())
+
     def test_complete_chain_is_registered_and_executable(self):
-        self.assertEqual([(i, i + 1) for i in range(1, 18)], [(a, b) for a, b, _ in self.migrations])
+        self.assertEqual([(i, i + 1) for i in range(1, 19)], [(a, b) for a, b, _ in self.migrations])
         registered = re.findall(r"VdvoemDatabase\.MIGRATION_(\d+)_(\d+)", FACTORY.read_text(encoding="utf-8"))
         self.assertEqual([(str(a), str(b)) for a, b, _ in self.migrations], registered)
         contract = audit.check_database_contract()

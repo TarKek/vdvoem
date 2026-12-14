@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import app.vdvoem.core.ui.components.VdvoemFilterChip
 import app.vdvoem.core.ui.theme.VdvoemSpacing
 import app.vdvoem.feature.timetable.preparation.*
+import app.vdvoem.feature.timetable.packing.*
+import app.vdvoem.core.domain.time.plusDays
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,6 +46,14 @@ class TimetableModule : AppModule {
     override fun Screen(modifier: Modifier) {
         val viewModel: TimetableViewModel = koinViewModel()
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val packing: PackingViewModel = koinViewModel()
+        val packingState by packing.state.collectAsStateWithLifecycle()
+        var showPacking by rememberSaveable { mutableStateOf(false) }
+        val tomorrow = state.today.plusDays(1)
+        if (showPacking) {
+            PackingScreen(packing, packingState, tomorrow, state.lessons, modifier) { showPacking = false }
+            return
+        }
         var section by rememberSaveable { mutableStateOf(StudySection.LESSONS) }
         Column(modifier.fillMaxSize()) {
             FlowRow(
@@ -71,6 +81,7 @@ class TimetableModule : AppModule {
                     onDelete = viewModel::delete,
                     onSelectDate = viewModel::selectDate,
                     onRefreshToday = viewModel::refreshToday,
+                    packing = { PackingSummary(packingState, tomorrow) { packing.select(null); showPacking = true } },
                     modifier = Modifier.weight(1f)
                 )
                 StudySection.HOMEWORK -> HomeworkScreen(Modifier.weight(1f))
@@ -87,6 +98,8 @@ val timetableFeatureModule: Module = module {
     single { TimetableModule() }
     single { HomeworkRepository(get()) }
     single { PreparationRepository(get()) }
+    single { PackingRepository(get()) }
+    viewModel { PackingViewModel(get(), get()) }
     viewModel { PreparationViewModel(get(), get()) }
     viewModel { HomeworkViewModel(get(), get()) }
     viewModel { TimetableViewModel(repository = get(), pairRepository = get(), savedStateHandle = get()) }

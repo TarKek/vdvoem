@@ -12,10 +12,13 @@ data class PublishedEntry(
     val parentId: String = "", val deletedAt: Long? = null
 )
 
-private val collaborative = setOf("plan", "topic", "date")
-private val parentKinds = mapOf("answer" to "round", "topic" to "plan", "homeworkStatus" to "homework", "quizSheet" to "quizStart")
-private val immutable = setOf("round", "answer", "quizStart", "quizSheet")
-private val allowed = collaborative + parentKinds.keys + immutable + setOf("mood", "support", "homework")
+private val collaborative = setOf("plan", "topic", "date", "packing")
+private val parentKinds = mapOf(
+    "answer" to "round", "topic" to "plan", "homeworkStatus" to "homework", "quizSheet" to "quizStart",
+    "packed" to "packing", "needAck" to "need", "bingoCell" to "bingo"
+)
+private val immutable = setOf("round", "answer", "quizStart", "quizSheet", "bingo", "bingoCell")
+private val allowed = collaborative + parentKinds.keys + immutable + setOf("mood", "support", "homework", "need", "drawing")
 private val quizIds = setOf("compatibility", "love_language", "who_is_who", "home_money", "future_plans")
 
 private fun quizKey(quiz: String, attempt: Int) = """{"quizId":"$quiz","attempt":$attempt}"""
@@ -33,6 +36,7 @@ internal fun PublishedEntry.validFor(pair: String, device: String): Boolean {
         return !value.isString && value.intOrNull?.let { it in range } == true
     }
     return when (kind) {
+        "need", "needAck", "packing", "packed", "bingo", "bingoCell", "drawing" -> validInteraction(fields)
         "quizStart" -> fields.keys == setOf("quizId", "attempt") &&
             (fields["quizId"] as? JsonPrimitive)?.content in quizIds && validIndex("attempt", 1..Int.MAX_VALUE)
         "quizSheet" -> {
@@ -106,12 +110,19 @@ internal fun Connection.pushEntries(pairId: String, device: String, hash: String
         val parent = entry.parentId.takeIf { it.isNotBlank() }?.let(UUID::fromString)
         val id = UUID.fromString(entry.id)
         if (parent != null && !prepareStatement("""
-            SELECT 1 FROM pair_entries WHERE pair_id=? AND id=? AND kind=? AND deleted_at IS NULL
+            SELECT owner_device_id, payload FROM pair_entries WHERE pair_id=? AND id=? AND kind=? AND deleted_at IS NULL
         """).use {
             it.setObject(1, pair)
             it.setObject(2, parent)
             it.setString(3, parentKinds.getValue(entry.kind))
-            it.executeQuery().use { rows -> rows.next() }
+            it.executeQuery().use { rows -> rows.next() && when (entry.kind) {
+                "needAck" -> rows.getString(1) != device
+                "bingoCell" -> {
+                    val size = Json.parseToJsonElement(rows.getString(2)).jsonObject.getValue("size").jsonPrimitive.int
+                    Json.parseToJsonElement(entry.payload).jsonObject.getValue("index").jsonPrimitive.int < size * size
+                }
+                else -> true
+            } }
         }) continue
         var payload = entry.payload
         if (entry.kind == "quizStart") {
@@ -227,7 +238,7 @@ internal fun Connection.revokeEntries(pairId: String, owner: UUID) {
         WHERE pair_id=? AND deleted_at IS NULL AND
         ((owner_device_id=? AND kind IN ('mood','support','homework','homeworkStatus')) OR
          parent_id IN (SELECT id FROM pair_entries WHERE pair_id=? AND owner_device_id=? AND kind='homework') OR
-          kind IN ('answer','round','quizStart','quizSheet'))
+          kind IN ('answer','round','quizStart','quizSheet','need','needAck','drawing','packing','packed','bingo','bingoCell'))
     """).use {
         it.setObject(1, UUID.fromString(pairId))
         it.setObject(2, owner)

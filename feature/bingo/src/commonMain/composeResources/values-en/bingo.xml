@@ -1,0 +1,104 @@
+<resources>
+    <string name="bingo_module_title">Bingo for two</string>
+    <string name="bingo_short_title">Bingo</string>
+    <string name="bingo_module_description">Pick ideas for the month and complete lines together.</string>
+    <string name="bingo_load_error">Could not open bingo</string>
+    <string name="bingo_retry_hint">Try loading the boards from this device again.</string>
+    <string name="bingo_retry">Retry</string>
+    <string name="bingo_pair">Bingo takes two</string>
+    <string name="bingo_pair_hint">Connect with your partner in settings to create a shared board.</string>
+    <string name="bingo_history">History</string>
+    <string name="bingo_summary">%1$s · %2$d of %3$d</string>
+    <string name="bingo_close">Close</string>
+    <string name="bingo_offline">Play offline anytime. Your partner will see your changes after sync.</string>
+    <string name="bingo_month">%1$s %2$s</string>
+    <string name="bingo_empty">What shall we do together?</string>
+    <string name="bingo_rules">Pick a board size. Complete rows, columns and diagonals at your own pace. Past boards stay in your history.</string>
+    <string name="bingo_size">%1$d × %2$d</string>
+    <string name="bingo_pack">Collection</string>
+    <string name="bingo_example">Try “%1$s” or “%2$s”.</string>
+    <string name="bingo_custom">Your own ideas</string>
+    <string name="bingo_hint">One per line. Added %1$d of %2$d. We’ll fill the rest from the collection.</string>
+    <string name="bingo_too_many">There are more ideas than squares.</string>
+    <string name="bingo_long">Up to 200 characters per idea</string>
+    <string name="bingo_duplicate">This idea is already on the board. Try another.</string>
+    <string name="bingo_create">Create board · %1$s</string>
+    <string name="bingo_full">Bingo! You filled the whole board together!</string>
+    <string name="bingo_progress">%1$d of %2$d done · Lines completed %3$d</string>
+    <string name="bingo_grid">Show board</string>
+    <string name="bingo_list">Show as list</string>
+    <string name="bingo_open">Tap an idea to read it in full, mark it as done or edit it.</string>
+    <string name="bingo_line">Done, part of a completed line</string>
+    <string name="bingo_done">Done</string>
+    <string name="bingo_pending">Not done yet</string>
+    <string name="bingo_task">Idea %1$d</string>
+    <string name="bingo_edit">Edit text</string>
+    <string name="bingo_reset">Saving a new idea will clear the check mark.</string>
+    <string name="bingo_replace">Suggest another idea</string>
+    <string name="bingo_save">Save</string>
+    <string name="bingo_undo">Undo</string>
+    <string name="bingo_mark">We did it</string>
+    <string name="bingo_write_error">Could not save. Please try again.</string>
+    <string-array name="bingo_months">
+        <item>January</item><item>February</item><item>March</item><item>April</item>
+        <item>May</item><item>June</item><item>July</item><item>August</item>
+        <item>September</item><item>October</item><item>November</item><item>December</item>
+    </string-array>
+    <string-array name="bingo_packs">
+        <item>Mix</item><item>At home</item><item>Out and about</item>
+    </string-array>
+    <string-array name="bingo_home">
+        <item>Bake cookies</item>
+        <item>Make a shared playlist</item>
+        <item>Draw each other</item>
+        <item>Watch the sunrise from the window</item>
+        <item>Host a tea tasting</item>
+        <item>Dance in the kitchen</item>
+        <item>Write thank-you notes</item>
+        <item>Fold paper planes</item>
+        <item>Rewatch a favorite film</item>
+        <item>Build a blanket fort</item>
+        <item>Make pizza</item>
+        <item>Read a story aloud</item>
+        <item>Guess a tune in three notes</item>
+        <item>Play a board game</item>
+        <item>Swap childhood photos</item>
+        <item>Take turns making up a story</item>
+        <item>Invent a lemonade recipe</item>
+        <item>Have a phone-free breakfast</item>
+        <item>Plant herbs</item>
+        <item>Have an indoor picnic</item>
+        <item>Do a jigsaw puzzle</item>
+        <item>Learn a greeting in a new language</item>
+        <item>Record a message for next year</item>
+        <item>Decorate the dinner table</item>
+        <item>Sing a duet</item>
+    </string-array>
+    <string-array name="bingo_outside">
+        <item>Catch a sunset</item>
+        <item>Explore a new street</item>
+        <item>Find the brightest house</item>
+        <item>Photograph your shadows</item>
+        <item>Walk to the water</item>
+        <item>Visit a library</item>
+        <item>Pick a postcard</item>
+        <item>Spot a constellation</item>
+        <item>Bring a flask of tea</item>
+        <item>Count bridges along the way</item>
+        <item>Visit a new bakery</item>
+        <item>Listen to a street musician</item>
+        <item>Find a mural</item>
+        <item>Ride a new bus route</item>
+        <item>Identify a tree</item>
+        <item>Watch the clouds</item>
+        <item>Find an antique clock</item>
+        <item>Film a short video</item>
+        <item>Spot five kinds of birds</item>
+        <item>Visit an exhibition</item>
+        <item>Pick a favorite bench</item>
+        <item>Share an umbrella on a walk</item>
+        <item>Visit a market</item>
+        <item>Show each other a favorite spot</item>
+        <item>Go on a photo walk</item>
+    </string-array>
+</resources>

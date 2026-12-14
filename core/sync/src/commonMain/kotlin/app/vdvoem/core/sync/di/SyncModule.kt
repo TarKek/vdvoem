@@ -57,6 +57,7 @@ val syncModule: Module = module {
             statusHolder = get(),
             pokeReceiver = { pokes -> get<IncomingPokeHandler>().onIncoming(pokes) },
             quizReceiver = get(),
+            needReceiver = getOrNull(),
             preferencesRepository = get(),
             entries = get()
         )

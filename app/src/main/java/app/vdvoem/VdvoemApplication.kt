@@ -14,6 +14,17 @@ import app.vdvoem.di.appKoinModule
 import app.vdvoem.notify.PokeNotifier
 import app.vdvoem.push.PushService
 import app.vdvoem.widget.WidgetRefresher
+import app.vdvoem.widget.*
+import app.vdvoem.widget.photos.PhotoWidgets
+import app.vdvoem.widget.drawing.receivedDrawing
+import app.vdvoem.core.domain.module.AppModule
+import app.vdvoem.core.domain.repository.PairEntryRepository
+import app.vdvoem.core.sync.IncomingNeedHandler
+import app.vdvoem.notify.NeedNotifier
+import app.vdvoem.feature.bingo.BingoModule
+import app.vdvoem.feature.bingo.BingoViewModel
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.qualifier.named
 import app.vdvoem.feature.calendar.CalendarReminderObserver
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -51,6 +62,17 @@ class VdvoemApplication : Application() {
             single<PlatformContext> { this@VdvoemApplication }
             single<IncomingPokeHandler> { PokeNotifier(context = get()) }
             single<IncomingQuizHandler> { QuizNotifier(context = get()) }
+            single { NeedNotifier(this@VdvoemApplication) }
+            single<IncomingNeedHandler> { get<NeedNotifier>() }
+            single<AppModule>(named("bingo")) { BingoModule() }
+            viewModel { BingoViewModel(get()) }
+            single<AppModule>(named(DrawingModule.route)) { DrawingModule }
+            single<AppModule>(named(PhotoModule.route)) { PhotoModule }
+            single {
+                PhotoWidgets(this@VdvoemApplication,
+                    onChanged = { MediaWidgets.request(this@VdvoemApplication, true) },
+                    widgetIds = { MediaWidgets.ids(this@VdvoemApplication, true).toList() })
+            }
         }
         startKoin {
             androidLogger(if (BuildConfig.DEBUG) Level.ERROR else Level.NONE)
@@ -62,6 +84,13 @@ class VdvoemApplication : Application() {
         runCatching { PokeNotifier.ensureChannel(this) }
 
         val koin = GlobalContext.get()
+        applicationScope.launch {
+            koin.get<PairEntryRepository>().observe("drawing", "drawingHidden")
+                .map { it.access to receivedDrawing(it) }.distinctUntilChanged().collect { (access, _) ->
+                    if (!access.connected) koin.get<NeedNotifier>().clear()
+                    MediaWidgets.request(this@VdvoemApplication, photos = false)
+                }
+        }
         koin.get<CalendarReminderObserver>().start()
         applicationScope.launch {
             val cycle = koin.get<CycleRepository>()

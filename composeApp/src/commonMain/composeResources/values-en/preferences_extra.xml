@@ -1,0 +1,27 @@
+<resources>
+    <string name="preferences_sizes_more">Rings and other sizes</string>
+    <string name="preferences_food_more">Food and drinks</string>
+    <string name="preferences_favorites_more">Colours, brands and hobbies</string>
+    <string name="preferences_details_more">Restrictions and details</string>
+    <string name="preferences_ring_size">Ring sizes</string>
+    <string name="preferences_other_sizes">Other sizes</string>
+    <string name="preferences_size_notes">Sizing notes</string>
+    <string name="preferences_sweets">Favourite sweets</string>
+    <string name="preferences_dishes">Favourite dishes</string>
+    <string name="preferences_drinks">Favourite drinks</string>
+    <string name="preferences_bouquet_colors">Bouquet colours</string>
+    <string name="preferences_perfumes">Favourite perfumes</string>
+    <string name="preferences_favorite_colors">Favourite colours</string>
+    <string name="preferences_brands">Favourite brands</string>
+    <string name="preferences_interests">Interests and hobbies</string>
+    <string name="preferences_little_joys">Little things that make me happy</string>
+    <string name="preferences_restrictions">Restrictions</string>
+    <string name="preferences_details">Additional details</string>
+    <string name="preferences_food_hint">Use Dislikes to list any foods to avoid.</string>
+    <string name="preferences_share_note">Your partner can also read the note. Keep surprises and private notes off this card.</string>
+    <string name="preferences_expand">Show %1$s</string>
+    <string name="preferences_collapse">Hide %1$s</string>
+    <string name="preferences_clear">Clear all fields</string>
+    <string name="preferences_clear_title">Clear this draft?</string>
+    <string name="preferences_clear_message">All fields will be emptied and unsaved text will be lost. Save the changes to clear the card for your partner too.</string>
+</resources>

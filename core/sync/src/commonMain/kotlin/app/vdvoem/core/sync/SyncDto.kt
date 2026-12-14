@@ -60,7 +60,8 @@ data class PartnerPreferencesDto(
     val shoeSize: String? = null,
     val dislikedTreats: String? = null,
     val dislikedFlowers: String? = null,
-    val dislikedFragrances: String? = null
+    val dislikedFragrances: String? = null,
+    val extra: Map<String, String>? = null
 )
 
 @Serializable

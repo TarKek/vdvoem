@@ -53,7 +53,7 @@ ROOM_TABLES = {
     "pair_entries",
 }
 LEGACY_ROOM_VERSION = 13
-ROOM_VERSION = 18
+ROOM_VERSION = 19
 ROOM_NAME = "vdvoem.db"
 
 
@@ -432,7 +432,7 @@ def check_database_contract() -> Check:
             "partner_preferences": {
                 "id", "pairId", "ownerDeviceId", "sizes", "treats", "flowers", "fragrances",
                 "avoid", "note", "updatedAt", "deletedAt", "version", "shoeSize",
-                "dislikedTreats", "dislikedFlowers", "dislikedFragrances",
+                "dislikedTreats", "dislikedFlowers", "dislikedFragrances", "extra",
             },
         }
         column_errors = {table: sorted(expected - set(tables.get(table, []))) for table, expected in expected_columns.items() if not expected <= set(tables.get(table, []))}

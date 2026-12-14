@@ -139,6 +139,7 @@ dependencies {
     implementation(project(":feature:dates"))
     implementation(project(":feature:mood"))
     implementation(project(":feature:support"))
+    implementation(project(":feature:bingo"))
     implementation(project(":feature:voice"))
     implementation(project(":feature:tasks"))
 

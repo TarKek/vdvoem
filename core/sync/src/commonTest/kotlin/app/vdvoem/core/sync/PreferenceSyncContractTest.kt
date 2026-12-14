@@ -120,7 +120,7 @@ class PreferenceSyncContractTest {
                 flowers = "Пионы 🌸", fragrances = "Цитрус",
                 dislikedTreats = "  Изюм\nМёд  ", dislikedFlowers = "Розы 🌹", dislikedFragrances = "Кедр",
                 avoid = "Лилии", note = "Пробелы и переносы\n",
-                updatedAt = 150, deletedAt = 149, version = 7
+                updatedAt = 150, deletedAt = 149, version = 7, extra = emptyMap()
             ),
             expected.toPreferenceDto()
         )
@@ -186,11 +186,11 @@ class PreferenceSyncContractTest {
         val store = SyncSettingsStore(preferences)
         val cleared = PartnerPreferencesDto(
             id = "card", pairId = "pair", ownerDeviceId = "owner", updatedAt = 100, shoeSize = "",
-            dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = ""
+            dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "", extra = emptyMap()
         )
         store.markPushed("pair", ChangesDto(partnerPreferences = listOf(cleared)))
         for (partial in listOf(
-            cleared.copy(shoeSize = null), cleared.copy(dislikedTreats = null),
+            cleared.copy(extra = null), cleared.copy(shoeSize = null), cleared.copy(dislikedTreats = null),
             cleared.copy(dislikedFlowers = null), cleared.copy(dislikedFragrances = null)
         )) {
             store.markPushed("pair", ChangesDto(partnerPreferences = listOf(partial.copy(updatedAt = 101))))

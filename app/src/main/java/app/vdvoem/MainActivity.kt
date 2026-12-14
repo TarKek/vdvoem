@@ -1,6 +1,13 @@
 package app.vdvoem
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import app.vdvoem.widget.MediaWidgets
+import app.vdvoem.widget.DrawingModule
+import app.vdvoem.widget.PhotoModule
+import app.vdvoem.widget.WidgetLaunches
+import org.koin.core.context.GlobalContext
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -26,8 +33,26 @@ class MainActivity : ComponentActivity() {
         requestInternetPermissionIfNeeded()
         requestNotificationsPermissionIfNeeded()
         enableEdgeToEdge()
+        if (savedInstanceState == null) openWidget(intent)
         setContent {
             VdvoemApp(platformEffects = { AdaptSystemBars() })
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openWidget(intent)
+    }
+
+    private fun openWidget(intent: Intent) {
+        val photos = when (intent.action) {
+            MediaWidgets.OPEN_PHOTO -> true
+            MediaWidgets.OPEN_DRAWING -> false
+            else -> return
+        }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+        if (id in MediaWidgets.ids(this, photos)) {
+            GlobalContext.get().get<WidgetLaunches>().open(if (photos) PhotoModule.route else DrawingModule.route, id)
         }
     }
 

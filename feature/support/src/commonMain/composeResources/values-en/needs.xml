@@ -1,0 +1,29 @@
+<resources>
+    <string name="need_title">Right now I need…</string>
+    <string name="need_listen">Listen to me</string>
+    <string name="need_hug">Give me a hug</string>
+    <string name="need_help">Help me out</string>
+    <string name="need_distract">Take my mind off things</string>
+    <string name="need_space">Give me a little time alone</string>
+    <string name="need_stay">Just stay with me</string>
+    <string name="need_partner">Your partner asks</string>
+    <string name="need_connect">Connect with your partner to share what kind of support you need right now.</string>
+    <string name="need_hint">Tap a phrase to share it. If you’re offline, your request will be saved and sent later.</string>
+    <string name="need_note">A little context (optional)</string>
+    <string name="need_count">%1$d of %2$d</string>
+    <string name="need_share">Share request</string>
+    <string name="need_current">Current request</string>
+    <string name="need_gentle">You can simply let your partner know you saw this. There’s no rush to respond.</string>
+    <string name="need_ack">I see your request</string>
+    <string name="need_ack_saved">You marked this as seen</string>
+    <string name="need_noticed">Your partner saw your request</string>
+    <string name="need_edit">Edit</string>
+    <string name="need_finish">Finish</string>
+    <string name="need_cancel">Cancel request</string>
+    <string name="need_confirm">Cancel your request? It will disappear for both of you after syncing.</string>
+    <string name="need_keep">Keep it</string>
+    <string name="need_done">Close</string>
+    <string name="need_load_error">Couldn’t load requests.</string>
+    <string name="need_save_error">Couldn’t save. Check the request and try again.</string>
+    <string name="need_retry">Try again</string>
+</resources>

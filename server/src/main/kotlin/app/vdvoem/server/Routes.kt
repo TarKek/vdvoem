@@ -247,6 +247,11 @@ internal fun strictUuid(value: String): UUID? = runCatching {
     UUID.fromString(value).takeIf { it.toString().equals(value, ignoreCase = true) }
 }.getOrNull()
 
+private val preferenceKeys = setOf(
+    "ringSize", "otherSizes", "sizeNotes", "sweets", "dishes", "drinks", "bouquetColors", "perfumes",
+    "favoriteColors", "brands", "interests", "littleJoys", "restrictions", "additionalDetails"
+)
+
 internal fun validatePartnerPreferences(
     pairId: String,
     deviceId: String,
@@ -266,7 +271,8 @@ internal fun validatePartnerPreferences(
             card.sizes, card.shoeSize, card.treats, card.flowers, card.fragrances,
             card.dislikedTreats, card.dislikedFlowers, card.dislikedFragrances, card.avoid, card.note
         )
-        if (fields.any { it.length > MAX_PARTNER_PREFERENCES_FIELD_CHARS }) {
+        if (card.extra.orEmpty().keys.any { it !in preferenceKeys }) return "invalid preferences field"
+        if ((fields + card.extra.orEmpty().values).any { it.length > MAX_PARTNER_PREFERENCES_FIELD_CHARS }) {
             return "preferences field too long"
         }
         if (card.deletedAt != null && (card.deletedAt < 0L || card.deletedAt > card.updatedAt)) {

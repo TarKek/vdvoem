@@ -1,0 +1,37 @@
+<resources>
+    <string name="photos_target">Where to show photos</string>
+    <string name="photos_default">Default</string>
+    <string name="photos_widget">Widget #%1$d</string>
+    <string name="photos_default_hint">These photos appear in every photo widget without custom settings.</string>
+    <string name="photos_inherited">This widget uses the defaults. Changes will apply to this widget only.</string>
+    <string name="photos_empty">Choose a favorite photo or pick a few for a slideshow.</string>
+    <string name="photos_position">Photo %1$d of %2$d</string>
+    <string name="photos_missing">This copy is unavailable. Replace the photo or remove it from the widget.</string>
+    <string name="photos_settings">Configure widget</string>
+    <string name="photos_add">Add photos</string>
+    <string name="photos_replace">Replace</string>
+    <string name="photos_remove">Remove</string>
+    <string name="photos_remove_title">Remove this photo from the selection?</string>
+    <string name="photos_reset">Restore defaults</string>
+    <string name="photos_reset_title">Remove the photos selected for this widget and restore defaults?</string>
+    <string name="photos_original">Originals stay in your gallery.</string>
+    <string name="photos_cancel">Cancel</string>
+    <string name="photos_previous">Previous</string>
+    <string name="photos_next">Next</string>
+    <string name="photos_show">Show on widget</string>
+    <string name="photos_privacy">Up to %1$d photos. Smaller copies stay on this device. Anyone who sees your home screen can see these photos.</string>
+    <string name="photos_scale">Photo size</string>
+    <string name="photos_fit">Fit entire photo</string>
+    <string name="photos_crop">Fill frame</string>
+    <string name="photos_interval">Change photo every</string>
+    <string name="photos_manual">Manual</string>
+    <string name="photos_half_hour">30 min</string>
+    <string name="photos_hours">%1$d h</string>
+    <string name="photos_order">In order</string>
+    <string name="photos_random">Shuffle</string>
+    <string name="photos_delay">Battery saver may delay updates.</string>
+    <string name="photos_failed">Some photos could not be saved. Check free space and select the missing photos again.</string>
+    <string name="photos_picker_error">Could not open the photo picker. Try again.</string>
+    <string name="photos_storage_error">Could not read or save the selection. Check storage access and free space.</string>
+    <string name="photos_reload">Reload</string>
+</resources>

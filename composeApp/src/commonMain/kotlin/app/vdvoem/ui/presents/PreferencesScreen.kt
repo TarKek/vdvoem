@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vdvoem.core.domain.model.PartnerPreferences
+import app.vdvoem.core.domain.model.ExtraPreference
 import app.vdvoem.core.domain.model.PreferenceFields
 import app.vdvoem.core.domain.repository.PreferenceAccess
 import app.vdvoem.core.ui.components.EmptyState
@@ -297,12 +301,12 @@ private fun PreferencesReadCard(
     hasDraft: Boolean,
     onEdit: () -> Unit
 ) {
-    val pairs = fields.pairedRows().filter { it.left.value.isNotBlank() || it.right.value.isNotBlank() }
+    val pairs = fields.pairedRows()
     val entries = listOf(
         R.string.preferences_field_avoid to fields.avoid,
         R.string.preferences_field_note to fields.note
     ).filter { (_, value) -> value.isNotBlank() }
-    val empty = pairs.isEmpty() && entries.isEmpty()
+    val empty = pairs.none { it.hasContent } && entries.isEmpty() && fields.extra.values.none { it.isNotBlank() }
     val editLabel = stringResource(
         when {
             hasDraft -> R.string.preferences_resume_draft
@@ -327,7 +331,12 @@ private fun PreferencesReadCard(
             onAction = onEdit.takeIf { own && canEdit }
         )
     } else {
-        pairs.forEach { PreferencePairRow(it) }
+        pairs.forEach { pair ->
+            if (pair.hasContent) PreferencePairRow(pair)
+            PreferenceExtras(fields, pair.more)
+        }
+        PreferenceExtras(fields, favorites)
+        PreferenceExtras(fields, details)
         entries.forEach { (label, value) ->
             PreferenceValueCard(label, value)
         }
@@ -377,7 +386,76 @@ private class PreferenceCell(
     val replace: PreferenceFields.(String) -> PreferenceFields
 )
 
-private class PreferencePair(val title: StringResource?, val left: PreferenceCell, val right: PreferenceCell)
+private class PreferencePair(
+    val title: StringResource?, val left: PreferenceCell, val right: PreferenceCell, val more: ExtraGroup
+) {
+    val hasContent get() = left.value.isNotBlank() || right.value.isNotBlank()
+}
+
+private class ExtraGroup(val title: StringResource, vararg val entries: Pair<ExtraPreference, StringResource>)
+
+private val sizes = ExtraGroup(
+    R.string.preferences_sizes_more,
+    ExtraPreference.RingSize to R.string.preferences_ring_size,
+    ExtraPreference.OtherSizes to R.string.preferences_other_sizes,
+    ExtraPreference.SizeNotes to R.string.preferences_size_notes
+)
+private val food = ExtraGroup(
+    R.string.preferences_food_more,
+    ExtraPreference.Sweets to R.string.preferences_sweets,
+    ExtraPreference.Dishes to R.string.preferences_dishes,
+    ExtraPreference.Drinks to R.string.preferences_drinks
+)
+private val bouquets = ExtraGroup(
+    R.string.preferences_bouquet_colors, ExtraPreference.BouquetColors to R.string.preferences_bouquet_colors
+)
+private val perfumes = ExtraGroup(
+    R.string.preferences_perfumes, ExtraPreference.Perfumes to R.string.preferences_perfumes
+)
+private val favorites = ExtraGroup(
+    R.string.preferences_favorites_more,
+    ExtraPreference.FavoriteColors to R.string.preferences_favorite_colors,
+    ExtraPreference.Brands to R.string.preferences_brands,
+    ExtraPreference.Interests to R.string.preferences_interests,
+    ExtraPreference.LittleJoys to R.string.preferences_little_joys
+)
+private val details = ExtraGroup(
+    R.string.preferences_details_more,
+    ExtraPreference.Restrictions to R.string.preferences_restrictions,
+    ExtraPreference.AdditionalDetails to R.string.preferences_details
+)
+
+@Composable
+private fun PreferenceExtras(
+    fields: PreferenceFields, group: ExtraGroup, enabled: Boolean = true, onFieldsChange: ((PreferenceChange) -> Unit)? = null
+) {
+    if (onFieldsChange == null) {
+        group.entries.forEach { (field, label) ->
+            val value = fields.extra[field.key].orEmpty()
+            if (value.isNotBlank()) PreferenceValueCard(label, value, Modifier.fillMaxWidth())
+        }
+        return
+    }
+    val invalid = group.entries.any { fields.extra[it.first.key].orEmpty().length > MAX_PREFERENCE_FIELD_CHARS }
+    var open by rememberSaveable { mutableStateOf(group.entries.any { it.first.key in fields.extra }) }
+    val expanded = open || invalid
+    val title = stringResource(group.title)
+    val action = stringResource(if (expanded) R.string.preferences_collapse else R.string.preferences_expand, title)
+    VdvoemOutlinedButton(
+        onClick = { open = !expanded },
+        enabled = enabled && !invalid,
+        modifier = Modifier.fillMaxWidth().preferenceTouchTarget().semantics { contentDescription = action }
+    ) {
+        Text(title, modifier = Modifier.weight(1f))
+        Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+    }
+    if (expanded) group.entries.forEach { (field, label) ->
+        PreferenceTextField(
+            value = fields.extra[field.key].orEmpty(), label = label, enabled = enabled,
+            onValueChange = { value -> onFieldsChange { withExtra(field, value) } }
+        )
+    }
+}
 
 private class WrappedLabel(val style: TextStyle, val lines: Int, val inset: Dp)
 
@@ -405,22 +483,22 @@ private fun PreferenceFields.pairedRows() = listOf(
     PreferencePair(
         null,
         PreferenceCell(R.string.preferences_field_clothing, clothingSize) { copy(clothingSize = it) },
-        PreferenceCell(R.string.preferences_field_shoes, shoeSize) { copy(shoeSize = it) }
+        PreferenceCell(R.string.preferences_field_shoes, shoeSize) { copy(shoeSize = it) }, sizes
     ),
     PreferencePair(
         R.string.preferences_field_treats,
         PreferenceCell(R.string.preferences_field_likes, treats) { copy(treats = it) },
-        PreferenceCell(R.string.preferences_field_dislikes, dislikedTreats) { copy(dislikedTreats = it) }
+        PreferenceCell(R.string.preferences_field_dislikes, dislikedTreats) { copy(dislikedTreats = it) }, food
     ),
     PreferencePair(
         R.string.preferences_field_flowers,
         PreferenceCell(R.string.preferences_field_likes, flowers) { copy(flowers = it) },
-        PreferenceCell(R.string.preferences_field_dislikes, dislikedFlowers) { copy(dislikedFlowers = it) }
+        PreferenceCell(R.string.preferences_field_dislikes, dislikedFlowers) { copy(dislikedFlowers = it) }, bouquets
     ),
     PreferencePair(
         R.string.preferences_field_fragrances,
         PreferenceCell(R.string.preferences_field_likes, fragrances) { copy(fragrances = it) },
-        PreferenceCell(R.string.preferences_field_dislikes, dislikedFragrances) { copy(dislikedFragrances = it) }
+        PreferenceCell(R.string.preferences_field_dislikes, dislikedFragrances) { copy(dislikedFragrances = it) }, perfumes
     )
 )
 
@@ -443,7 +521,7 @@ private fun PreferencePairRow(
                 val spacing = VdvoemSpacing.sm.roundToPx()
                 spacing + (constraints.maxWidth - spacing) % 2
             }
-            val wrapped = if (title == null) null else wrappedLabel(cells, (constraints.maxWidth - gap) / 2)
+            val wrapped = wrappedLabel(cells, (constraints.maxWidth - gap) / 2)
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { gap.toDp() })
@@ -522,6 +600,7 @@ private fun PreferenceWrappedField(
         modifier = modifier.semantics(mergeDescendants = true) { text = AnnotatedString(name) },
         enabled = enabled,
         interactionSource = interaction,
+        maxLines = 5,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = if (enabled) colors.unfocusedTextColor else colors.disabledTextColor
         ),
@@ -571,13 +650,22 @@ private fun PreferencesForm(
         }
     }
     val fields = draft.fields
-    fields.pairedRows().forEach { PreferencePairRow(it, enabled = !isSaving, onFieldsChange = onFieldsChange) }
+    fields.pairedRows().forEach { pair ->
+        PreferencePairRow(pair, enabled = !isSaving, onFieldsChange = onFieldsChange)
+        if (pair.more == food) {
+            Text(stringResource(R.string.preferences_food_hint), style = MaterialTheme.typography.bodyMedium)
+        }
+        PreferenceExtras(fields, pair.more, !isSaving, onFieldsChange)
+    }
+    PreferenceExtras(fields, favorites, !isSaving, onFieldsChange)
     PreferenceTextField(
         value = fields.avoid,
         label = R.string.preferences_field_avoid,
         enabled = !isSaving,
         onValueChange = { value -> onFieldsChange { copy(avoid = value) } }
     )
+    PreferenceExtras(fields, details, !isSaving, onFieldsChange)
+    Text(stringResource(R.string.preferences_share_note), style = MaterialTheme.typography.bodyMedium)
     PreferenceTextField(
         value = fields.note,
         label = R.string.preferences_field_note,
@@ -612,6 +700,27 @@ private fun PreferencesForm(
     ) {
         Text(stringResource(R.string.preferences_back_to_card), textAlign = TextAlign.Center)
     }
+    if (fields != PreferenceFields()) {
+        var confirmClear by remember(draft.ownerDeviceId, draft.pairId) { mutableStateOf(false) }
+        VdvoemTextButton(
+            onClick = { confirmClear = true }, enabled = !isSaving,
+            modifier = Modifier.fillMaxWidth().preferenceTouchTarget()
+        ) { Text(stringResource(R.string.preferences_clear)) }
+        if (confirmClear) VdvoemAlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.preferences_clear_title)) },
+            text = { Text(stringResource(R.string.preferences_clear_message), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                VdvoemTextButton(onClick = {
+                    confirmClear = false
+                    onFieldsChange { PreferenceFields() }
+                }) { Text(stringResource(R.string.preferences_clear)) }
+            },
+            dismissButton = {
+                VdvoemTextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.preferences_keep_editing)) }
+            }
+        )
+    }
 }
 
 @Composable
@@ -625,20 +734,28 @@ private fun PreferenceTextField(
     category: String? = null
 ) {
     val exceedsLimit = value.length > MAX_PREFERENCE_FIELD_CHARS
+    val labelText = stringResource(label)
+    // В полноширинном поле длинная подпись должна свободно переноситься и при фокусе.
+    val outside = showCounter && LocalDensity.current.fontScale > 1f
+    if (outside) {
+        Text(labelText, style = MaterialTheme.typography.titleSmall, modifier = Modifier.clearAndSetSemantics {})
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(
+            if (outside) Modifier.semantics { contentDescription = labelText } else Modifier
+        ),
         enabled = enabled,
         isError = exceedsLimit,
-        label = {
+        label = if (outside) null else ({
             // При переходе между одноимёнными полями экранный диктор сообщает и категорию.
             val labelModifier = if (category == null) Modifier else {
                 val name = preferenceLabel(category, label)
                 Modifier.clearAndSetSemantics { text = AnnotatedString(name) }
             }
-            Text(stringResource(label), modifier = labelModifier)
-        },
+            Text(labelText, modifier = labelModifier)
+        }),
         supportingText = if (!showCounter) null else {
             {
                 Text(
@@ -650,6 +767,7 @@ private fun PreferenceTextField(
                 )
             }
         },
+        maxLines = 5,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
     )
 }
@@ -775,6 +893,22 @@ private fun PreferencePairsLargePreview() {
 @Preview(name = "Ошибка загрузки", widthDp = 360, heightDp = 800, locale = "ru")
 @Composable
 private fun PreferencesErrorPreview() = PreferencesPreview(loadFailed = true)
+
+@Preview(name = "Увлечения · 2×", widthDp = 320, locale = "ru")
+@Composable
+private fun PreferencesExtraPreview() {
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+        VdvoemTheme(darkTheme = true) {
+            VdvoemSurface(color = appBackgroundColor()) {
+                Column(Modifier.padding(VdvoemSpacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(VdvoemSpacing.sm)) {
+                    val fields = PreferenceFields().withExtra(ExtraPreference.Interests, "Керамика и рисунок")
+                    PreferenceExtras(fields, favorites)
+                    PreferenceExtras(fields, favorites, onFieldsChange = {})
+                }
+            }
+        }
+    }
+}
 
 @Preview(name = "Первое сохранение · тёмная", widthDp = 360, heightDp = 800, locale = "ru")
 @Composable

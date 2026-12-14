@@ -161,6 +161,7 @@ class PreferencesExchangeDeviceTest {
                 val photo = assignmentWithJpegs()
                 assertTrue(alice.entries.save("mood", moodId, mood, true, access))
                 assertTrue(alice.entries.save("homework", homeworkId, photo, false, access))
+                assertTrue(alice.entries.save("drawingDraft", UUID.randomUUID().toString(), INK, false, access))
                 assertEquals(attachedA.id, offline.id)
                 assertTrue(offline.version > attachedA.version)
                 assertEquals(attachedA, bob.preferences.observe().first().partner)
@@ -177,6 +178,7 @@ class PreferencesExchangeDeviceTest {
                 assertEquals(offline, alice.preferences.observe().first().own)
                 assertEquals(photo, alice.entries.observe("homework").first().entries.single().payload)
                 assertEquals(mood, alice.entries.observe("mood").first().entries.single().payload)
+                assertEquals(INK, alice.entries.observe("drawingDraft").first().entries.single().payload)
                 assertEquals(attachedB, alice.preferences.observe().first().partner)
                 assertEquals(2, alice.controller.refreshPending())
                 success(alice.engine.syncOnce(), "publish reopened offline edit")
@@ -191,6 +193,7 @@ class PreferencesExchangeDeviceTest {
 
                 val supportId = exchangeMoodsAndGuides(alice, bob, moodId, mood)
                 exchangeQuizzes(alice, bob)
+                exchangeInteractions(alice, bob)
                 exchangeHomework(alice, bob, homeworkId, photo)
                 exchangeGamePlansAndWishes(alice, bob)
                 exchangeIndependentChanges(alice, bob, clothing = "S / 36", shoes = "  EU 38½  ")
@@ -221,6 +224,7 @@ class PreferencesExchangeDeviceTest {
 
                 val revokedSnapshot = alice.settings.current()
                 alice.controller.leavePair()
+                assertTrue(alice.entries.observe("drawing", "drawingHidden", "packing", "packed", "bingo", "bingoCell").first().entries.isEmpty())
                 assertTrue(alice.entries.observe("plan", "topic", "round", "answer", "quizStart", "quizSheet", "quizDraft").first().entries.isEmpty())
                 assertFalse(alice.entries.observe("support").first().entries.single().shared)
                 assertFalse(alice.entries.save("support", supportId, "{}", true, access))
@@ -236,6 +240,7 @@ class PreferencesExchangeDeviceTest {
                 expectStatus(401) { alice.api.pull(0, revokedSnapshot) }
                 success(bob.engine.syncOnce(), "receive partner leave tombstone")
                 assertTrue(bob.entries.observe("round", "answer", "quizStart", "quizSheet", "quizDraft").first().entries.isEmpty())
+                assertTrue(bob.entries.observe("drawing", "packing", "packed", "bingo", "bingoCell").first().entries.isEmpty())
                 val remaining = bob.entries.observe("mood", "support").first().entries
                 assertEquals(2, remaining.size)
                 assertTrue(remaining.all { it.ownerDeviceId == ownerB })
@@ -396,6 +401,53 @@ class PreferencesExchangeDeviceTest {
         change("fragrances", "${original.fragrances}, бергамот") { copy(fragrances = it) }
         change("dislikedFragrances", "${original.dislikedFragrances}, мята") { copy(dislikedFragrances = it) }
         return previous
+    }
+
+    private suspend fun exchangeInteractions(alice: ExchangeClient, bob: ExchangeClient) {
+        fun id() = UUID.randomUUID().toString()
+        val a = alice.entries.observe("need").first().access
+        val b = bob.entries.observe("need").first().access
+        val request = id()
+        val board = id()
+        val drawing = id()
+        val item = id()
+        val note = """{"choice":"HUG","note":""}"""
+        assertTrue(alice.entries.save("need", request, note, true, a))
+        assertTrue(alice.entries.save("drawing", drawing, INK, true, a))
+        assertTrue(alice.entries.save("packing", item, """{"title":"Book","date":"2026-12-15","assignment":"BOTH"}""", true, a))
+        assertTrue(alice.entries.save("bingo", board,
+            """{"month":"2026-12","size":3,"tasks":["A","B","C","D","E","F","G","H","I"]}""", true, a))
+        success(alice.engine.syncOnce(), "publish interactions")
+        success(bob.engine.syncOnce(), "receive interactions")
+        assertEquals(listOf(request), bob.needs)
+        assertFalse(bob.entries.save("need", request, note, true, b))
+        assertTrue(bob.entries.save("needAck", id(), """{"version":1}""", true, b, request))
+        val incoming = bob.entries.observe("drawing", "drawingHidden", "drawingDraft").first()
+        assertEquals(1, incoming.entries.size)
+        assertEquals(INK, app.vdvoem.widget.drawing.receivedDrawing(incoming))
+        val stamp = incoming.entries.single().updatedAt
+        assertTrue(bob.entries.save("drawingHidden", id(), """{"id":"$drawing","version":1,"updatedAt":$stamp}""", false, b))
+        assertNull(app.vdvoem.widget.drawing.receivedDrawing(bob.entries.observe("drawing", "drawingHidden").first()))
+        listOf(alice, bob).forEachIndexed { index, client ->
+            val access = if (index == 0) a else b
+            assertTrue(client.entries.save("packed", id(), """{"packed":true}""", true, access, item))
+            assertTrue(client.entries.save("bingoCell", id(), """{"index":$index,"text":"T$index","done":true}""", true, access, board))
+        }
+        success(bob.engine.syncOnce(), "partner offline edits")
+        success(alice.engine.syncOnce(), "merge marks")
+        assertEquals(request, alice.entries.observe("needAck").first().entries.single().parentId)
+        assertTrue(alice.entries.remove(request, a))
+        val changed = INK.replace("ABABAAAA", "ABABBBBB")
+        assertTrue(alice.entries.save("drawing", drawing, changed, true, a))
+        success(alice.engine.syncOnce(), "complete request and replace drawing")
+        success(bob.engine.syncOnce(), "observe new drawing")
+        assertEquals(changed, app.vdvoem.widget.drawing.receivedDrawing(bob.entries.observe("drawing", "drawingHidden").first()))
+        assertTrue(bob.entries.observe("need", "needAck").first().entries.isEmpty())
+        assertTrue(bob.api.pull(0).pairEntries.none { it.kind in setOf("drawingDraft", "drawingHidden") })
+        for (client in listOf(alice, bob)) {
+            assertEquals(2, client.entries.observe("bingoCell").first().entries.size)
+            assertEquals(2, client.entries.observe("packed").first().entries.size)
+        }
     }
 
     private suspend fun exchangeMoodsAndGuides(
@@ -652,9 +704,11 @@ class PreferencesExchangeDeviceTest {
         private val status = SyncStatusHolder()
         private val backgroundJob = SupervisorJob()
         private val scope = CoroutineScope(backgroundJob + Dispatchers.Default)
+        val needs = mutableListOf<String>()
         val engine = SyncEngine(settings, api, pair, calendar, wishes, gifts, pokes, scores,
             lessons, tasks, cycle, diary, reminders, status, preferencesRepository = preferences, entries = entries,
-            quizReceiver = { start -> notifications.add(start.id); QuizNotifier(context).onStarted(start) })
+            quizReceiver = { start -> notifications.add(start.id); QuizNotifier(context).onStarted(start) },
+            needReceiver = { need -> needs.add(need.id); app.vdvoem.notify.NeedNotifier(context).onChanged(need) })
         private val pending = PendingChanges(settings, pair, calendar, wishes, gifts, pokes, scores,
             lessons, tasks, cycle, diary, reminders, status, scope, preferencesRepository = preferences, entries = entries)
         val controller = SyncController(settings, api, engine, NoScheduling, status, pending)
@@ -733,7 +787,7 @@ class PreferencesExchangeDeviceTest {
         dislikedTreats = checkNotNull(dislikedTreats) { "Expected an explicit dislikedTreats string" },
         dislikedFlowers = checkNotNull(dislikedFlowers) { "Expected an explicit dislikedFlowers string" },
         dislikedFragrances = checkNotNull(dislikedFragrances) { "Expected an explicit dislikedFragrances string" },
-        treats = treats, flowers = flowers, fragrances = fragrances, avoid = avoid, note = note
+        treats = treats, flowers = flowers, fragrances = fragrances, avoid = avoid, note = note, extra = checkNotNull(extra)
     )
 
     private fun assertUuid(value: String) {
@@ -743,10 +797,12 @@ class PreferencesExchangeDeviceTest {
     private companion object {
         const val SERVER_ARGUMENT = "preferencesQaServerUrl"
         const val ENDPOINT = "http://127.0.0.1:18091"
+        const val INK = """{"v":1,"bg":0,"ink":"ABABAAAA"}"""
         fun child(root: File, name: String): File = File(root, name).apply { check(mkdir()) }
         val FIELDS_A = PreferenceFields(
             "M / 38", "Шоколад; O'Reilly", "Пионы 🌸", "Цитрус", "Лилии", "Карточка A\n♥", shoeSize = "EU 39",
-            dislikedTreats = "Мёд", dislikedFlowers = "Маки", dislikedFragrances = "  Ваниль  "
+            dislikedTreats = "Мёд", dislikedFlowers = "Маки", dislikedFragrances = "  Ваниль  ",
+            extra = mapOf("ringSize" to "17", "drinks" to "Мятный чай")
         )
         val FIELDS_B = PreferenceFields(
             "L / 42", "Какао", "Розы 🌹", "Древесный", "Орехи", "Карточка B\n♥", shoeSize = "43 EU",

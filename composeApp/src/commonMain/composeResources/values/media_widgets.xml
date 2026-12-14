@@ -1,0 +1,10 @@
+<resources>
+    <string name="drawing_widget_label">Рисунок партнёра</string>
+    <string name="drawing_widget_description">Отправляйте рисунки на рабочий стол друг друга.</string>
+    <string name="drawing_widget_empty">Здесь появится рисунок партнёра</string>
+    <string name="photos_widget_label">Фотовиджет пары</string>
+    <string name="photos_widget_description">Выберите фотографии и настройте их смену на этом телефоне.</string>
+    <string name="photos_widget_empty">Выбрать фото</string>
+    <string name="support_alert_title">Поддержка</string>
+    <string name="support_alert_message">Партнёр рассказал, какая поддержка сейчас нужна</string>
+</resources>

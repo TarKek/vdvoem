@@ -1,0 +1,29 @@
+<resources>
+    <string name="need_title">Мне сейчас нужно…</string>
+    <string name="need_listen">Выслушай меня</string>
+    <string name="need_hug">Обними меня</string>
+    <string name="need_help">Помоги мне</string>
+    <string name="need_distract">Отвлеки меня</string>
+    <string name="need_space">Дай немного побыть одному</string>
+    <string name="need_stay">Просто побудь рядом</string>
+    <string name="need_partner">Партнёр просит</string>
+    <string name="need_connect">Подключите пару, чтобы делиться тем, какая поддержка сейчас нужна.</string>
+    <string name="need_hint">Нажмите на фразу, чтобы поделиться ею. Без сети просьба сохранится и отправится позже.</string>
+    <string name="need_note">Пояснение (необязательно)</string>
+    <string name="need_count">%1$d из %2$d</string>
+    <string name="need_share">Поделиться просьбой</string>
+    <string name="need_current">Текущая просьба</string>
+    <string name="need_gentle">Можно просто дать знать, что вы увидели просьбу. Отвечать сразу необязательно.</string>
+    <string name="need_ack">Вижу твою просьбу</string>
+    <string name="need_ack_saved">Вы отметили, что видите просьбу</string>
+    <string name="need_noticed">Партнёр заметил просьбу</string>
+    <string name="need_edit">Изменить</string>
+    <string name="need_finish">Завершить</string>
+    <string name="need_cancel">Отменить просьбу</string>
+    <string name="need_confirm">Отменить просьбу? После синхронизации она исчезнет у вас обоих.</string>
+    <string name="need_keep">Оставить</string>
+    <string name="need_done">Закрыть</string>
+    <string name="need_load_error">Не удалось загрузить просьбы.</string>
+    <string name="need_save_error">Не удалось сохранить. Проверьте просьбу и попробуйте ещё раз.</string>
+    <string name="need_retry">Попробовать снова</string>
+</resources>

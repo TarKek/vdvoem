@@ -1,0 +1,37 @@
+<resources>
+    <string name="photos_target">Где показывать фото</string>
+    <string name="photos_default">По умолчанию</string>
+    <string name="photos_widget">Виджет №%1$d</string>
+    <string name="photos_default_hint">Эти фото появятся во всех фотовиджетах без собственных настроек.</string>
+    <string name="photos_inherited">Сейчас действуют общие настройки. Изменения коснутся только этого виджета.</string>
+    <string name="photos_empty">Выберите любимое фото или несколько снимков для слайд-шоу.</string>
+    <string name="photos_position">Фото %1$d из %2$d</string>
+    <string name="photos_missing">Копия недоступна. Замените фото или удалите его из виджета.</string>
+    <string name="photos_settings">Настроить виджет</string>
+    <string name="photos_add">Добавить фото</string>
+    <string name="photos_replace">Заменить</string>
+    <string name="photos_remove">Удалить</string>
+    <string name="photos_remove_title">Убрать фото из подборки?</string>
+    <string name="photos_reset">Вернуть общие настройки</string>
+    <string name="photos_reset_title">Удалить подборку этого виджета и вернуть общие настройки?</string>
+    <string name="photos_original">Оригиналы останутся в галерее.</string>
+    <string name="photos_cancel">Отмена</string>
+    <string name="photos_previous">Предыдущее</string>
+    <string name="photos_next">Следующее</string>
+    <string name="photos_show">Показать на виджете</string>
+    <string name="photos_privacy">До %1$d фото. Уменьшенные копии остаются на этом устройстве. Фото увидит каждый, кто видит ваш главный экран.</string>
+    <string name="photos_scale">Размер фото</string>
+    <string name="photos_fit">Целиком</string>
+    <string name="photos_crop">Заполнить рамку</string>
+    <string name="photos_interval">Как часто менять фото</string>
+    <string name="photos_manual">Вручную</string>
+    <string name="photos_half_hour">30 мин</string>
+    <string name="photos_hours">%1$d ч</string>
+    <string name="photos_order">По порядку</string>
+    <string name="photos_random">Вразнобой</string>
+    <string name="photos_delay">В режиме энергосбережения обновления могут задерживаться.</string>
+    <string name="photos_failed">Не все фото удалось сохранить. Проверьте свободное место и выберите недостающие снимки ещё раз.</string>
+    <string name="photos_picker_error">Не удалось открыть выбор фото. Попробуйте ещё раз.</string>
+    <string name="photos_storage_error">Не удалось прочитать или сохранить подборку. Проверьте доступ к хранилищу и свободное место.</string>
+    <string name="photos_reload">Обновить</string>
+</resources>

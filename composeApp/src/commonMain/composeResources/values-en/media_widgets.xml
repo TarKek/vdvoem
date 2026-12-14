@@ -1,0 +1,10 @@
+<resources>
+    <string name="drawing_widget_label">Partner’s drawing</string>
+    <string name="drawing_widget_description">Send drawings to each other’s home screens.</string>
+    <string name="drawing_widget_empty">Your partner’s drawing will appear here</string>
+    <string name="photos_widget_label">Photo widget</string>
+    <string name="photos_widget_description">Choose photos and how often they change on this phone.</string>
+    <string name="photos_widget_empty">Choose photos</string>
+    <string name="support_alert_title">Support</string>
+    <string name="support_alert_message">Your partner shared what would help right now</string>
+</resources>

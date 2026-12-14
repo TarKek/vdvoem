@@ -48,6 +48,7 @@ import org.koin.dsl.module
  * этот модуль одинаково на Android и iOS.
  */
 val appKoinModule = module {
+    single { app.vdvoem.widget.WidgetLaunches() }
     includes(
         dataModule,
         syncModule,
@@ -71,6 +72,7 @@ val appKoinModule = module {
     viewModel { MoodViewModel(get()) }
     single { SupportRepository(get()) }
     viewModel { SupportViewModel(get()) }
+    viewModel { app.vdvoem.feature.support.NeedViewModel(get()) }
     single { PresentsTabController() }
     viewModel { PreferencesViewModel(repository = get(), savedStateHandle = get()) }
     single { ProductivityModule() }
@@ -89,7 +91,7 @@ val appKoinModule = module {
                 get<MoodModule>(),
                 get<VoiceModule>(),
                 get<StoreModule>()
-            )
+            ) + getAll<app.vdvoem.core.domain.module.AppModule>()
         )
     }
     viewModel { ModulesViewModel(registry = get(), repository = get()) }

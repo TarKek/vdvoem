@@ -62,6 +62,9 @@ import app.vdvoem.feature.settings.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import app.vdvoem.data.HomePreferences
+import app.vdvoem.widget.WidgetLaunches
+import app.vdvoem.widget.LocalWidgetInstance
+import androidx.compose.runtime.CompositionLocalProvider
 import app.vdvoem.feature.store.StoreModule
 import app.vdvoem.feature.store.StoreScreen
 import app.vdvoem.ui.dashboard.DashboardScreen
@@ -126,6 +129,7 @@ fun VdvoemRoot(
     val pendingSyncCount by syncController.pendingCount.collectAsStateWithLifecycle()
     val syncing = syncStatus is SyncStatus.Running
     val navController = rememberNavController()
+    val launches: WidgetLaunches = koinInject()
     val platform = rememberAppPlatform()
 
     // Автообновление: при запуске смотрим последний релиз на GitHub.
@@ -237,6 +241,17 @@ fun VdvoemRoot(
         }
     }
 
+    LaunchedEffect(launches, navController) {
+        launches.events.collect { request ->
+            if (registry.byRoute(request.route) != null) {
+                navController.navigate(request.route) {
+                    popUpTo(Routes.HOME)
+                    launchSingleTop = true
+                }
+                navController.currentBackStackEntry?.savedStateHandle?.set("widgetId", request.widgetId)
+            }
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route?.let(::canonicalProductivityRoute)
 
@@ -550,8 +565,11 @@ fun VdvoemRoot(
             // Скрытые модули тоже объявлены в графе — их экран просто никогда не показывается
             // в навигации, а открытый скрытый маршрут уводит на «Главную» (см. LaunchedEffect).
             allNavModules.forEach { module ->
-                composable(module.route) {
-                    module.Screen(Modifier.fillMaxSize())
+                composable(module.route) { entry ->
+                    val instance by entry.savedStateHandle.getStateFlow("widgetId", -1).collectAsStateWithLifecycle()
+                    CompositionLocalProvider(LocalWidgetInstance provides instance) {
+                        module.Screen(Modifier.fillMaxSize())
+                    }
                 }
             }
         }

@@ -40,6 +40,17 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".widget.DrawingWidgetReceiver" android:exported="false"
+            android:label="@string/drawing_widget_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/drawing_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.PhotoWidgetReceiver" android:exported="false"
+            android:label="@string/photos_widget_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/photos_widget_info" />
+        </receiver>
+
         <!-- Системный виджет «Цикл» (Glance): день, фаза, прогноз. -->
         <receiver
             android:name=".widget.CycleWidgetReceiver"

@@ -27,7 +27,8 @@ internal fun RoomDatabase.Builder<VdvoemDatabase>.configureDatabase(): RoomDatab
         VdvoemDatabase.MIGRATION_14_15,
         VdvoemDatabase.MIGRATION_15_16,
         VdvoemDatabase.MIGRATION_16_17,
-        VdvoemDatabase.MIGRATION_17_18
+        VdvoemDatabase.MIGRATION_17_18,
+        VdvoemDatabase.MIGRATION_18_19
     )
         .setDriver(BundledSQLiteDriver())
 

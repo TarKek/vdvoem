@@ -270,7 +270,7 @@ class MigrationChainTest {
 
 /** Frozen v13 stays the legacy oracle. Only the cycle (v14) and preferences tables come from exports. */
 internal object CurrentMigrationSchema {
-    const val VERSION = 18
+    const val VERSION = 19
     private val cycleTables = setOf("cycle_periods", "cycle_forecast_settings")
     val newTables = cycleTables + setOf("partner_preferences", "pair_entries")
 
@@ -325,9 +325,10 @@ internal object CurrentMigrationSchema {
                 "shoeSize" to text.copy(defaultValue = "''"),
                 "dislikedTreats" to text.copy(defaultValue = "''"),
                 "dislikedFlowers" to text.copy(defaultValue = "''"),
-                "dislikedFragrances" to text.copy(defaultValue = "''")
+                "dislikedFragrances" to text.copy(defaultValue = "''"),
+                "extra" to text.copy(defaultValue = "'{}'")
             )
-            assertEquals("Ten optional fields and sync metadata must match the v$VERSION contract",
+            assertEquals("Preference fields and sync metadata must match the v$VERSION contract",
                 TableSchema(expectedColumns), schema.tables.getValue("partner_preferences"))
             assertEquals("One card per pair and owner must be enforced by a unique index",
                 mapOf("index_partner_preferences_pairId_ownerDeviceId" to IndexSchema(

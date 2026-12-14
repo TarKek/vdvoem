@@ -39,7 +39,11 @@ data class PublishedEntry(
     val deletedAt: Long? = null
 )
 
-data class EntryMerge(val applied: Int, val newQuizStarts: List<PublishedEntry>)
+data class EntryMerge(
+    val applied: Int,
+    val newQuizStarts: List<PublishedEntry>,
+    val changedNeeds: List<PublishedEntry> = emptyList()
+)
 
 interface PairEntryExchange {
     suspend fun pending(access: PreferenceAccess): List<PublishedEntry>

@@ -2,6 +2,7 @@ package app.vdvoem.ui.presents
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import app.vdvoem.core.domain.model.ExtraPreference
 import app.vdvoem.core.domain.model.PartnerPreferences
 import app.vdvoem.core.domain.model.PreferenceFields
 import app.vdvoem.core.domain.repository.PartnerPreferencesRepository
@@ -43,6 +44,85 @@ class PreferencesViewModelTest {
 
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `extras survive same frame edits recreation and individual clearing before first share`() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val handle = SavedStateHandle()
+        val original = PreferencesViewModel(repository, handle)
+        runCurrent()
+        original.editOwn()
+        original.updateFields { copy(treats = "Фрукты") }
+        original.updateFields { withExtra(ExtraPreference.RingSize, "17") }
+        original.updateFields { withExtra(ExtraPreference.Drinks, "  Чай\nКофе  ") }
+        original.updateFields { withExtra(ExtraPreference.RingSize, "") }
+        original.closeEditor()
+        original.viewModelScope.cancel()
+
+        val restoredHandle = handle.recreated()
+        val restored = PreferencesViewModel(repository, restoredHandle)
+        runCurrent()
+        restored.editOwn()
+        val expected = PreferenceFields(treats = "Фрукты", extra = mapOf("drinks" to "  Чай\nКофе  "))
+        assertEquals(expected, restored.state.value.draft?.fields)
+        restored.save()
+        assertTrue(restored.state.value.confirmSharing)
+        assertTrue(repository.saveCalls.isEmpty())
+        restored.confirmSave()
+        runCurrent()
+        assertEquals(expected to "owner-a", repository.saveCalls.single())
+        assertTrue(restoredHandle.keys().isEmpty())
+        restored.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `clearing own snapshot requires save and leaves partner untouched even after a failed write`() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val own = preference("owner-a", PreferenceFields(note = "Чай", extra = mapOf("brands" to "A"))).copy(pairId = "pair")
+        val partner = preference("partner", PreferenceFields(extra = mapOf("brands" to "B"))).copy(pairId = "pair")
+        repository.cards.value = PreferenceCards(own, partner, PreferenceAccess("owner-a", "pair", true))
+        val vm = PreferencesViewModel(repository)
+        runCurrent()
+        vm.editOwn()
+        assertEquals(own.fields, vm.state.value.draft?.fields)
+        vm.updateFields { PreferenceFields() }
+        assertEquals(own, vm.state.value.own)
+        repository.failSave = true
+        vm.save()
+        runCurrent()
+        assertTrue(vm.state.value.saveFailed)
+        assertEquals(PreferenceFields(), vm.state.value.draft?.fields)
+        repository.failSave = false
+        vm.save()
+        runCurrent()
+        assertEquals(PreferenceFields() to "owner-a", repository.saveCalls.last())
+        assertEquals(partner, vm.state.value.partner)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `foreign own snapshot and stale partner are hidden and new owner cannot restore old extras`() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val foreign = preference("old", PreferenceFields(extra = mapOf("brands" to "old"))).copy(pairId = "old-pair")
+        repository.cards.value = PreferenceCards(foreign, foreign, PreferenceAccess("owner-a", "pair", true))
+        val handle = SavedStateHandle()
+        val vm = PreferencesViewModel(repository, handle)
+        runCurrent()
+        assertNull(vm.state.value.own)
+        assertNull(vm.state.value.partner)
+        vm.editOwn()
+        assertEquals(PreferenceFields(), vm.state.value.draft?.fields)
+        vm.updateFields { withExtra(ExtraPreference.Interests, "Кино") }
+        vm.save()
+        repository.cards.value = PreferenceCards(access = PreferenceAccess("owner-b", "pair", true))
+        runCurrent()
+        vm.confirmSave()
+        runCurrent()
+        assertTrue(handle.keys().isEmpty())
+        assertNull(vm.state.value.draft)
+        assertTrue(repository.saveCalls.isEmpty())
+        vm.viewModelScope.cancel()
+    }
 
     @Test
     fun `first save needs explicit confirmation and binds owner before pair connection`() = runTest(dispatcher) {

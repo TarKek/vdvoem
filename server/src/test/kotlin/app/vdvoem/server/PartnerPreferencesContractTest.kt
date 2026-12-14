@@ -77,6 +77,69 @@ class PartnerPreferencesContractTest {
     private fun withQuizPair(block: QuizPair.() -> Unit) = withDatabase { db -> QuizPair(db).block() }
 
     @Test
+    fun `extra preferences survive legacy edits and accept only a full owner replacement`() = withQuizPair {
+        val initial = card(a).copy(extra = mapOf("ringSize" to "17", "drinks" to "чай"))
+        assertEquals(1, push(repo, a, initial))
+        val rejected = assertFailsWith<IllegalArgumentException> {
+            push(repo, b, initial.copy(version = 2, extra = emptyMap()))
+        }
+        assertEquals("preferences owner mismatch", rejected.message)
+        assertEquals(initial, pull(repo, b).single())
+        assertEquals(1, push(repo, a, initial.copy(version = 2, extra = null, sizes = "M")))
+        assertEquals(initial.extra, pull(repo, b).single().extra)
+        assertEquals(1, push(repo, a, initial.copy(version = 3, extra = emptyMap())))
+        assertEquals(emptyMap(), pull(repo, b).single().extra)
+        assertNotNull(validatePartnerPreferences(initial.pairId, initial.ownerDeviceId,
+            listOf(initial.copy(extra = mapOf("drinks" to "a".repeat(4001))))))
+    }
+
+    @Test
+    fun `requests and drawings stay in their pair and leave clears shared payloads`() = withQuizPair {
+        val request = a.start().copy(kind = "need", payload = """{"choice":"STAY","note":""}""")
+        val drawing = a.start().copy(kind = "drawing", payload = """{"v":1,"bg":0,"ink":"ABABAAAA"}""")
+        assertEquals(0, a.send(drawing.copy(kind = "drawingDraft")))
+        assertEquals(0, a.send(drawing.copy(payload = drawing.payload.replace("ABABAAAA", "ABACAAAA"))))
+        assertEquals(0, a.send(drawing.copy(payload = drawing.payload + " ")))
+        assertEquals(0, a.send(drawing.copy(payload = """{"bg":0,"v":1,"ink":"ABABAAAA"}""")))
+        assertEquals(1, a.send(drawing))
+        assertEquals(0, b.send(drawing.copy(version = 2)))
+        assertEquals(1, a.send(request))
+        val ack = b.start().copy(kind = "needAck", parentId = request.id, payload = """{"version":1}""")
+        assertEquals(0, a.send(ack.copy(ownerDeviceId = a.device.deviceId)))
+        assertEquals(1, b.send(ack))
+        assertEquals(setOf(request, ack, drawing), a.read().toSet())
+        val foreign = participant(repo, repo.createPair(CreatePairRequest("C", "D", 0)).second)
+        assertTrue(foreign.read().isEmpty())
+        assertEquals(0, foreign.send(ack.copy(ownerDeviceId = foreign.device.deviceId, pairId = foreign.device.pairId)))
+        assertEquals(1, a.send(request.copy(payload = "", version = 2, updatedAt = 3, deletedAt = 3)))
+        assertTrue(b.read().single { it.id == ack.id }.deletedAt != null)
+        assertTrue(repo.revokeDevice(a.token))
+        assertTrue(b.read().all { it.payload.isEmpty() && it.deletedAt != null })
+    }
+
+    @Test
+    fun `two offline marks on one packing item and different bingo cells survive both pushes`() = withQuizPair {
+        val item = a.start().copy(kind = "packing", payload = """{"title":"Тетрадь","assignment":"BOTH","date":"2026-12-15"}""")
+        val board = b.start().copy(kind = "bingo", payload = """{"month":"2026-12","size":3,"tasks":["A","B","C","D","E","F","G","H","I"]}""")
+        assertEquals(1, a.send(item))
+        assertEquals(1, b.send(board))
+        val since = cursor()
+        listOf(a, b).forEachIndexed { index, user ->
+            assertEquals(1, user.send(user.start().copy(kind = "packed", parentId = item.id, payload = """{"packed":true}""")))
+            val cell = user.start().copy(kind = "bingoCell", parentId = board.id,
+                payload = """{"index":$index,"text":"Task $index","done":true}""")
+            assertEquals(0, user.send(cell.copy(payload = """{"index":9,"text":"outside","done":true}""")))
+            assertEquals(1, user.send(cell))
+            assertEquals(0, user.send(cell.copy(version = 2)))
+        }
+        assertEquals(a.read(since), b.read(since))
+        assertEquals(4, a.read(since).size)
+        assertEquals(1, b.send(item.copy(version = 2, payload = item.payload.replace("Тетрадь", "Книга"))))
+        assertEquals(0, a.send(item.copy(version = 2)))
+        assertTrue(a.read().single { it.id == item.id }.payload.contains("Книга"))
+    }
+
+    @Test
     fun `quiz reveals both sheets across the cursor only after two complete submissions`() = withQuizPair {
         val first = a.start()
         val second = b.start()
@@ -279,7 +342,7 @@ class PartnerPreferencesContractTest {
                     sql.execute(schema)
                     sql.execute("""
                         ALTER TABLE $sandbox.partner_preferences DROP COLUMN shoe_size, DROP COLUMN disliked_treats,
-                            DROP COLUMN disliked_flowers, DROP COLUMN disliked_fragrances
+                            DROP COLUMN disliked_flowers, DROP COLUMN disliked_fragrances, DROP COLUMN extra
                     """.trimIndent())
                     sql.executeUpdate("""
                         INSERT INTO pairs (id, name_a, name_b, since_millis, invite_code, updated_at, sync_cursor, revision)
@@ -303,6 +366,7 @@ class PartnerPreferencesContractTest {
                             assertEquals(id, rows.getObject("id", UUID::class.java))
                             assertEquals(legacySizes, rows.getString("sizes"))
                             assertEquals(expectedShoes, rows.getString("shoe_size"))
+                            assertEquals("{}", rows.getString("extra"))
                             assertEquals("чай", rows.getString("treats"))
                             assertEquals("ирисы", rows.getString("flowers"))
                             assertEquals("цитрус", rows.getString("fragrances"))
@@ -662,7 +726,7 @@ class PartnerPreferencesContractTest {
         id = UUID.randomUUID().toString(), pairId = participant.device.pairId,
         ownerDeviceId = participant.device.deviceId, updatedAt = 1_000L,
         sizes = "", shoeSize = "", treats = "", flowers = "", fragrances = "", avoid = "", note = "",
-        dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = ""
+        dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "", extra = emptyMap()
     )
 
     private fun PartnerPreferencesDto.withAllFields() = copy(

@@ -248,6 +248,10 @@ fun DashboardScreen(
             )
         }
 
+        if (modules.any { it is app.vdvoem.feature.support.SupportModule }) {
+            item(key = "need_now") { app.vdvoem.feature.support.NeedHomeAction() }
+        }
+
         modules.find { it is app.vdvoem.feature.mood.MoodModule }?.let { mood ->
             item(key = "mood_today") {
                 app.vdvoem.feature.mood.MoodHomeCard(onOpen = { onOpenModule(mood) })

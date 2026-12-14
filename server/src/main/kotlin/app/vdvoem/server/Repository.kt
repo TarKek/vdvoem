@@ -1,5 +1,8 @@
 package app.vdvoem.server
 
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
 import java.sql.Connection
 import javax.sql.DataSource
 
@@ -118,13 +121,13 @@ class Repository(private val dataSource: DataSource) {
             if (leavingOwner != null) tx.prepareStatement(
                 """
                 UPDATE partner_preferences SET sizes = '', shoe_size = '', treats = '', flowers = '', fragrances = '',
-                    disliked_treats = '', disliked_flowers = '', disliked_fragrances = '',
+                    disliked_treats = '', disliked_flowers = '', disliked_fragrances = '', extra = '{}',
                     avoid = '', note = '', updated_at = GREATEST(updated_at + 1, ?),
                     deleted_at = GREATEST(updated_at + 1, ?), version = version + 1
                 WHERE pair_id = ? AND owner_device_id = ?
                   AND (deleted_at IS NULL OR sizes <> '' OR shoe_size <> '' OR treats <> '' OR flowers <> ''
                     OR fragrances <> '' OR disliked_treats <> '' OR disliked_flowers <> ''
-                    OR disliked_fragrances <> '' OR avoid <> '' OR note <> '')
+                    OR disliked_fragrances <> '' OR avoid <> '' OR note <> '' OR extra <> '{}')
                 """.trimIndent()
             ).use { statement ->
                 val now = System.currentTimeMillis()
@@ -510,7 +513,7 @@ class Repository(private val dataSource: DataSource) {
             """
             SELECT p.id, p.pair_id, p.owner_device_id, p.sizes, p.treats, p.flowers,
                    p.fragrances, p.avoid, p.note, p.updated_at, p.deleted_at, p.version, p.shoe_size,
-                   p.disliked_treats, p.disliked_flowers, p.disliked_fragrances
+                   p.disliked_treats, p.disliked_flowers, p.disliked_fragrances, p.extra
             FROM partner_preferences p
             WHERE p.pair_id = ? AND p.revision > ?
               AND EXISTS (SELECT 1 FROM pairs current_pair
@@ -548,7 +551,8 @@ class Repository(private val dataSource: DataSource) {
                             shoeSize = rows.getString(13),
                             dislikedTreats = rows.getString(14),
                             dislikedFlowers = rows.getString(15),
-                            dislikedFragrances = rows.getString(16)
+                            dislikedFragrances = rows.getString(16),
+                            extra = Json.decodeFromString<Map<String, String>>(rows.getString(17))
                         )
                     )
                 }
@@ -958,7 +962,7 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
         // Удаление стирает и те поля, о которых клиент ещё не знает.
         val card = if (incoming.deletedAt == null) incoming else incoming.copy(
             sizes = "", shoeSize = "", treats = "", flowers = "", fragrances = "",
-            dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "", avoid = "", note = ""
+            dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "", avoid = "", note = "", extra = emptyMap()
         )
         val id = java.util.UUID.fromString(card.id)
         val pair = java.util.UUID.fromString(card.pairId)
@@ -971,7 +975,8 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
             UPDATE partner_preferences SET sizes = ?, treats = ?, flowers = ?, fragrances = ?, avoid = ?, note = ?,
                 updated_at = ?, deleted_at = ?, version = GREATEST(version + 1, ?),
                 shoe_size = COALESCE(?, shoe_size), disliked_treats = COALESCE(?, disliked_treats),
-                disliked_flowers = COALESCE(?, disliked_flowers), disliked_fragrances = COALESCE(?, disliked_fragrances)
+                disliked_flowers = COALESCE(?, disliked_flowers), disliked_fragrances = COALESCE(?, disliked_fragrances),
+                extra = COALESCE(?, extra)
             WHERE pair_id = ? AND owner_device_id = ?
               AND (version < ? OR (version = ? AND updated_at < ?))
               AND NOT EXISTS (SELECT 1 FROM partner_preferences claimed_id
@@ -993,14 +998,15 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
             statement.setString(11, card.dislikedTreats)
             statement.setString(12, card.dislikedFlowers)
             statement.setString(13, card.dislikedFragrances)
-            statement.setObject(14, pair)
-            statement.setObject(15, owner)
-            statement.setLong(16, card.version)
+            statement.setString(14, card.extra?.let { Json.encodeToString(it) })
+            statement.setObject(15, pair)
+            statement.setObject(16, owner)
             statement.setLong(17, card.version)
-            statement.setLong(18, card.updatedAt)
-            statement.setObject(19, id)
-            statement.setObject(20, pair)
-            statement.setObject(21, owner)
+            statement.setLong(18, card.version)
+            statement.setLong(19, card.updatedAt)
+            statement.setObject(20, id)
+            statement.setObject(21, pair)
+            statement.setObject(22, owner)
             statement.executeUpdate()
         }
         if (updated > 0) return updated
@@ -1008,8 +1014,8 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
             """
             INSERT INTO partner_preferences (id, pair_id, owner_device_id, sizes, treats,
                 flowers, fragrances, avoid, note, updated_at, deleted_at, version, shoe_size,
-                disliked_treats, disliked_flowers, disliked_fragrances)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                disliked_treats, disliked_flowers, disliked_fragrances, extra)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             WHERE NOT EXISTS (SELECT 1 FROM partner_preferences WHERE pair_id = ? AND owner_device_id = ?)
             ON CONFLICT DO NOTHING
             """.trimIndent()
@@ -1031,8 +1037,9 @@ quizScores = quizScores, lessons = lessons, tasks = tasks, cycleDays = cycleDays
             statement.setString(14, card.dislikedTreats.orEmpty())
             statement.setString(15, card.dislikedFlowers.orEmpty())
             statement.setString(16, card.dislikedFragrances.orEmpty())
-            statement.setObject(17, pair)
-            statement.setObject(18, owner)
+            statement.setString(17, Json.encodeToString(card.extra.orEmpty()))
+            statement.setObject(18, pair)
+            statement.setObject(19, owner)
             statement.executeUpdate()
         }
     }

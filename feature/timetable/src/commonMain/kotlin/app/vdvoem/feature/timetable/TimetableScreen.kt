@@ -86,7 +86,8 @@ fun TimetableScreen(
     onDelete: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onRefreshToday: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    packing: (@Composable () -> Unit)? = null
 ) {
     // Общее Compose API не имеет Android lifecycle-событий; таймер ViewModel обновляет дату.
     val today = state.today
@@ -109,6 +110,7 @@ fun TimetableScreen(
                     onSelect = onSelectDate
                 )
             }
+            if (packing != null) item(key = "packing") { packing() }
             item(key = "day-title") {
                 Text(
                     text = dayTitle(state.selectedDate),

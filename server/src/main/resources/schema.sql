@@ -210,6 +210,7 @@ ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS disliked_flowers
     TEXT NOT NULL DEFAULT '' CHECK (char_length(disliked_flowers) <= 4000);
 ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS disliked_fragrances
     TEXT NOT NULL DEFAULT '' CHECK (char_length(disliked_fragrances) <= 4000);
+ALTER TABLE partner_preferences ADD COLUMN IF NOT EXISTS extra TEXT NOT NULL DEFAULT '{}';
 CREATE INDEX IF NOT EXISTS idx_partner_preferences_pair_revision ON partner_preferences (pair_id, revision);
 
 -- Постоянная резервация identity: удаление devices при leave не освобождает владельца.

@@ -1,0 +1,104 @@
+<resources>
+    <string name="bingo_module_title">Общее бинго</string>
+    <string name="bingo_short_title">Бинго</string>
+    <string name="bingo_module_description">Выбирайте идеи на месяц и собирайте линии вместе.</string>
+    <string name="bingo_load_error">Не удалось открыть бинго</string>
+    <string name="bingo_retry_hint">Попробуйте ещё раз загрузить поля с устройства.</string>
+    <string name="bingo_retry">Повторить</string>
+    <string name="bingo_pair">Для бинго нужна пара</string>
+    <string name="bingo_pair_hint">Подключите партнёра в настройках, чтобы создать общее поле.</string>
+    <string name="bingo_history">История</string>
+    <string name="bingo_summary">%1$s · %2$d из %3$d</string>
+    <string name="bingo_close">Закрыть</string>
+    <string name="bingo_offline">Можно играть без сети. Изменения появятся у партнёра после синхронизации.</string>
+    <string name="bingo_month">%1$s %2$s</string>
+    <string name="bingo_empty">Чем займёмся вдвоём?</string>
+    <string name="bingo_rules">Выберите размер поля. Собирайте строки, столбцы и диагонали в своём темпе. Прошлые месяцы останутся в истории.</string>
+    <string name="bingo_size">%1$d × %2$d</string>
+    <string name="bingo_pack">Подборка</string>
+    <string name="bingo_example">Например, «%1$s» и «%2$s».</string>
+    <string name="bingo_custom">Свои задания</string>
+    <string name="bingo_hint">По одному на строку. Добавлено %1$d из %2$d. Остальные выберем из подборки.</string>
+    <string name="bingo_too_many">Заданий больше, чем клеток на поле.</string>
+    <string name="bingo_long">До 200 символов на задание</string>
+    <string name="bingo_duplicate">Такое задание уже есть. Придумайте другое.</string>
+    <string name="bingo_create">Создать поле · %1$s</string>
+    <string name="bingo_full">Бинго! Вы вместе заполнили всё поле!</string>
+    <string name="bingo_progress">Выполнено %1$d из %2$d · Линий %3$d</string>
+    <string name="bingo_grid">Показать поле</string>
+    <string name="bingo_list">Показать списком</string>
+    <string name="bingo_open">Нажмите на задание, чтобы прочитать его целиком, отметить или изменить.</string>
+    <string name="bingo_line">Выполнено, входит в собранную линию</string>
+    <string name="bingo_done">Выполнено</string>
+    <string name="bingo_pending">Ещё не выполнено</string>
+    <string name="bingo_task">Задание %1$d</string>
+    <string name="bingo_edit">Изменить текст</string>
+    <string name="bingo_reset">После сохранения нового задания отметка снимется.</string>
+    <string name="bingo_replace">Предложить другую идею</string>
+    <string name="bingo_save">Сохранить</string>
+    <string name="bingo_undo">Снять отметку</string>
+    <string name="bingo_mark">Выполнили</string>
+    <string name="bingo_write_error">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <string-array name="bingo_months">
+        <item>Январь</item><item>Февраль</item><item>Март</item><item>Апрель</item>
+        <item>Май</item><item>Июнь</item><item>Июль</item><item>Август</item>
+        <item>Сентябрь</item><item>Октябрь</item><item>Ноябрь</item><item>Декабрь</item>
+    </string-array>
+    <string-array name="bingo_packs">
+        <item>Микс</item><item>Дома</item><item>На прогулке</item>
+    </string-array>
+    <string-array name="bingo_home">
+        <item>Испечь печенье</item>
+        <item>Собрать плейлист для двоих</item>
+        <item>Нарисовать друг друга</item>
+        <item>Встретить рассвет у окна</item>
+        <item>Устроить чайную дегустацию</item>
+        <item>Станцевать на кухне</item>
+        <item>Написать записки с благодарностью</item>
+        <item>Сложить самолётики</item>
+        <item>Пересмотреть любимый фильм</item>
+        <item>Построить шалаш из одеял</item>
+        <item>Сделать пиццу</item>
+        <item>Прочитать рассказ вслух</item>
+        <item>Угадать песню по трём нотам</item>
+        <item>Сыграть в настолку</item>
+        <item>Обменяться детскими фото</item>
+        <item>Сочинить сказку по очереди</item>
+        <item>Придумать свой лимонад</item>
+        <item>Позавтракать без телефонов</item>
+        <item>Посадить зелень</item>
+        <item>Устроить домашний пикник</item>
+        <item>Собрать пазл</item>
+        <item>Выучить приветствие на новом языке</item>
+        <item>Записать послание себе через год</item>
+        <item>Украсить стол к ужину</item>
+        <item>Спеть дуэтом</item>
+    </string-array>
+    <string-array name="bingo_outside">
+        <item>Поймать закат</item>
+        <item>Пройти по незнакомой улице</item>
+        <item>Найти самый яркий дом</item>
+        <item>Сделать фото своих теней</item>
+        <item>Дойти до воды</item>
+        <item>Зайти в библиотеку</item>
+        <item>Выбрать открытку</item>
+        <item>Найти созвездие</item>
+        <item>Взять чай в термосе</item>
+        <item>Посчитать мосты по пути</item>
+        <item>Зайти в новую пекарню</item>
+        <item>Послушать уличного музыканта</item>
+        <item>Найти рисунок на стене</item>
+        <item>Прокатиться на новом маршруте</item>
+        <item>Узнать название дерева</item>
+        <item>Посмотреть на облака</item>
+        <item>Найти старинные часы</item>
+        <item>Снять короткое видео</item>
+        <item>Сосчитать пять видов птиц</item>
+        <item>Сходить на выставку</item>
+        <item>Выбрать любимую скамейку</item>
+        <item>Прогуляться под одним зонтом</item>
+        <item>Сходить на рынок</item>
+        <item>Показать друг другу любимое место</item>
+        <item>Устроить фотопрогулку</item>
+    </string-array>
+</resources>

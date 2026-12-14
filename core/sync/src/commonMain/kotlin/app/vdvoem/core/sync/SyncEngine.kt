@@ -69,7 +69,8 @@ class SyncEngine(
     private val pokeReceiver: suspend (List<Poke>) -> Unit = {},
     private val preferencesRepository: PartnerPreferencesRepository? = null,
     private val entries: app.vdvoem.core.domain.repository.PairEntryExchange? = null,
-    private val quizReceiver: IncomingQuizHandler = IncomingQuizHandler { }
+    private val quizReceiver: IncomingQuizHandler = IncomingQuizHandler { },
+    private val needReceiver: IncomingNeedHandler? = null
 ) {
 
     private val mutex = Mutex()
@@ -399,6 +400,16 @@ class SyncEngine(
     /** Только первый приём старта после записи в Room вызывает уведомление. */
     private suspend fun applyEntries(remote: List<PublishedEntry>, settings: SyncSettings): Int {
         val merged = entries?.merge(remote, settings.preferenceAccess()) ?: return 0
+        for (need in merged.changedNeeds) {
+            ensureCurrentPair(settings)
+            try {
+                needReceiver?.onChanged(need)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Запрет уведомлений не должен отменять запись запроса.
+            }
+        }
         for (start in merged.newQuizStarts) {
             try {
                 quizReceiver.onStarted(start)

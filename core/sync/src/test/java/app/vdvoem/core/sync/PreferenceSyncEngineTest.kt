@@ -302,7 +302,7 @@ class PreferenceSyncEngineTest {
                 sizes = "  M / 38  ", shoeSize = "  39 EU  ", treats = "Шоколад\nБез орехов", flowers = "Пионы 🌸",
                 fragrances = "Цитрус", avoid = "Лилии", note = "Оставить пробелы\n",
                 dislikedTreats = "  Кофе\nИзюм  ", dislikedFlowers = "Розы 🌹", dislikedFragrances = "Ваниль",
-                updatedAt = 100, version = 1
+                updatedAt = 100, version = 1, extra = emptyMap()
             )), outgoing.partnerPreferences)
             assertEquals(mapOf("$PREFERENCE_PAIR/preferences/$PREFERENCE_CARD" to 100L),
                 fixture.settings.acknowledgements(PREFERENCE_PAIR))
@@ -326,7 +326,7 @@ class PreferenceSyncEngineTest {
             assertEquals(PartnerPreferencesDto(
                 id = PREFERENCE_CARD, pairId = PREFERENCE_PAIR, ownerDeviceId = PREFERENCE_OWNER,
                 shoeSize = "", dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "",
-                updatedAt = 150, deletedAt = 149, version = 3
+                updatedAt = 150, deletedAt = 149, version = 3, extra = emptyMap()
             ), fixture.pushes.single().changes.partnerPreferences.single())
             assertEquals(0, fixture.pending.count())
         }
@@ -358,7 +358,7 @@ class PreferenceSyncEngineTest {
             assertEquals(PartnerPreferencesDto(
                 id = PREFERENCE_CARD, pairId = PREFERENCE_PAIR, ownerDeviceId = PREFERENCE_OWNER,
                 shoeSize = "", dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "",
-                updatedAt = 200, version = 2
+                updatedAt = 200, version = 2, extra = emptyMap()
             ), fixture.pushes[1].changes.partnerPreferences.single())
             assertEquals(200L, fixture.settings.acknowledgements(PREFERENCE_PAIR)["$PREFERENCE_PAIR/preferences/$PREFERENCE_CARD"])
             assertEquals(0, fixture.pending.count())
@@ -418,7 +418,8 @@ class PreferenceSyncEngineTest {
                 id = PARTNER_CARD, pairId = PREFERENCE_PAIR, ownerDeviceId = PREFERENCE_PARTNER,
                 sizes = "L", treats = "Чай", flowers = "Пионы", fragrances = "Кедр", avoid = "Орехи",
                 dislikedTreats = "Лимон", dislikedFlowers = "Гвоздики", dislikedFragrances = "Мята",
-                note = "  Не обрезать\n", shoeSize = "41 EU", updatedAt = 300, version = 4
+                note = "  Не обрезать\n", shoeSize = "41 EU", updatedAt = 300, version = 4,
+                extra = mapOf("brands" to "Brand", "ringSize" to "18")
             )), serverTime = 21))
 
             assertIs<SyncResult.Success>(fixture.engine.syncOnce())
@@ -427,7 +428,8 @@ class PreferenceSyncEngineTest {
                 id = PARTNER_CARD, pairId = PREFERENCE_PAIR, ownerDeviceId = PREFERENCE_PARTNER,
                 fields = PreferenceFields(
                     "L", "Чай", "Пионы", "Кедр", "Орехи", "  Не обрезать\n", shoeSize = "41 EU",
-                    dislikedTreats = "Лимон", dislikedFlowers = "Гвоздики", dislikedFragrances = "Мята"
+                    dislikedTreats = "Лимон", dislikedFlowers = "Гвоздики", dislikedFragrances = "Мята",
+                    extra = mapOf("brands" to "Brand", "ringSize" to "18")
                 ),
                 updatedAt = 300, version = 4
             )
@@ -440,7 +442,7 @@ class PreferenceSyncEngineTest {
             fixture.pullReply = fixture.reply(ChangesDto(partnerPreferences = listOf(PartnerPreferencesDto(
                 id = PARTNER_CARD, pairId = PREFERENCE_PAIR, ownerDeviceId = PREFERENCE_PARTNER,
                 shoeSize = "", dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "",
-                updatedAt = 301, version = 5
+                updatedAt = 301, version = 5, extra = emptyMap()
             )), serverTime = 22))
 
             assertIs<SyncResult.Success>(fixture.engine.syncOnce())
@@ -468,7 +470,7 @@ class PreferenceSyncEngineTest {
                 partnerPreferences = request.changes.partnerPreferences + PartnerPreferencesDto(
                     id = PARTNER_CARD, pairId = PREFERENCE_PAIR, ownerDeviceId = PREFERENCE_PARTNER,
                     shoeSize = "", dislikedTreats = "", dislikedFlowers = "", dislikedFragrances = "",
-                    updatedAt = 400, version = 6
+                    updatedAt = 400, version = 6, extra = emptyMap()
                 ), serverTime = 23
             )) }
 

@@ -31,7 +31,8 @@ data class PartnerPreferencesEntity(
     @ColumnInfo(defaultValue = "''") val shoeSize: String = "",
     @ColumnInfo(defaultValue = "''") val dislikedTreats: String = "",
     @ColumnInfo(defaultValue = "''") val dislikedFlowers: String = "",
-    @ColumnInfo(defaultValue = "''") val dislikedFragrances: String = ""
+    @ColumnInfo(defaultValue = "''") val dislikedFragrances: String = "",
+    @ColumnInfo(defaultValue = "'{}'") val extra: String = "{}"
 )
 
 /** Доступ и LWW проверяет репозиторий внутри одной writer-транзакции. */

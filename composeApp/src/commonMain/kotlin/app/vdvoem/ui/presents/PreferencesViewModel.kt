@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.vdvoem.core.domain.model.PartnerPreferences
 import app.vdvoem.core.domain.model.MAX_PREFERENCE_FIELD_LENGTH
+import app.vdvoem.core.domain.model.PREFERENCE_EXTRA_KEYS
 import app.vdvoem.core.domain.model.PreferenceFields
 import app.vdvoem.core.domain.repository.PartnerPreferencesRepository
 import app.vdvoem.core.domain.repository.PreferenceAccess
@@ -222,8 +223,14 @@ class PreferencesViewModel(
             persistDraft()
         }
         _state.value = current.copy(
-            own = cards.own?.takeIf { it.deletedAt == null },
-            partner = cards.partner?.takeIf { it.deletedAt == null },
+            own = cards.own?.takeIf {
+                it.deletedAt == null && access.ownerDeviceId.isNotBlank() && it.ownerDeviceId == access.ownerDeviceId
+            },
+            partner = cards.partner?.takeIf {
+                access.connected && access.pairId.isNotBlank() && it.pairId == access.pairId &&
+                    access.ownerDeviceId.isNotBlank() && it.ownerDeviceId.isNotBlank() &&
+                    it.ownerDeviceId != access.ownerDeviceId && it.deletedAt == null
+            },
             access = access,
             draft = retainedDraft,
             isEditing = editorOpen,
@@ -252,7 +259,12 @@ class PreferencesViewModel(
                 fragrances = savedStateHandle[KEY_FRAGRANCES] ?: "",
                 dislikedFragrances = savedStateHandle[KEY_DISLIKED_FRAGRANCES] ?: "",
                 avoid = savedStateHandle[KEY_AVOID] ?: "",
-                note = savedStateHandle[KEY_NOTE] ?: ""
+                note = savedStateHandle[KEY_NOTE] ?: "",
+                extra = buildMap {
+                    EXTRA_DRAFT_KEYS.forEach { (key, handleKey) ->
+                        savedStateHandle.get<String>(handleKey)?.let { put(key, it) }
+                    }
+                }
             )
         )
     }
@@ -276,6 +288,10 @@ class PreferencesViewModel(
         savedStateHandle[KEY_DISLIKED_FRAGRANCES] = draft.fields.dislikedFragrances
         savedStateHandle[KEY_AVOID] = draft.fields.avoid
         savedStateHandle[KEY_NOTE] = draft.fields.note
+        EXTRA_DRAFT_KEYS.forEach { (key, handleKey) ->
+            val value = draft.fields.extra[key]
+            if (value == null) savedStateHandle.remove<String>(handleKey) else savedStateHandle[handleKey] = value
+        }
     }
 
     private companion object {
@@ -293,10 +309,11 @@ class PreferencesViewModel(
         const val KEY_DISLIKED_FRAGRANCES = "preferences.draft.dislikedFragrances"
         const val KEY_AVOID = "preferences.draft.avoid"
         const val KEY_NOTE = "preferences.draft.note"
+        val EXTRA_DRAFT_KEYS = PREFERENCE_EXTRA_KEYS.associateWith { "preferences.draft.extra.$it" }
         val DRAFT_KEYS = listOf(
             KEY_OWNER, KEY_PAIR, KEY_EDITING, KEY_CLOTHING_SIZE, KEY_SHOE_SIZE,
             KEY_TREATS, KEY_DISLIKED_TREATS, KEY_FLOWERS, KEY_DISLIKED_FLOWERS,
             KEY_FRAGRANCES, KEY_DISLIKED_FRAGRANCES, KEY_AVOID, KEY_NOTE
-        )
+        ) + EXTRA_DRAFT_KEYS.values
     }
 }

@@ -34,18 +34,19 @@ internal fun PartnerPreferences.toPreferenceDto() = PartnerPreferencesDto(
     treats = fields.treats, flowers = fields.flowers, fragrances = fields.fragrances,
     dislikedTreats = fields.dislikedTreats, dislikedFlowers = fields.dislikedFlowers,
     dislikedFragrances = fields.dislikedFragrances,
+    extra = fields.extra,
     avoid = fields.avoid, note = fields.note,
     updatedAt = updatedAt, deletedAt = deletedAt, version = version
 )
 
 internal val PartnerPreferencesDto.hasAllPreferenceFields: Boolean
-    get() = shoeSize != null && dislikedTreats != null && dislikedFlowers != null && dislikedFragrances != null
+    get() = shoeSize != null && dislikedTreats != null && dislikedFlowers != null && dislikedFragrances != null && extra != null
 
 /** При rejoin допустим прежний UUID. Поля v15, владелец и метаданные версии должны совпадать. */
 internal fun PartnerPreferencesDto.sameLegacyRevisionAs(other: PartnerPreferencesDto): Boolean = copy(
     id = other.id, shoeSize = other.shoeSize,
     dislikedTreats = other.dislikedTreats, dislikedFlowers = other.dislikedFlowers,
-    dislikedFragrances = other.dislikedFragrances
+    dislikedFragrances = other.dislikedFragrances, extra = other.extra
 ) == other
 
 internal fun PartnerPreferencesDto.toPreferenceDomain(cached: PreferenceFields? = null) = PartnerPreferences(
@@ -55,6 +56,7 @@ internal fun PartnerPreferencesDto.toPreferenceDomain(cached: PreferenceFields? 
         dislikedTreats = dislikedTreats ?: cached?.dislikedTreats.orEmpty(),
         dislikedFlowers = dislikedFlowers ?: cached?.dislikedFlowers.orEmpty(),
         dislikedFragrances = dislikedFragrances ?: cached?.dislikedFragrances.orEmpty(),
+        extra = extra ?: cached?.extra.orEmpty(),
         treats = treats, flowers = flowers, fragrances = fragrances, avoid = avoid, note = note
     ),
     updatedAt = updatedAt, deletedAt = deletedAt, version = version

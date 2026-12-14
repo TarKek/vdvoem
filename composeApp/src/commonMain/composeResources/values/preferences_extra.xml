@@ -1,0 +1,27 @@
+<resources>
+    <string name="preferences_sizes_more">Кольца и другие размеры</string>
+    <string name="preferences_food_more">Еда и напитки</string>
+    <string name="preferences_favorites_more">Цвета, бренды и увлечения</string>
+    <string name="preferences_details_more">Ограничения и пояснения</string>
+    <string name="preferences_ring_size">Размеры колец</string>
+    <string name="preferences_other_sizes">Другие размеры</string>
+    <string name="preferences_size_notes">Пояснения к размерам</string>
+    <string name="preferences_sweets">Любимые сладости</string>
+    <string name="preferences_dishes">Любимые блюда</string>
+    <string name="preferences_drinks">Любимые напитки</string>
+    <string name="preferences_bouquet_colors">Цвета букетов</string>
+    <string name="preferences_perfumes">Любимые духи</string>
+    <string name="preferences_favorite_colors">Любимые цвета</string>
+    <string name="preferences_brands">Любимые бренды</string>
+    <string name="preferences_interests">Интересы и увлечения</string>
+    <string name="preferences_little_joys">Приятные мелочи</string>
+    <string name="preferences_restrictions">Ограничения</string>
+    <string name="preferences_details">Дополнительные пояснения</string>
+    <string name="preferences_food_hint">В поле «Не нравится» можно указать любые нежелательные продукты.</string>
+    <string name="preferences_share_note">Партнёр увидит и заметку. Оставьте сюрпризы и личные записи за пределами карточки.</string>
+    <string name="preferences_expand">Раскрыть раздел «%1$s»</string>
+    <string name="preferences_collapse">Свернуть раздел «%1$s»</string>
+    <string name="preferences_clear">Очистить все поля</string>
+    <string name="preferences_clear_title">Очистить черновик?</string>
+    <string name="preferences_clear_message">Все поля станут пустыми. Несохранённый текст будет потерян. Чтобы очистить карточку и у партнёра, сохраните изменения.</string>
+</resources>

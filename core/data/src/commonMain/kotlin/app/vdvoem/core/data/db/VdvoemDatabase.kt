@@ -28,7 +28,7 @@ import androidx.sqlite.execSQL
         PartnerPreferencesEntity::class,
         PairEntryEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 @ConstructedBy(VdvoemDatabaseConstructor::class)
@@ -407,6 +407,12 @@ abstract class VdvoemDatabase : RoomDatabase() {
                     """.trimIndent()
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_pair_entries_kind_pairId` ON `pair_entries` (`kind`, `pairId`)")
+            }
+        }
+
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SQLiteConnection) {
+                db.execSQL("ALTER TABLE `partner_preferences` ADD COLUMN `extra` TEXT NOT NULL DEFAULT '{}'")
             }
         }
     }

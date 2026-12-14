@@ -1,0 +1,12 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/media_widget_container" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:background="@drawable/media_widget_surface"
+    android:clipToOutline="true">
+    <ImageView android:id="@+id/media_widget_image" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="fitCenter"
+        android:contentDescription="@null" />
+    <TextView android:id="@+id/media_widget_empty" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:gravity="center" android:padding="12dp"
+        android:textAppearance="@android:style/TextAppearance.Material.Body1"
+        android:textColor="@color/media_widget_text" android:text="@string/app_name" />
+</FrameLayout>
