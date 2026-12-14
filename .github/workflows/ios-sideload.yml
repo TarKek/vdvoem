@@ -55,7 +55,13 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-${{ hashFiles('source/build.gradle.kts', 'source/core/**/build.gradle.kts', 'source/composeApp/build.gradle.kts') }}
           restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-2.2.21-xcode26.0.1-
       - name: Build and verify iPhoneOS Release
-        run: bash tools/scripts/ci/ios-arm64-build.sh Release "$GITHUB_WORKSPACE/source"
+        run: |
+          # Xcode launches Gradle in a separate build phase on this ephemeral runner.
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home/init.d"
+          printf '\norg.gradle.jvmargs=-Xmx8g -Dfile.encoding=UTF-8\n' >> "$gradle_home/gradle.properties"
+          echo 'println("Gradle max heap (MiB) = " + Runtime.runtime.maxMemory().intdiv(1048576))' > "$gradle_home/init.d/ipa-heap.gradle"
+          bash tools/scripts/ci/ios-arm64-build.sh Release "$GITHUB_WORKSPACE/source"
       - name: Package for SideStore and AltStore
         run: |
           app=source/build/ci/ios-arm64/DerivedData/Build/Products/Release-iphoneos/Vdvoem.app
