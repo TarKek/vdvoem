@@ -5,6 +5,10 @@ import androidx.lifecycle.viewModelScope
 import app.vdvoem.core.domain.device.DeviceIdentity
 import app.vdvoem.core.domain.model.Wish
 import app.vdvoem.core.domain.model.WishStatus
+import app.vdvoem.core.domain.model.WishExperience
+import app.vdvoem.core.domain.model.WishStep
+import app.vdvoem.feature.wishes.steps.withSteps
+import app.vdvoem.feature.wishes.steps.canCompleteWish
 import app.vdvoem.core.domain.platform.currentTimeMillis
 import app.vdvoem.core.domain.platform.randomUuid
 import app.vdvoem.core.domain.repository.PairRepository
@@ -26,7 +30,8 @@ enum class WishSort { NEWEST, PRICE_DESC, PRIORITY, ALPHABET }
 
 data class WishesUiState(
     val wishes: List<Wish> = emptyList(),
-    val loading: Boolean = true
+    val loading: Boolean = true,
+    val deviceId: String = ""
 )
 
 class WishesViewModel(
@@ -53,7 +58,8 @@ class WishesViewModel(
                 .filter { wish -> isVisible(wish, localDeviceId) }
                 .sortedByDescending { it.updatedAt },
             // Пока id установки не прочитан, сюрпризы лучше не показывать вовсе.
-            loading = localDeviceId.isBlank()
+            loading = localDeviceId.isBlank(),
+            deviceId = localDeviceId
         )
     }
         .stateIn(
@@ -93,7 +99,9 @@ class WishesViewModel(
         price: Long?,
         priority: Int,
         url: String,
-        surprise: Boolean
+        surprise: Boolean,
+        experience: WishExperience? = null,
+        steps: List<WishStep> = emptyList()
     ) {
         val clean = title.trim()
         if (clean.isEmpty()) return
@@ -111,8 +119,9 @@ class WishesViewModel(
                     priority = priority.coerceIn(Wish.PRIORITY_NORMAL, Wish.PRIORITY_HIGH),
                     url = url.trim(),
                     surprise = surprise,
-                    ownerDeviceId = deviceIdentity.deviceId()
-                )
+                    ownerDeviceId = deviceIdentity.deviceId(),
+                    experience = experience
+                ).withSteps(steps)
             )
         }
     }
@@ -124,7 +133,9 @@ class WishesViewModel(
         price: Long?,
         priority: Int,
         url: String,
-        surprise: Boolean
+        surprise: Boolean,
+        experience: WishExperience?,
+        steps: List<WishStep>
     ) {
         val clean = title.trim()
         if (clean.isEmpty()) return
@@ -138,14 +149,17 @@ class WishesViewModel(
                     priority = priority.coerceIn(Wish.PRIORITY_NORMAL, Wish.PRIORITY_HIGH),
                     url = url.trim(),
                     surprise = surprise,
-                    updatedAt = currentTimeMillis()
-                )
+                    ownerDeviceId = if (surprise) deviceIdentity.deviceId() else wish.ownerDeviceId,
+                    experience = experience,
+                    updatedAt = maxOf(currentTimeMillis(), wish.updatedAt + 1)
+                ).withSteps(steps)
             )
         }
     }
 
     fun setStatus(id: String, status: WishStatus) {
         val wish = state.value.wishes.firstOrNull { it.id == id } ?: return
+        if (status == WishStatus.DONE && !wish.steps.canCompleteWish()) return
         viewModelScope.launch {
             wishRepository.upsert(wish.copy(status = status, updatedAt = currentTimeMillis()))
         }

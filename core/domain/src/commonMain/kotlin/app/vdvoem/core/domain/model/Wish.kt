@@ -23,7 +23,9 @@ data class Wish(
     val url: String = "",
     val surprise: Boolean = false,
     val ownerDeviceId: String = "",
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val experience: WishExperience? = null,
+    val steps: List<WishStep> = emptyList()
 ) {
     /** Приоритет в допустимых границах: старые копии могли прислать что угодно. */
     val safePriority: Int

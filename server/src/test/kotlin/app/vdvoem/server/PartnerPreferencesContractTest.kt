@@ -26,6 +26,242 @@ class PartnerPreferencesContractTest {
     private data class Participant(val token: String, val key: String, val device: SyncDevice)
 
     @Test
+    fun `round reveals both answers only after second submission across cursor and rejects retries`() = withDatabase { db ->
+        val repo = Repository(db)
+        val pair = repo.createPair(CreatePairRequest("A", "B", 0))
+        val a = participant(repo, pair.second).device
+        val b = participant(repo, repo.join(pair.third)!!.second).device
+        fun SyncDevice.send(vararg entries: PublishedEntry) = repo.push(pairId, deviceId,
+            ChangesDto(pairEntries = entries.toList()), preferencesTokenHash)
+        fun SyncDevice.read(since: Long = 0) = repo.pull(pairId, since, deviceId, preferencesTokenHash).pairEntries
+        val round = PublishedEntry(Db.newId(), "round", """{"question":12}""", a.deviceId, a.pairId, 1, 1)
+        val answer = round.copy(id = Db.newId(), kind = "answer", parentId = round.id, payload = """{"answer":1,"guess":2}""")
+        assertEquals(2, a.send(answer, round))
+        assertEquals(listOf(round), b.read())
+        assertEquals(0, a.send(answer.copy(id = Db.newId())))
+        val cursor = repo.currentCursor(a.pairId)
+        val reply = answer.copy(id = Db.newId(), ownerDeviceId = b.deviceId, payload = """{"answer":2,"guess":0}""")
+        assertEquals(0, b.send(reply.copy(payload = """{"answer":2}""")))
+        assertTrue(b.read(cursor).isEmpty())
+        assertEquals(1, b.send(reply))
+        assertEquals(setOf(answer, reply), b.read(cursor).toSet())
+        assertEquals(setOf(answer, reply), a.read(cursor).toSet())
+        assertEquals(0, b.send(reply.copy(version = 2, payload = answer.payload)))
+        assertTrue(repo.pull(a.pairId, 0, a.deviceId).pairEntries.isEmpty())
+    }
+
+    private inner class QuizPair(db: HikariDataSource) {
+        val repo = Repository(db)
+        private val pair = repo.createPair(CreatePairRequest("A", "B", 0))
+        val a = participant(repo, pair.second)
+        val b = participant(repo, repo.join(pair.third)!!.second)
+
+        fun Participant.start(quizId: String = "compatibility", attempt: Int = 1) = PublishedEntry(
+            Db.newId(), "quizStart", """{"quizId":"$quizId","attempt":$attempt}""", device.deviceId, device.pairId, 1, 1
+        )
+
+        fun PublishedEntry.sheet(answers: String = "0,1,2,3,0,1,2") = copy(
+            id = Db.newId(), kind = "quizSheet", parentId = id, payload = """{"answers":[$answers]}"""
+        )
+
+        fun Participant.send(entry: PublishedEntry) = repo.push(device.pairId, device.deviceId,
+            ChangesDto(pairEntries = listOf(entry)), device.preferencesTokenHash)
+
+        fun Participant.read(since: Long = 0) = repo.pull(device.pairId, since, device.deviceId,
+            device.preferencesTokenHash).pairEntries
+
+        fun Participant.sheets(since: Long = 0) = read(since).filter { it.kind == "quizSheet" }.toSet()
+        fun cursor() = repo.currentCursor(a.device.pairId)
+    }
+
+    private fun withQuizPair(block: QuizPair.() -> Unit) = withDatabase { db -> QuizPair(db).block() }
+
+    @Test
+    fun `quiz reveals both sheets across the cursor only after two complete submissions`() = withQuizPair {
+        val first = a.start()
+        val second = b.start()
+        assertEquals(1, a.send(first))
+        assertEquals(1, b.send(second))
+        val beforeSheet = cursor()
+        val sheet = first.sheet()
+        val reply = second.sheet("3,2,3,3,3,2,3")
+        assertEquals(1, a.send(sheet))
+        assertEquals(setOf(sheet), a.sheets())
+        assertEquals(setOf(sheet), a.sheets(beforeSheet))
+        assertTrue(b.sheets().isEmpty())
+        assertTrue(b.sheets(beforeSheet).isEmpty())
+        val beforeReveal = cursor()
+        assertEquals(0, b.send(second.sheet("0,1,2,3,0,1")))
+        assertTrue(b.sheets().isEmpty())
+        assertEquals(1, b.send(reply))
+        for (participant in listOf(a, b)) {
+            assertEquals(setOf(sheet, reply), participant.sheets())
+            assertEquals(setOf(sheet, reply), participant.sheets(beforeReveal))
+        }
+        assertEquals(0, a.send(first.sheet()))
+        assertEquals(0, b.send(reply.copy(version = 2, updatedAt = 2, payload = sheet.payload)))
+        assertEquals(setOf(sheet, reply), a.sheets())
+    }
+
+    @Test
+    fun `quiz starts normalize keys and require sequential attempts without duplicates or edits`() = withQuizPair {
+        val start = a.start()
+        for (payload in listOf(
+            """{"quizId":"compatibility","attempt":1,"extra":0}""",
+            a.start("unknown").payload, a.start(attempt = 0).payload, a.start(attempt = 2).payload
+        )) {
+            assertEquals(0, a.send(start.copy(payload = payload)), payload)
+        }
+        assertEquals(1, a.send(start.copy(payload = """{"attempt":1, "quizId":"compatibility"}""")))
+        assertEquals(0, a.send(a.start().copy(payload = """{"quizId":"compatibility", "attempt":1}""")))
+        assertEquals(0, a.send(a.start()))
+        assertEquals(0, a.send(start.copy(version = 2, updatedAt = 2, payload = a.start("love_language").payload)))
+        assertEquals(0, b.send(b.start().copy(id = start.id)))
+        assertEquals(1, b.send(b.start()))
+        assertEquals(start, a.read().single { it.id == start.id })
+    }
+
+    @Test
+    fun `quiz sheets require their own start and exactly seven choices within question bounds`() = withQuizPair {
+        val first = a.start()
+        val second = b.start()
+        assertEquals(1, a.send(first))
+        assertEquals(1, b.send(second))
+        assertEquals(0, a.send(first.sheet().copy(parentId = second.id)))
+        assertEquals(0, a.send(first.sheet().copy(parentId = Db.newId())))
+        assertEquals(0, a.send(first.sheet().copy(id = first.id)))
+        for (answers in listOf("", "0,1,2,3,0,1", "0,1,2,3,0,1,2,3", "-1,1,2,3,0,1,2")) {
+            assertEquals(0, a.send(first.sheet(answers)), answers)
+        }
+        val counts = listOf(4, 3, 4, 4, 4, 3, 4)
+        for (index in counts.indices) {
+            val answers = counts.mapIndexed { i, count -> if (i == index) count else 0 }.joinToString(",")
+            assertEquals(0, a.send(first.sheet(answers)), answers)
+        }
+        assertTrue(a.sheets().isEmpty())
+        assertEquals(1, a.send(first.sheet("3,2,3,3,3,2,3")))
+        assertEquals(0, a.send(first.sheet()))
+        assertTrue(b.sheets().isEmpty())
+    }
+
+    @Test
+    fun `different quizzes and later attempts reveal independently`() = withQuizPair {
+        val first = a.start()
+        val second = b.start()
+        val sheet = first.sheet()
+        val reply = second.sheet()
+        assertEquals(1, a.send(first))
+        assertEquals(1, b.send(second))
+        assertEquals(1, a.send(sheet))
+        val otherSheets = mutableSetOf<PublishedEntry>()
+        for (quizId in listOf("love_language", "who_is_who", "home_money", "future_plans")) {
+            val other = b.start(quizId)
+            val otherSheet = other.sheet("3,3,3,3,3,3,3")
+            assertEquals(1, b.send(other))
+            assertEquals(0, b.send(other.sheet("3,3,3,3,3,3,4")))
+            assertEquals(1, b.send(otherSheet))
+            otherSheets.add(otherSheet)
+            assertEquals(setOf(sheet), a.sheets())
+            assertEquals(otherSheets.toSet(), b.sheets())
+        }
+        assertEquals(1, b.send(reply))
+        assertEquals(setOf(sheet, reply), a.sheets())
+        assertEquals(0, a.send(a.start(attempt = 3)))
+        val nextA = a.start(attempt = 2)
+        val nextB = b.start(attempt = 2)
+        assertEquals(1, a.send(nextA))
+        assertEquals(1, b.send(nextB))
+        val nextSheet = nextA.sheet()
+        val nextReply = nextB.sheet()
+        assertEquals(1, b.send(nextReply))
+        assertEquals(setOf(sheet, reply), a.sheets())
+        val beforeReveal = cursor()
+        assertEquals(1, a.send(nextSheet))
+        assertEquals(setOf(nextSheet, nextReply), a.sheets(beforeReveal))
+        assertEquals(setOf(nextSheet, nextReply), b.sheets(beforeReveal))
+        assertEquals(setOf(sheet, reply, nextSheet, nextReply), a.sheets())
+    }
+
+    @Test
+    fun `leave revokes previously revealed quiz data and never reveals a pending sheet`() = withQuizPair {
+        val first = a.start()
+        val second = b.start()
+        val shared = first.sheet()
+        assertEquals(1, a.send(first))
+        assertEquals(1, b.send(second))
+        assertEquals(1, a.send(shared))
+        assertEquals(1, b.send(second.sheet()))
+        assertTrue(shared in b.sheets())
+        val pending = a.start(attempt = 2)
+        val hidden = pending.sheet()
+        assertEquals(1, a.send(pending))
+        assertEquals(1, a.send(hidden))
+        assertTrue(hidden !in b.sheets())
+        val beforeLeave = cursor()
+        assertTrue(repo.revokeDevice(a.token))
+        val changes = b.read(beforeLeave)
+        val revoked = changes.single { it.id == shared.id }
+        assertNotNull(revoked.deletedAt)
+        assertTrue(revoked.payload.isEmpty())
+        for (entry in (changes + b.read()).filter { it.ownerDeviceId == a.device.deviceId }) {
+            assertNotNull(entry.deletedAt)
+            assertTrue(entry.payload.isEmpty())
+        }
+    }
+
+    @Test
+    fun `private owners can revoke and share again and child records follow parent deletion`() = withDatabase { db ->
+        val repo = Repository(db)
+        val pair = repo.createPair(CreatePairRequest("A", "B", 0))
+        val a = participant(repo, pair.second).device
+        val b = participant(repo, repo.join(pair.third)!!.second).device
+        fun SyncDevice.send(entry: PublishedEntry) = repo.push(pairId, deviceId,
+            ChangesDto(pairEntries = listOf(entry)), preferencesTokenHash)
+        fun SyncDevice.read() = repo.pull(pairId, 0, deviceId, preferencesTokenHash).pairEntries
+        for (kind in listOf("support", "mood", "homework", "plan", "date")) {
+            val text = if (kind == "homework") "a".repeat(1_200_000) else "текст"
+            val row = PublishedEntry(Db.newId(), kind, """{"data":"$text"}""", a.deviceId, a.pairId, 1, 1)
+            assertEquals(1, a.send(row))
+            assertEquals(row, b.read().single { it.id == row.id })
+            assertEquals(0, b.send(row.copy(ownerDeviceId = b.deviceId, version = 2)))
+            val editable = kind in setOf("plan", "date")
+            assertEquals(if (editable) 1 else 0, b.send(row.copy(version = 2)))
+            if (kind == "homework" || kind == "plan") {
+                val child = row.copy(id = Db.newId(), ownerDeviceId = b.deviceId, parentId = row.id,
+                    kind = if (kind == "plan") "topic" else "homeworkStatus", payload = "{}")
+                assertEquals(1, b.send(child))
+                assertTrue(child in a.read())
+            }
+            assertEquals(1, a.send(row.copy(version = 3, updatedAt = 3, deletedAt = 3, payload = "")))
+            assertTrue(b.read().filter { it.id == row.id || it.parentId == row.id }.all { it.deletedAt != null && it.payload.isEmpty() })
+            if (!editable) assertEquals(1, a.send(row.copy(version = 4, updatedAt = 4)))
+        }
+        assertTrue(repo.revokeDevice(pair.second))
+        assertTrue(b.read().all { it.payload.isEmpty() })
+    }
+
+    @Test
+    fun `surprises hide wish extensions and old clients preserve both fields`() = withDatabase { db ->
+        val repo = Repository(db)
+        val pair = repo.createPair(CreatePairRequest("A", "B", 0))
+        val a = participant(repo, pair.second).device
+        val b = participant(repo, repo.join(pair.third)!!.second).device
+        fun SyncDevice.save(wish: WishDto) = repo.push(pairId, deviceId, ChangesDto(wishes = listOf(wish)), preferencesTokenHash)
+        fun SyncDevice.wishes() = repo.pull(pairId, 0, deviceId, preferencesTokenHash).wishes
+        val wish = WishDto(Db.newId(), "concert", status = "WANTED", updatedAt = 10, surprise = true,
+            experience = """{"place":"park"}""", steps = """[{"title":"tickets"}]""")
+        assertEquals(1, a.save(wish))
+        assertTrue(b.wishes().isEmpty())
+        assertEquals(0, b.save(wish.copy(updatedAt = 11, surprise = false)))
+        assertEquals(1, a.save(wish.copy(updatedAt = 12, surprise = false)))
+        assertEquals(1, b.save(wish.copy(updatedAt = 13, surprise = false, experience = null, steps = null)))
+        assertEquals(wish.steps, a.wishes().single().steps)
+        assertEquals(wish.experience, b.wishes().single().experience)
+        assertEquals(1, a.save(wish.copy(updatedAt = 14)))
+        assertEquals(WishDto(wish.id, "", status = "WANTED", updatedAt = 14, deletedAt = 14), b.wishes().single())
+    }
+
+    @Test
     fun `schema upgrades existing sizes and preferences in place and preserves data on restart`() = withDatabase { dataSource ->
         val schema = Db::class.java.getResourceAsStream("/schema.sql")!!.bufferedReader().use { it.readText() }
         val sandbox = "preferences_" + UUID.randomUUID().toString().replace("-", "")
@@ -262,8 +498,9 @@ class PartnerPreferencesContractTest {
 
         val collisionToken = assertNotNull(repository.join(pair.third)).second
         assertNull(repository.authenticateSyncDevice(collisionToken, owner.device.deviceId, key()))
-        // Legacy binding остаётся совместимым с surprises, но не доказывает preference owner.
-        assertNotNull(repository.authenticateSyncDevice(collisionToken, owner.device.deviceId))
+        // Старый клиент получает общие записи без права на закреплённую чужую идентичность.
+        val legacy = assertNotNull(repository.authenticateSyncDevice(collisionToken, owner.device.deviceId))
+        assertEquals("", legacy.deviceId)
         assertTrue(repository.pull(pair.first, 0L, owner.device.deviceId).partnerPreferences.isEmpty())
         assertTrue(repository.revokeDevice(collisionToken), "legacy impersonation cannot erase another owner on leave")
         assertEquals(own, pull(repository, partner).single { it.id == own.id })

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mood_module_title">Daily mood</string>
+    <string name="mood_short_title">Mood</string>
+    <string name="mood_module_description">Record your mood with one tap. You can both see each other’s moods and comments.</string>
+    <string name="mood_today">How are you feeling?</string>
+    <string name="mood_very_low">Very low</string>
+    <string name="mood_low">Sad</string>
+    <string name="mood_neutral">Okay</string>
+    <string name="mood_good">Good</string>
+    <string name="mood_great">Great</string>
+    <string name="mood_partner">Partner · %1$s</string>
+    <string name="mood_own">Me · %1$s</string>
+    <string name="mood_history">History</string>
+    <string name="mood_history_empty">Past days will appear here. Today’s mood stays at the top until midnight.</string>
+    <string name="mood_open">Open daily mood</string>
+    <string name="mood_details">Edit mood</string>
+    <string name="mood_edit">Edit mood for %1$s</string>
+    <string name="mood_comment">Comment</string>
+    <string name="mood_counter">%1$d of %2$d</string>
+    <string name="mood_too_long">Shorten your comment to %1$d characters</string>
+    <string name="mood_private">Only me</string>
+    <string name="mood_shared">For both of us</string>
+    <string name="mood_queued">For both of us once paired</string>
+    <string name="mood_share_hint">You can both see this mood and comment.</string>
+    <string name="mood_future_hint">Once you pair your devices, you will both see this mood and comment.</string>
+    <string name="mood_legacy_hint">Only you can see this entry. Tap Save to make the mood and comment visible to both of you, even without edits.</string>
+    <string name="mood_legacy_future_hint">Only you can see this entry. If you tap Save, even without edits, you will both see the mood and comment once you pair your devices.</string>
+    <string name="mood_save">Save</string>
+    <string name="mood_cancel">Cancel</string>
+    <string name="mood_delete">Delete</string>
+    <string name="mood_confirm_title">Delete this mood?</string>
+    <string name="mood_confirm_message">Your mood and comment for %1$s will be deleted. This cannot be undone.</string>
+    <string name="mood_retry">Retry</string>
+    <string name="mood_load_error">Could not load moods</string>
+    <string name="mood_write_error">Changes were not saved. Please try again.</string>
+</resources>

@@ -55,7 +55,8 @@ class PendingChanges(
     private val diaryReminderRepository: DiaryReminderRepository,
     private val statusHolder: SyncStatusHolder,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-    private val preferencesRepository: PartnerPreferencesRepository? = null
+    private val preferencesRepository: PartnerPreferencesRepository? = null,
+    private val entries: app.vdvoem.core.domain.repository.PairEntryExchange? = null
 ) {
 
     private val _pending = MutableStateFlow(0)
@@ -102,7 +103,7 @@ class PendingChanges(
         fun isPending(type: String, id: String, updatedAt: Long): Boolean =
             isPendingVersion(acknowledged, pairId, type, id, updatedAt)
 
-        var total = 0
+        var total = entries?.pendingCount()?.first() ?: 0
         val ownerId = settingsStore.deviceId()
         total += preferencesRepository?.observeAllIncludingDeleted()?.first().orEmpty()
             .count { it.pairId == pairId && it.ownerDeviceId == ownerId && isPending("preferences", it.id, it.updatedAt) }

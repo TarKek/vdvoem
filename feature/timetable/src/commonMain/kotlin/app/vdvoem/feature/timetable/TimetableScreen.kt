@@ -147,7 +147,7 @@ fun TimetableScreen(
 
                 else -> items(state.dayLessons, key = { it.id }) { lesson ->
                     Box(modifier = Modifier.padding(horizontal = VdvoemSpacing.screenHorizontal)) {
-                        LessonCard(lesson = lesson, onClick = { onEdit(lesson) })
+                        LessonCard(lesson = lesson, date = state.selectedDate, onClick = { onEdit(lesson) })
                     }
                 }
             }
@@ -276,7 +276,7 @@ private fun DayChip(
 }
 
 @Composable
-private fun LessonCard(lesson: Lesson, onClick: () -> Unit) {
+private fun LessonCard(lesson: Lesson, date: LocalDate, onClick: () -> Unit) {
     VdvoemCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -313,6 +313,7 @@ private fun LessonCard(lesson: Lesson, onClick: () -> Unit) {
                         )
                     )
                 }
+                LessonHomework(lesson, date)
             }
         }
     }

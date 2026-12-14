@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="experience_type">Wish type</string>
+    <string name="experience_item">Item</string>
+    <string name="experience_label">Experience</string>
+    <string name="experience_filter">Experiences only</string>
+    <string name="experience_detail">%1$s — %2$s</string>
+    <string name="experience_place">Place</string>
+    <string name="experience_place_hint">Lake Como</string>
+    <string name="experience_period">Date or period</string>
+    <string name="experience_period_hint">May 12 or in June</string>
+    <string name="experience_category">Category</string>
+    <string name="experience_category_hint">Travel</string>
+</resources>

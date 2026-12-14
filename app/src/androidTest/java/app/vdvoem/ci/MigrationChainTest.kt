@@ -263,16 +263,16 @@ class MigrationChainTest {
         val TABLES = setOf(
             "pair", "events", "wishes", "gifts", "pokes", "quiz_scores", "lessons", "tasks",
             "cycle_days", "cycle_settings", "diary_entries", "diary_reminders",
-            "cycle_periods", "cycle_forecast_settings", "partner_preferences"
+            "cycle_periods", "cycle_forecast_settings", "partner_preferences", "pair_entries"
         )
     }
 }
 
 /** Frozen v13 stays the legacy oracle. Only the cycle (v14) and preferences tables come from exports. */
 internal object CurrentMigrationSchema {
-    const val VERSION = 17
+    const val VERSION = 18
     private val cycleTables = setOf("cycle_periods", "cycle_forecast_settings")
-    val newTables = cycleTables + "partner_preferences"
+    val newTables = cycleTables + setOf("partner_preferences", "pair_entries")
 
     data class ColumnSchema(val type: String, val notNull: Int, val primaryKey: Int, val defaultValue: String?)
     data class TableSchema(val columns: Map<String, ColumnSchema>)
@@ -303,7 +303,9 @@ internal object CurrentMigrationSchema {
         }
         val legacyTables = read(oracle).tables.keys
         addTables(oracle, generated(context, 14), legacyTables + cycleTables, cycleTables)
-        addTables(oracle, generated(context, VERSION), legacyTables + newTables, setOf("partner_preferences"))
+        oracle.execSQL("ALTER TABLE wishes ADD COLUMN experience TEXT NOT NULL DEFAULT ''")
+        oracle.execSQL("ALTER TABLE wishes ADD COLUMN steps TEXT NOT NULL DEFAULT '[]'")
+        addTables(oracle, generated(context, VERSION), legacyTables + newTables, setOf("partner_preferences", "pair_entries"))
         read(oracle).also { schema ->
             val text = ColumnSchema("TEXT", 1, 0, null)
             val integer = ColumnSchema("INTEGER", 1, 0, null)

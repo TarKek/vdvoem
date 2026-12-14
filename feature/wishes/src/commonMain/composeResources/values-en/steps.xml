@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steps_title">Steps to this wish</string>
+    <string name="steps_progress">%1$d of %2$d steps completed</string>
+    <string name="steps_hint">Complete all steps and save to mark this wish as fulfilled.</string>
+    <string name="steps_complete">All steps are done. Saving will mark this wish as fulfilled.</string>
+    <string name="steps_add">Add step</string>
+    <string name="steps_edit">Edit step</string>
+    <string name="steps_actions">Actions for step “%1$s”</string>
+    <string name="steps_up">Move up</string>
+    <string name="steps_down">Move down</string>
+    <string name="steps_delete_title">Delete step?</string>
+    <string name="steps_required">Enter a step name</string>
+    <string name="steps_assignee">Who is responsible?</string>
+    <string name="steps_both">Both</string>
+    <string name="steps_author">Wish creator</string>
+    <string name="steps_partner">Their partner</string>
+    <string name="steps_due">Due %1$s</string>
+    <string name="steps_set_due">Set due date</string>
+    <string name="steps_clear_due">Clear due date</string>
+</resources>

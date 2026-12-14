@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guess_title">Guess my answer</string>
+    <string name="guess_intro">One question for two. What would you choose? What about your partner?</string>
+    <string name="guess_play">Play together</string>
+    <string name="guess_turn">Your turn</string>
+    <string name="guess_results">Play and see results</string>
+    <string name="guess_offline">You can start now. Once you pair your phones, your partner will see the question. Answers appear after both turns.</string>
+    <string name="guess_rules">Start a round on one phone. Each of you answers the question and guesses the other person’s choice. Once you both play, all four picks are revealed.</string>
+    <string name="guess_topic">Pick a topic</string>
+    <string name="guess_all">All topics</string>
+    <string name="guess_dates">Dates</string>
+    <string name="guess_tastes">Tastes</string>
+    <string name="guess_travel">On the road</string>
+    <string name="guess_care">Little gestures</string>
+    <string name="guess_fantasy">What if…</string>
+    <string name="guess_start">Start a round</string>
+    <string name="guess_next">Next round</string>
+    <string name="guess_continue">Go to another round</string>
+    <string name="guess_lobby">Back to rounds</string>
+    <string name="guess_several">You have several rounds open. Answer them in any order.</string>
+    <string name="guess_by_me">Started by you</string>
+    <string name="guess_by_partner">From your partner</string>
+    <string name="guess_round_meta">%1$s · %2$s</string>
+    <string name="guess_show_result">See result</string>
+    <string name="guess_latest">Latest result</string>
+    <string name="guess_stats">Rounds played: %1$d</string>
+    <string name="guess_matches">Same answers: %1$d of %2$d</string>
+    <string name="guess_hits">You guessed right: %1$d of %2$d</string>
+    <string name="guess_partner_hits">Your partner guessed right: %1$d of %2$d</string>
+    <string name="guess_history">Round history</string>
+    <string name="guess_history_action">Topics, history and stats</string>
+    <string name="guess_step_one">1 of 2 · Your choice</string>
+    <string name="guess_predict">Guess your partner’s answer</string>
+    <string name="guess_step_two">2 of 2 · What will your partner pick?</string>
+    <string name="guess_change">Change your answer</string>
+    <string name="guess_lock">You can’t change your answer or guess after sending. Your partner will see them once they’ve answered too.</string>
+    <string name="guess_submit">Send both choices</string>
+    <string name="guess_saving">Saving…</string>
+    <string name="guess_waiting">Waiting for your partner</string>
+    <string name="guess_return">Your choices are saved. Feel free to come back later. The result will appear here once both answers sync.</string>
+    <string name="guess_later">Come back later</string>
+    <string name="guess_own">Your answer: %1$s</string>
+    <string name="guess_theirs">Your partner’s answer: %1$s</string>
+    <string name="guess_prediction">Your guess: %1$s</string>
+    <string name="guess_partner_prediction">Your partner’s guess: %1$s</string>
+    <string name="guess_same">You picked the same thing!</string>
+    <string name="guess_different">Two different choices</string>
+    <string name="guess_hit">You guessed right!</string>
+    <string name="guess_miss">Your partner picked something else</string>
+    <string name="guess_partner_hit">Your partner guessed right!</string>
+    <string name="guess_partner_miss">Your partner had a different guess</string>
+    <string name="guess_discuss_same">Did you pick it for the same reason? Tell each other what caught your eye.</string>
+    <string name="guess_discuss_different">Here’s a chance to learn something new. What would each of you pick second?</string>
+    <string name="guess_load_error">Couldn’t open your rounds</string>
+    <string name="guess_retry_hint">Try loading the game again.</string>
+    <string name="guess_retry">Try again</string>
+    <string name="guess_save_error">Couldn’t save your turn. Please try again.</string>
+
+    <string-array name="guess_q00">
+        <item>A date for the price of two cups of tea. What would you pick?</item>
+        <item>A waterfront walk with a thermos</item><item>Treasure hunting at a flea market</item>
+        <item>A blind tasting at home</item><item>A tram ride to the end of the line</item>
+    </string-array>
+    <string-array name="guess_q01">
+        <item>If you could repeat one of your dates, what would you most want to recreate?</item>
+        <item>That exact table</item><item>The music playing in the background</item>
+        <item>The sense of surprise</item><item>The conversation on the way home</item>
+    </string-array>
+    <string-array name="guess_q02">
+        <item>You have a tiny cinema all to yourselves. What goes on the screen?</item>
+        <item>A comedy we know by heart</item><item>Our own videos from our phones</item>
+        <item>A mystery so we can debate who did it</item><item>A silent film we can dub ourselves</item>
+    </string-array>
+    <string-array name="guess_q03">
+        <item>You missed the concert and now the evening is free. Where to?</item>
+        <item>A bar with an open mic</item><item>Home to dance in the kitchen</item>
+        <item>A night tour of the city</item><item>A café for a giant dessert to share</item>
+    </string-array>
+    <string-array name="guess_q04">
+        <item>Which class would you take together even if it went hilariously wrong?</item>
+        <item>Making wobbly clay mugs</item><item>Swing dancing</item>
+        <item>Blending a signature scent</item><item>Baking sourdough</item>
+    </string-array>
+    <string-array name="guess_q05">
+        <item>There’s one shot left on the roll. How would you capture today?</item>
+        <item>Our reflection in a shop window</item><item>A funny detail only we spotted</item>
+        <item>My partner in mid-laugh</item><item>The view we’re taking in together</item>
+    </string-array>
+    <string-array name="guess_q06">
+        <item>What little contest would you start on a walk?</item>
+        <item>First to find a house with a tower</item><item>Funniest name for a passing dog</item>
+        <item>Closest guess at the steps to the bridge</item><item>Most heart shapes spotted along the way</item>
+    </string-array>
+    <string-array name="guess_q07">
+        <item>Your partner is planning a date. All you need to pick is the time. When?</item>
+        <item>Before sunrise</item><item>A lazy morning close to noon</item>
+        <item>The last hour before sunset</item><item>Once the city is asleep</item>
+    </string-array>
+    <string-array name="guess_q08">
+        <item>Which keepsake from your first festival together would you love to find ten years later?</item>
+        <item>A photo booth strip</item><item>A ticket with a note on the back</item>
+        <item>A bright wristband with faded letters</item><item>A recording of us singing along in the crowd</item>
+    </string-array>
+    <string-array name="guess_q09">
+        <item>You get the keys to one place in town for the whole evening. Which one?</item>
+        <item>A planetarium</item><item>A historic library</item>
+        <item>A rooftop pool</item><item>A glasshouse full of lemon trees</item>
+    </string-array>
+
+    <string-array name="guess_q10">
+        <item>A bakery names a croissant after you. What’s inside?</item>
+        <item>Salted pistachio cream</item><item>Dark chocolate and orange</item>
+        <item>Cheese and herbs</item><item>Tart cherries</item>
+    </string-array>
+    <string-array name="guess_q11">
+        <item>Which sound would you most like to wake up to on a day off?</item>
+        <item>The first drops of rain on the window</item><item>The crackle of a vinyl record</item>
+        <item>The hiss of a coffee maker</item><item>A sleepy “five more minutes”</item>
+    </string-array>
+    <string-array name="guess_q12">
+        <item>A new café has no pictures on the menu. How do you decide what to order?</item>
+        <item>Ask what the chef eats</item><item>Pick the most mysterious name</item>
+        <item>Look for a favorite combination of ingredients</item><item>Let my partner decide</item>
+    </string-array>
+    <string-array name="guess_q13">
+        <item>What scent would you bottle and label “A good summer”?</item>
+        <item>Sun-warmed pine needles</item><item>Freshly cut watermelon rind</item>
+        <item>Sea salt on a beach towel</item><item>Pavement after a thunderstorm</item>
+    </string-array>
+    <string-array name="guess_q14">
+        <item>Which part of a song makes you hit rewind?</item>
+        <item>Those familiar opening notes</item><item>A line that could be about me</item>
+        <item>A chorus I can belt out</item><item>When everything drops away except the beat</item>
+    </string-array>
+    <string-array name="guess_q15">
+        <item>What catches your eye first in someone else’s home?</item>
+        <item>The titles on the bookshelves</item><item>The way light falls through the window</item>
+        <item>Magnets and notes on the fridge</item><item>The comfiest chair</item>
+    </string-array>
+    <string-array name="guess_q16">
+        <item>You’re designing a signature pizza for the two of you. Where do you start?</item>
+        <item>A thin, crispy base</item><item>A cheese-stuffed crust</item>
+        <item>An unusual spicy sauce</item><item>Two completely different halves</item>
+    </string-array>
+    <string-array name="guess_q17">
+        <item>Which little corner of home would you set up first?</item>
+        <item>A reading nook by the window</item><item>A tiny herb garden</item>
+        <item>A wall of our photos</item><item>A workbench for crafts and small repairs</item>
+    </string-array>
+    <string-array name="guess_q18">
+        <item>A coffee shop lets you invent a drink. What matters most?</item>
+        <item>Thick, silky foam</item><item>A refreshing tang</item>
+        <item>The warm scent of spices</item><item>Plenty of ice and bubbles</item>
+    </string-array>
+    <string-array name="guess_q19">
+        <item>Which book ending stays with you the longest?</item>
+        <item>A twist that changes the entire first chapter</item><item>A quiet homecoming</item>
+        <item>A final line people can argue over</item><item>A long-awaited reunion</item>
+    </string-array>
+
+    <string-array name="guess_q20">
+        <item>Your train stops for an hour in an unfamiliar town. How do you spend it?</item>
+        <item>Try a local pastry</item><item>Walk down to the river</item>
+        <item>Mail myself a postcard</item><item>People-watch from a station bench</item>
+    </string-array>
+    <string-array name="guess_q21">
+        <item>What’s the first thing you ask a local?</item>
+        <item>Where’s the best view without a line?</item><item>Where do people get Sunday breakfast?</item>
+        <item>What legend does every kid here know?</item><item>Where can we hear live music tonight?</item>
+    </string-array>
+    <string-array name="guess_q22">
+        <item>You have one empty pocket left on a hike. What goes in it?</item>
+        <item>Pocket binoculars</item><item>An extra pair of dry socks</item>
+        <item>A chocolate bar to share</item><item>A notebook and pencil</item>
+    </string-array>
+    <string-array name="guess_q23">
+        <item>You can have any view from your window on vacation. What’s outside?</item>
+        <item>Boats on a lake at dawn</item><item>A square with a flower market</item>
+        <item>Mist between mountain peaks</item><item>Neon signs in a big city</item>
+    </string-array>
+    <string-array name="guess_q24">
+        <item>Which job would you enjoy most on a trip together?</item>
+        <item>Finding interesting stops</item><item>Putting together the road trip playlist</item>
+        <item>Keeping track of tickets and times</item><item>Documenting our adventures</item>
+    </string-array>
+    <string-array name="guess_q25">
+        <item>Four signs point down different paths. Which one sparks your curiosity?</item>
+        <item>The lighthouse</item><item>The waterfall beyond the tunnel</item>
+        <item>The glassblower’s workshop</item><item>The oldest tree in the area</item>
+    </string-array>
+    <string-array name="guess_q26">
+        <item>Which day of a trip would you leave completely unplanned?</item>
+        <item>The first, to get my bearings</item><item>A day in the middle, to catch my breath</item>
+        <item>The last, to revisit favorite places</item><item>Any day the weather inspires an idea</item>
+    </string-array>
+    <string-array name="guess_q27">
+        <item>What would you collect from the cities you visit?</item>
+        <item>Recordings of street sounds</item><item>Packets of local spices</item>
+        <item>Sketches of doors and balconies</item><item>Tickets for unusual forms of transport</item>
+    </string-array>
+    <string-array name="guess_q28">
+        <item>You get to spend the night somewhere unusual. Where?</item>
+        <item>A tree house in the canopy</item><item>A dome with a clear roof</item>
+        <item>A yacht moored in a harbor</item><item>An old coaching inn with a fireplace</item>
+    </string-array>
+    <string-array name="guess_q29">
+        <item>How do you know a trip is a success before you even get home?</item>
+        <item>We have a new inside joke</item><item>I’m already marking spots for next time</item>
+        <item>I stop checking the time</item><item>I try something I’ve been putting off</item>
+    </string-array>
+
+    <string-array name="guess_q30">
+        <item>Ten minutes before a big meeting, what would give you the biggest boost?</item>
+        <item>A text saying “I believe in you”</item><item>A voice note with our inside joke</item>
+        <item>A reminder of a past success</item><item>A plan to celebrate tonight</item>
+    </string-array>
+    <string-array name="guess_q31">
+        <item>It’s been a noisy day. How would you spend your first half hour at home?</item>
+        <item>Sit together in silence</item><item>Tell the whole story at the door</item>
+        <item>Have a little time to myself</item><item>Go out for some fresh air together</item>
+    </string-array>
+    <string-array name="guess_q32">
+        <item>What kind of note would you love to find in your pocket?</item>
+        <item>A funny sketch of the two of us</item><item>“Thank you for last night”</item>
+        <item>A clue to a hidden surprise</item><item>Three things my partner loves about me</item>
+    </string-array>
+    <string-array name="guess_q33">
+        <item>Which quiet gesture says “I’m here” most clearly to you?</item>
+        <item>Saving the last bite for me</item><item>Charging my headphones before a trip</item>
+        <item>Holding my hand in a crowd</item><item>Asking me to finish a story that got interrupted</item>
+    </string-array>
+    <string-array name="guess_q34">
+        <item>How would you celebrate a little win only the two of you know about?</item>
+        <item>Invent a secret handshake</item><item>Order our favorite dinner</item>
+        <item>Mark the day on our shared calendar</item><item>Film a mock awards ceremony</item>
+    </string-array>
+    <string-array name="guess_q35">
+        <item>When you’re both busy, which moment together would you protect?</item>
+        <item>The first five minutes after waking up</item><item>A quick call at lunch</item>
+        <item>Evening tea with phones put away</item><item>Sharing the funniest part of the day before bed</item>
+    </string-array>
+    <string-array name="guess_q36">
+        <item>What helps you settle in when meeting new people with your partner?</item>
+        <item>Learning a couple of names and stories first</item><item>Starting a conversation together on familiar ground</item>
+        <item>Catching each other’s eye now and then</item><item>Agreeing on a time to leave together</item>
+    </string-array>
+    <string-array name="guess_q37">
+        <item>Which sign of affection feels especially good years later?</item>
+        <item>Remembering how I take my tea</item><item>Noticing my new interests</item>
+        <item>Inviting me on our first date all over again</item><item>Keeping my old notes</item>
+    </string-array>
+    <string-array name="guess_q38">
+        <item>You’re stuck on a personal project. What kind of help would you welcome?</item>
+        <item>Listening as I explain where I’m stuck</item><item>Brainstorming three new approaches together</item>
+        <item>Clearing an evening so I can work on it</item><item>Taking a break for a change of scenery</item>
+    </string-array>
+    <string-array name="guess_q39">
+        <item>Which everyday thing would you especially love to hear a thank-you for?</item>
+        <item>Planning the little things ahead of time</item><item>Making home feel cozy</item>
+        <item>Getting a laugh at just the right moment</item><item>Listening closely to people’s stories</item>
+    </string-array>
+
+    <string-array name="guess_q40">
+        <item>You have a secret room behind your bookcase. What’s in it?</item>
+        <item>A tiny recording studio</item><item>A hammock above a real garden</item>
+        <item>A model city we’re building together</item><item>A portal to our favorite café</item>
+    </string-array>
+    <string-array name="guess_q41">
+        <item>You get an extra hour that nobody else will notice. What do you do?</item>
+        <item>Finish my most interesting dream</item><item>Walk through a city frozen in time</item>
+        <item>Finish something I started ages ago</item><item>Plan an impossible surprise for my partner</item>
+    </string-array>
+    <string-array name="guess_q42">
+        <item>Which little talent would you like for a day?</item>
+        <item>Understanding what cats complain about</item><item>Playing any tune by ear</item>
+        <item>Recreating a dish from a single bite</item><item>Always finding lost things</item>
+    </string-array>
+    <string-array name="guess_q43">
+        <item>Who would narrate a cartoon about the two of you?</item>
+        <item>The neighbor’s dog with a wild imagination</item><item>A perfectly calm GPS voice</item>
+        <item>The mug that hears all our conversations</item><item>Us, fifty years from now</item>
+    </string-array>
+    <string-array name="guess_q44">
+        <item>You can step into a painting for one evening. What’s in it?</item>
+        <item>A candlelit ball</item><item>A path through fields of poppies</item>
+        <item>A harbor for airships</item><item>A warm kitchen with a pie on the windowsill</item>
+    </string-array>
+    <string-array name="guess_q45">
+        <item>Which button would you want on a remote control for your life together?</item>
+        <item>Replay the last thirty seconds</item><item>Add music to the moment</item>
+        <item>Turn on subtitles for hints</item><item>Save this feeling to favorites</item>
+    </string-array>
+    <string-array name="guess_q46">
+        <item>You’ve opened a stall at a magical market. What do you sell?</item>
+        <item>Tickets to forgotten dreams</item><item>Seeds of lucky coincidences</item>
+        <item>Jam that tastes like childhood</item><item>Maps of places that don’t exist yet</item>
+    </string-array>
+    <string-array name="guess_q47">
+        <item>What would be the first exhibit in a museum of your relationship?</item>
+        <item>A map tracing all our walks</item><item>A dictionary of our made-up words</item>
+        <item>A reenactment of our funniest mishap</item><item>Headphones playing a recording of our laughter</item>
+    </string-array>
+    <string-array name="guess_q48">
+        <item>If you could send your future self one feeling, which would it be?</item>
+        <item>The excitement of seeing each other soon</item><item>The calm after a long talk</item>
+        <item>Laughing until we cry</item><item>Pride in something we built together</item>
+    </string-array>
+    <string-array name="guess_q49">
+        <item>You’re inventing your own holiday. What’s the main tradition?</item>
+        <item>Swap hobbies for the day</item><item>Make breakfast for dinner</item>
+        <item>Write wishes for each other for the year ahead</item><item>Celebrate somewhere new every time</item>
+    </string-array>
+</resources>

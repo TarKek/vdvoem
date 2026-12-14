@@ -43,7 +43,9 @@ data class WishEntity(
     @ColumnInfo(defaultValue = "0") val priority: Int = 0,
     @ColumnInfo(defaultValue = "''") val url: String = "",
     @ColumnInfo(defaultValue = "0") val surprise: Boolean = false,
-    @ColumnInfo(name = "owner_device_id", defaultValue = "''") val ownerDeviceId: String = ""
+    @ColumnInfo(name = "owner_device_id", defaultValue = "''") val ownerDeviceId: String = "",
+    @ColumnInfo(defaultValue = "''") val experience: String = "",
+    @ColumnInfo(defaultValue = "'[]'") val steps: String = "[]"
 )
 
 @Entity(tableName = "gifts")

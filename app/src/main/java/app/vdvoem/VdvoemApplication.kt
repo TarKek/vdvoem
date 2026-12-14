@@ -6,6 +6,8 @@ import androidx.work.WorkManager
 import app.vdvoem.core.data.platform.PlatformContext
 import app.vdvoem.core.domain.repository.CycleRepository
 import app.vdvoem.core.sync.IncomingPokeHandler
+import app.vdvoem.core.sync.IncomingQuizHandler
+import app.vdvoem.notify.QuizNotifier
 import app.vdvoem.core.sync.SyncController
 import app.vdvoem.core.sync.SyncSettingsStore
 import app.vdvoem.di.appKoinModule
@@ -48,6 +50,7 @@ class VdvoemApplication : Application() {
         val androidPlatformModule = module {
             single<PlatformContext> { this@VdvoemApplication }
             single<IncomingPokeHandler> { PokeNotifier(context = get()) }
+            single<IncomingQuizHandler> { QuizNotifier(context = get()) }
         }
         startKoin {
             androidLogger(if (BuildConfig.DEBUG) Level.ERROR else Level.NONE)

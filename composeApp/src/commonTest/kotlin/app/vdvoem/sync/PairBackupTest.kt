@@ -27,6 +27,16 @@ import kotlin.test.assertTrue
  */
 class PairBackupTest {
 
+    @Test
+    fun `experience steps and legacy items coexist in one backup`() {
+        val item = Wish("item", "pair", "Book")
+        val trip = item.copy(id = "trip", title = "Trip", experience = app.vdvoem.core.domain.model.WishExperience("Sea"),
+            steps = listOf(app.vdvoem.core.domain.model.WishStep("first", "Pick a city", done = true),
+                app.vdvoem.core.domain.model.WishStep("next", "Book tickets")))
+        val original = snapshot(wishes = listOf(item, trip))
+        assertEquals(original.wishes, PairBackup.parse(PairBackup.export(original))?.wishes)
+    }
+
     private fun snapshot(
         pair: Pair? = null,
         events: List<CalendarEvent> = emptyList(),

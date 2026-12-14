@@ -18,6 +18,12 @@ import app.vdvoem.feature.timetable.timetableFeatureModule
 import app.vdvoem.feature.cycle.CycleModule
 import app.vdvoem.feature.cycle.cycleFeatureModule
 import app.vdvoem.feature.dates.DatesModule
+import app.vdvoem.feature.support.SupportModule
+import app.vdvoem.feature.mood.MoodModule
+import app.vdvoem.feature.mood.MoodRepository
+import app.vdvoem.feature.mood.MoodViewModel
+import app.vdvoem.feature.support.SupportRepository
+import app.vdvoem.feature.support.SupportViewModel
 import app.vdvoem.feature.dates.datesFeatureModule
 import app.vdvoem.feature.voice.VoiceModule
 import app.vdvoem.feature.voice.voiceFeatureModule
@@ -59,6 +65,12 @@ val appKoinModule = module {
         storeFeatureModule
     )
     single { PresentsModule() }
+    single { SupportModule() }
+    single { MoodModule() }
+    single { MoodRepository(get()) }
+    viewModel { MoodViewModel(get()) }
+    single { SupportRepository(get()) }
+    viewModel { SupportViewModel(get()) }
     single { PresentsTabController() }
     viewModel { PreferencesViewModel(repository = get(), savedStateHandle = get()) }
     single { ProductivityModule() }
@@ -73,6 +85,8 @@ val appKoinModule = module {
                 get<ProductivityModule>(),
                 get<CycleModule>(),
                 get<DatesModule>(),
+                get<SupportModule>(),
+                get<MoodModule>(),
                 get<VoiceModule>(),
                 get<StoreModule>()
             )

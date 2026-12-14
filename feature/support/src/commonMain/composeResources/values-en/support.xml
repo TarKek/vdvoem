@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">How to support me</string>
+    <string name="support_short">Support</string>
+    <string name="support_description">Tell each other which words and gestures help on hard days. You can each edit only your own guide.</string>
+    <string name="support_mine">My guide</string>
+    <string name="support_partner">Partner’s guide</string>
+    <string name="support_start_title">What helps on a hard day?</string>
+    <string name="support_start_hint">Sometimes you need a hug, sometimes a little quiet. Write down what helps. You’ll both see the guide after sync.</string>
+    <string name="support_start">Choose a situation</string>
+    <string name="support_start_offline">Write down what helps on hard days. Once you connect as a couple and sync, you’ll both see your guide.</string>
+    <string name="support_partner_empty">Your partner’s guide will appear here</string>
+    <string name="support_partner_pending">Once your partner saves a guide, it will appear here after sync.</string>
+    <string name="support_partner_connect">Connect as a couple to see each other’s guides.</string>
+    <string name="support_back_to_mine">Back to my guide</string>
+    <string name="support_read_only">Read only</string>
+
+    <string name="support_moments">On hard days</string>
+    <string name="support_needs">What matters to me</string>
+    <string name="support_situations">Other situations</string>
+    <string name="support_sad">When I’m sad</string>
+    <string name="support_sad_hint">“Sit with me and give me a hug. We don’t have to talk.”</string>
+    <string name="support_angry">When I’m angry</string>
+    <string name="support_angry_hint">“Give me time to cool off. Let’s talk after a walk.”</string>
+    <string name="support_tired">When I’m tired</string>
+    <string name="support_tired_hint">“It would help so much if you could take care of dinner tonight.”</string>
+    <string name="support_worried">When I’m worried</string>
+    <string name="support_worried_hint">“Listen first, then ask if I’d like advice.”</string>
+    <string name="support_anxious">When I feel anxious</string>
+    <string name="support_anxious_hint">“Hold my hand and remind me we don’t have to figure it all out today.”</string>
+    <string name="support_alone">When I want time alone</string>
+    <string name="support_alone_hint">“I need a quiet hour. I’ll come find you when I’m ready to talk.”</string>
+    <string name="support_calm">What calms me down</string>
+    <string name="support_calm_hint">“A cup of tea and a short walk together help me feel better.”</string>
+    <string name="support_words">Words I love to hear</string>
+    <string name="support_words_hint">“I’m here. I believe you. We’ll figure it out together.”</string>
+    <string name="support_avoid">What to avoid</string>
+    <string name="support_avoid_hint">“Please don’t compare what I’m going through with what someone else is facing.”</string>
+    <string name="support_wishes">Anything else I’d like you to know</string>
+    <string name="support_wishes_hint">“If you’re unsure how to help, just ask me.”</string>
+
+    <string name="support_choose">What would you like to share?</string>
+    <string name="support_optional">Every topic is optional. A single sentence is a good start.</string>
+    <string name="support_add">Add a situation</string>
+    <string name="support_custom">My own situation</string>
+    <string name="support_custom_label">Situation</string>
+    <string name="support_custom_hint">“Before an important meeting, I love getting a little message from you.”</string>
+    <string name="support_answer">My answer</string>
+    <string name="support_edit">Edit answer</string>
+    <string name="support_save">Save</string>
+    <string name="support_saving">Saving…</string>
+    <string name="support_cancel">Cancel</string>
+    <string name="support_remove">Remove answer</string>
+    <string name="support_remove_title">Remove this answer?</string>
+    <string name="support_remove_body">Your other answers will stay in the guide.</string>
+    <string name="support_last_body">This is your last answer. Removing it will delete the entire guide.</string>
+    <string name="support_remove_action">Remove</string>
+    <string name="support_clear">Clear my guide</string>
+    <string name="support_clear_title">Clear your entire guide?</string>
+    <string name="support_clear_body">This deletes all your answers and custom situations. If your partner can see the guide, it will disappear from their device after sync. This can’t be undone.</string>
+    <string name="support_clear_action">Clear</string>
+
+    <string name="support_private">Only me</string>
+    <string name="support_shared">For both of you</string>
+    <string name="support_shared_hint">You’ll both see your guide after sync. Only you can edit or delete it.</string>
+    <string name="support_future_hint">Once you connect as a couple and sync, you’ll both see your guide.</string>
+    <string name="support_legacy_hint">Only you can see this guide. If you save it, even without changes, you’ll both see all answers after sync.</string>
+    <string name="support_legacy_future">Only you can see this guide. If you save it, even without changes, you’ll both see all answers once you connect as a couple and sync.</string>
+    <string name="support_save_both">Save for both of us</string>
+    <string name="support_load_error">Couldn’t open your guides</string>
+    <string name="support_retry_hint">Try loading them again.</string>
+    <string name="support_retry">Retry</string>
+    <string name="support_save_error">Couldn’t save changes. Please try again.</string>
+    <string name="support_too_long">Your guide is full. Try shortening this answer before saving again.</string>
+</resources>

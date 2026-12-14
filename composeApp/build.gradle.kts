@@ -24,7 +24,7 @@ kotlin {
             implementation(project(":core:sync"))
             implementation(project(":core:ui"))
             listOf("calendar", "wishes", "gifts", "store", "settings", "quizzes",
-                "timetable", "notes", "cycle", "dates", "voice", "tasks").forEach {
+                "timetable", "notes", "cycle", "dates", "mood", "support", "voice", "tasks").forEach {
                 implementation(project(":feature:$it"))
             }
             implementation(compose.runtime)

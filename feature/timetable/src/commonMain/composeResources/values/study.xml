@@ -1,0 +1,5 @@
+<resources>
+    <string name="study_lessons">Уроки</string>
+    <string name="study_homework">Задания</string>
+    <string name="study_preparation">Подготовка</string>
+</resources>

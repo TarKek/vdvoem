@@ -61,6 +61,9 @@ ALTER TABLE wishes ADD COLUMN IF NOT EXISTS priority INT NOT NULL DEFAULT 0;
 ALTER TABLE wishes ADD COLUMN IF NOT EXISTS url TEXT NOT NULL DEFAULT '';
 ALTER TABLE wishes ADD COLUMN IF NOT EXISTS surprise BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE wishes ADD COLUMN IF NOT EXISTS owner_device_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE wishes ADD COLUMN IF NOT EXISTS experience TEXT;
+ALTER TABLE wishes ADD COLUMN IF NOT EXISTS steps TEXT;
+ALTER TABLE wishes ADD COLUMN IF NOT EXISTS was_public BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE gifts ADD COLUMN IF NOT EXISTS wish_id TEXT;
 
 CREATE TABLE IF NOT EXISTS pokes (
@@ -219,6 +222,28 @@ CREATE TABLE IF NOT EXISTS preference_owner_bindings (
 );
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS preferences_owner_device_id UUID;
 
+CREATE TABLE IF NOT EXISTS pair_entries (
+    id UUID NOT NULL,
+    pair_id UUID NOT NULL REFERENCES pairs(id) ON DELETE CASCADE,
+    owner_device_id UUID NOT NULL,
+    kind TEXT NOT NULL,
+    parent_id UUID,
+    payload TEXT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    version BIGINT NOT NULL,
+    deleted_at BIGINT,
+    revision BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (pair_id, id)
+);
+CREATE INDEX IF NOT EXISTS idx_pair_entries_revision ON pair_entries(pair_id, revision);
+CREATE INDEX IF NOT EXISTS idx_pair_entries_parent ON pair_entries(pair_id, parent_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_round_answer ON pair_entries(pair_id, parent_id, owner_device_id)
+    WHERE kind = 'answer';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_start ON pair_entries(pair_id, payload, owner_device_id)
+    WHERE kind = 'quizStart' AND deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_sheet ON pair_entries(pair_id, parent_id)
+    WHERE kind = 'quizSheet';
+
 -- Монотонный курсор синхронизации. sync_cursor увеличивается в той же транзакции,
 -- что и revision изменённых строк, поэтому гонки sequence/commit не теряют записи.
 ALTER TABLE pairs ADD COLUMN IF NOT EXISTS sync_cursor BIGINT NOT NULL DEFAULT 0;
@@ -308,6 +333,9 @@ DROP TRIGGER IF EXISTS assign_revision ON diary_reminders;
 CREATE TRIGGER assign_revision BEFORE INSERT OR UPDATE ON diary_reminders
     FOR EACH ROW EXECUTE FUNCTION vdvoem_assign_revision();
 DROP TRIGGER IF EXISTS assign_revision ON partner_preferences;
+DROP TRIGGER IF EXISTS assign_revision ON pair_entries;
+CREATE TRIGGER assign_revision BEFORE INSERT OR UPDATE ON pair_entries
+    FOR EACH ROW EXECUTE FUNCTION vdvoem_assign_revision();
 CREATE TRIGGER assign_revision BEFORE INSERT OR UPDATE ON partner_preferences
     FOR EACH ROW EXECUTE FUNCTION vdvoem_assign_revision();
 

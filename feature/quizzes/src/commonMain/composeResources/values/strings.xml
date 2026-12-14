@@ -5,6 +5,28 @@
 
     <string name="quizzes_hero_title">Тесты о вашей паре</string>
     <string name="quizzes_hero_text">Отвечайте по одному — результат остаётся на телефоне.</string>
+    <string name="quizzes_pair_intro">Когда вы начнёте тест, партнёр получит уведомление. Отвечайте каждый на своём телефоне в удобном темпе. Прогресс сохраняется. Сравнить ответы можно, когда вы оба закончите.</string>
+    <string name="quizzes_started_notification">Партнёр начал тест «%1$s»</string>
+    <string name="quizzes_previous_result">Сравнить предыдущие ответы</string>
+    <string name="quizzes_loading">Загружаем тесты…</string>
+    <string name="quizzes_start">Начать тест</string>
+    <string name="quizzes_partner_started">Партнёр уже начал · Начать тест</string>
+    <string name="quizzes_continue">Продолжить тест</string>
+    <string name="quizzes_waiting">Ждём партнёра</string>
+    <string name="quizzes_waiting_text">Ваши ответы сохранены. Когда партнёр закончит, откройте этот тест, чтобы сравнить ответы.</string>
+    <string name="quizzes_compare">Сравнить ответы</string>
+    <string name="quizzes_finish_pair">Завершить</string>
+    <string name="quizzes_saving">Сохраняем…</string>
+    <string name="quizzes_save_failed">Не удалось сохранить прогресс.</string>
+    <string name="quizzes_repeat_action">Повторить</string>
+    <string name="quizzes_matches">Ответы совпали в %1$d из %2$d вопросов</string>
+    <string name="quizzes_you">Вы: %1$s</string>
+    <string name="quizzes_partner">Партнёр: %1$s</string>
+    <string name="quizzes_pair_explainer">Проценты показывают, какую долю от максимального балла набрал каждый из вас.</string>
+    <string name="quizzes_your_meaning">Что значит ваш результат</string>
+    <string name="quizzes_same">Вопрос %1$d · Ответы совпали</string>
+    <string name="quizzes_different">Вопрос %1$d · Ответы различаются</string>
+    <string name="quizzes_share_personal" formatted="false">Мой результат в тесте «%1$s» в приложении «Вдвоём» — %2$d%</string>
     <string name="quizzes_section_list">Выберите тест</string>
 
     <string name="quizzes_quiz_meta">%1$s · ~%2$s</string>
@@ -18,7 +40,7 @@
     <string name="quizzes_action_share">Поделиться</string>
 
     <string name="quizzes_question_progress">Вопрос %1$d из %2$d</string>
-    <string name="quizzes_question_hint">Выберите один ответ — он подсветится.</string>
+    <string name="quizzes_question_hint">Выберите один ответ.</string>
 
     <string name="quizzes_best_and_last" formatted="false">Лучший: %1$d% · последний %2$s</string>
     <string name="quizzes_not_passed">Ещё не проходили</string>
