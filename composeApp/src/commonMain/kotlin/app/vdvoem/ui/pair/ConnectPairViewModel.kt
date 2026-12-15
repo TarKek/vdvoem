@@ -118,6 +118,7 @@ class ConnectPairViewModel internal constructor(
                     serverUrl = settings.serverUrl,
                     pairId = settings.pairId,
                     inviteCode = settings.inviteCode.ifBlank { base?.inviteCode.orEmpty() },
+                    syncEnabled = settings.enabled,
                     syncing = status is SyncStatus.Running,
                     lastSyncMillis = base?.lastSyncMillis ?: 0L,
                     error = (status as? SyncStatus.Error)?.message,
@@ -253,6 +254,7 @@ class ConnectPairViewModel internal constructor(
             _state.compareAndSet(current, ConnectState.Connected(
                 serverUrl = settings.serverUrl,
                 pairId = current.pairId,
+                syncEnabled = settings.enabled,
                 inviteCode = current.inviteCode
             ).withProfile(latestPair))
         }

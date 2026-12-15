@@ -1,5 +1,6 @@
 package app.vdvoem.platform
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -94,6 +95,26 @@ private class AndroidAppPlatform(
             val input = context.contentResolver.openInputStream(uri)
                 ?: throw IOException("Не удалось открыть файл резервной копии")
             input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+    }
+
+    override suspend fun partnerNotificationsAllowed(): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        return manager.areNotificationsEnabled() && listOf("pokes", "quizzes").none {
+            manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
+        }
+    }
+
+    override fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isFailure) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
     }
 

@@ -117,7 +117,7 @@ class PushClient(private val settings: SyncSettingsStore) {
     /**
      * Бесконечный цикл подключений. Отменяется через [stop]/[close].
      *
-     * @param onChanged вызывается на каждое серверное событие (обычно — «сделай sync»).
+     * @param onChanged вызывается после подключения и на каждое серверное событие.
      */
     suspend fun listen(onChanged: suspend () -> Unit) {
         var backoff = INITIAL_BACKOFF_MS
@@ -145,6 +145,9 @@ class PushClient(private val settings: SyncSettingsStore) {
                 ) {
                     // Подключились — счётчик пауз сбрасываем, чтобы обрыв не копил 60 с.
                     backoff = INITIAL_BACKOFF_MS
+                    // Сервер не воспроизводит события за время обрыва. Сначала открываем
+                    // подписку, затем забираем пропущенную дельту с последнего курсора.
+                    onChanged()
                     for (frame in incoming) {
                         if (frame !is Frame.Text) continue
                         if (isChanged(frame.readText())) onChanged()

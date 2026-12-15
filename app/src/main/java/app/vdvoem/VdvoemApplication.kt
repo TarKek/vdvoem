@@ -9,6 +9,7 @@ import app.vdvoem.core.sync.IncomingPokeHandler
 import app.vdvoem.core.sync.IncomingQuizHandler
 import app.vdvoem.notify.QuizNotifier
 import app.vdvoem.core.sync.SyncController
+import app.vdvoem.core.sync.SyncScheduling
 import app.vdvoem.core.sync.SyncSettingsStore
 import app.vdvoem.di.appKoinModule
 import app.vdvoem.notify.PokeNotifier
@@ -76,6 +77,9 @@ class VdvoemApplication : Application() {
                 .map { it.isConfigured && it.enabled }
                 .distinctUntilChanged()
                 .collect { active ->
+                    // Восстанавливаем и после обновления или прерванного подключения пары.
+                    // Уникальная периодическая работа с KEEP сохраняет прежний срок запуска.
+                    if (active) runCatching { koin.get<SyncScheduling>().schedulePeriodic() }
                     runCatching { if (active) PushService.start(this@VdvoemApplication) else PushService.stop(this@VdvoemApplication) }
                 }
         }

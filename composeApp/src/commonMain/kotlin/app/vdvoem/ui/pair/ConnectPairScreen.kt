@@ -31,6 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +86,7 @@ fun ConnectPairScreen(
     onCreatePair: () -> Unit,
     onJoin: (String) -> Unit,
     onSyncNow: () -> Unit = {},
+    onEnableSync: () -> Unit = {},
     onLeavePair: () -> Unit = {},
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
@@ -135,6 +139,7 @@ fun ConnectPairScreen(
             is ConnectState.Connected -> ConnectedContent(
                 state = state,
                 onSyncNow = onSyncNow,
+                onEnableSync = onEnableSync,
                 onLeavePair = onLeavePair,
                 onCancel = onCancel
             )
@@ -462,35 +467,50 @@ private fun CreatedContent(
     }
 }
 
-/**
- * Разрешение «не экономить заряд» — без него Samsung/Xiaomi усыпляют приложение,
- * и уведомления партнёра ждут, пока человек сам откроет «Вдвоём».
- * Оформление как у остальных строк: заголовок, объяснение, кнопка.
- */
 @Composable
-private fun BackgroundDeliveryCard() {
+private fun BackgroundDeliveryCard(syncEnabled: Boolean, onEnableSync: () -> Unit) {
     val platform = rememberAppPlatform()
-    val exempt = !platform.backgroundNotificationsSupported() || platform.backgroundNotificationsEnabled()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    var allowed by remember(platform) { mutableStateOf<Boolean?>(null) }
+    var exempt by remember(platform) { mutableStateOf(false) }
+    LaunchedEffect(platform, lifecycleState) {
+        if (lifecycleState == Lifecycle.State.RESUMED) {
+            exempt = platform.backgroundNotificationsEnabled()
+            allowed = platform.partnerNotificationsAllowed()
+        }
+    }
+    val restricted = platform.backgroundNotificationsSupported() && !exempt
+    val message = when {
+        !syncEnabled -> R.string.connect_notifications_sync_off
+        allowed == false -> R.string.connect_notifications_blocked
+        !platform.backgroundNotificationsSupported() -> R.string.connect_notifications_ios
+        restricted -> R.string.connect_background_text
+        else -> R.string.connect_background_ok
+    }
 
     VdvoemCard {
         SectionHeader(title = stringResource(R.string.connect_background_title))
         Spacer(modifier = Modifier.height(VdvoemSpacing.xs))
         Text(
-            text = stringResource(
-                if (exempt) R.string.connect_background_ok else R.string.connect_background_text
-            ),
+            text = stringResource(message),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (!exempt) {
+        val action = when {
+            !syncEnabled -> R.string.connect_enable_sync to onEnableSync
+            allowed == false -> R.string.connect_notifications_settings to platform::openNotificationSettings
+            allowed == true && restricted -> R.string.connect_background_action to platform::requestBackgroundNotifications
+            else -> null
+        }
+        if (action != null) {
             Spacer(modifier = Modifier.height(VdvoemSpacing.sm))
             OutlinedButton(
-                onClick = { platform.requestBackgroundNotifications() },
+                onClick = action.second,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = VdvoemSpacing.huge)
             ) {
-                Text(stringResource(R.string.connect_background_action))
+                Text(stringResource(action.first))
             }
         }
     }
@@ -506,6 +526,7 @@ private fun BackgroundDeliveryCard() {
 private fun ConnectedContent(
     state: ConnectState.Connected,
     onSyncNow: () -> Unit,
+    onEnableSync: () -> Unit,
     onLeavePair: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -626,7 +647,7 @@ private fun ConnectedContent(
         )
     }
 
-    BackgroundDeliveryCard()
+    BackgroundDeliveryCard(state.syncEnabled, onEnableSync)
 
     state.error?.let { message ->
         if (message.isNotBlank()) {

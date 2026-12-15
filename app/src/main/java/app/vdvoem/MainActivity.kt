@@ -14,17 +14,23 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
+import app.vdvoem.core.sync.SyncSettingsStore
 import app.vdvoem.core.ui.theme.appBackgroundColor
 import app.vdvoem.core.ui.theme.contrastingContentColor
 import app.vdvoem.widget.WidgetRefresher
+import app.vdvoem.push.PushService
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
+
+    private val syncSettings: SyncSettingsStore by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        requestInternetPermissionIfNeeded()
-        requestNotificationsPermissionIfNeeded()
+        requestStartupPermissions()
         enableEdgeToEdge()
         setContent {
             VdvoemApp(platformEffects = { AdaptSystemBars() })
@@ -48,6 +54,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Запуск из Application мог быть запрещён в фоне. При возврате настройки
+        // пары не меняются, поэтому наблюдатель сам попытку не повторит.
+        lifecycleScope.launch {
+            val settings = syncSettings.current()
+            if (settings.isConfigured && settings.enabled && lifecycle.currentState.isAtLeast(
+                    androidx.lifecycle.Lifecycle.State.STARTED
+                )) runCatching { PushService.start(this@MainActivity) }
+        }
+    }
+
     override fun onStop() {
         // Данные могли измениться, пока экран был открыт — обновляем домашние виджеты.
         runCatching { WidgetRefresher.requestRefresh(this) }
@@ -58,26 +76,16 @@ class MainActivity : ComponentActivity() {
      * На части прошивок (HyperOS, VoltageOS и др.) INTERNET выдаётся как обычное
      * чувствительное разрешение и по умолчанию не выдано — просим его явно.
      */
-    private fun requestInternetPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        val granted = checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestPermissions(arrayOf(Manifest.permission.INTERNET), INTERNET_REQUEST)
-        }
-    }
-
-    /** Android 13+ показывает уведомления только с явного разрешения. */
-    private fun requestNotificationsPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
-        }
+    private fun requestStartupPermissions() {
+        // Android игнорирует второй одновременный запрос разрешений.
+        val missing = buildList {
+            add(Manifest.permission.INTERNET)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), STARTUP_REQUEST)
     }
 
     private companion object {
-        const val INTERNET_REQUEST = 1001
-        const val NOTIFICATIONS_REQUEST = 1002
+        const val STARTUP_REQUEST = 1001
     }
 }

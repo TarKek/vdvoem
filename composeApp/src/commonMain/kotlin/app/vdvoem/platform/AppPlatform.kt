@@ -12,6 +12,8 @@ interface AppPlatform {
     /** null — пользователь закрыл системный диалог. */
     suspend fun exportBackup(json: String): Boolean?
     suspend fun importBackup(): String?
+    suspend fun partnerNotificationsAllowed(): Boolean
+    fun openNotificationSettings()
     fun backgroundNotificationsSupported(): Boolean
     fun backgroundNotificationsEnabled(): Boolean
     fun requestBackgroundNotifications()

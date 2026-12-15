@@ -33,7 +33,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler(notification.request.identifier.hasPrefix("quiz_") ? [.banner, .sound] : [])
+        // При синхронизации сердечки приходят именно в активное приложение.
+        completionHandler([.banner, .list, .sound])
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {

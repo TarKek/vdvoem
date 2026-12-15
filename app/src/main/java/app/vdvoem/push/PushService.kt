@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ import org.koin.core.component.KoinComponent
  * 1. WebSocket с пингами (`PushClient`) — события приходят за секунду;
  * 2. переподключение при смене сети (`ConnectivityManager`);
  * 3. «сторожевой» синк раз в [WATCHDOG_SYNC_MS] — даже если сокет умер тихо,
- *    уведомление придёт не позже чем через пять минут, а не «когда откроют приложение».
+ *    пробуем получить изменения, пока система разрешает работу службы.
  *
  * Запуск/остановка — только через [start]/[stop]:
  * - при открытии приложения и настроенной паре (см. документацию в конце файла);
@@ -66,6 +67,7 @@ class PushService : Service(), KoinComponent {
 
     private var client: PushClient? = null
     private var foregroundStarted = false
+    private val syncRequests = Channel<Unit>(Channel.CONFLATED)
 
     /** Смена Wi-Fi/LTE рвёт старый TCP молча — на этом событии пересоздаём сокет. */
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -77,20 +79,24 @@ class PushService : Service(), KoinComponent {
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
+        if (!foregroundStarted) return
         val push = PushClient(settingsStore)
         client = push
-        push.start {
-            // Событие редкое, но если в этот момент нет сети — следующий придёт через сторожевой
-            // синк. Синхронизируемся напрямую (не через WorkManager): так доставка за секунду,
-            // без квот фоновых задач.
-            try {
-                controller.syncNow()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                // Сеть недоступна или сервер ответил ошибкой — повторим на следующем событии.
+        // Смена сети отменяет сокет, но не должна прерывать доставку между записью
+        // в Room и показом уведомления. Одного следующего прохода достаточно для серии событий.
+        scope.launch {
+            for (request in syncRequests) {
+                try {
+                    val settings = settingsStore.current()
+                    if (settings.isConfigured && settings.enabled) controller.syncNow()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Повтор при следующем сигнале или по таймеру.
+                }
             }
         }
+        push.start { syncRequests.trySend(Unit) }
         runCatching {
             getSystemService(ConnectivityManager::class.java)
                 ?.registerDefaultNetworkCallback(networkCallback)
@@ -111,8 +117,7 @@ class PushService : Service(), KoinComponent {
             return START_NOT_STICKY
         }
         // Повторный start идемпотентен: сокет уже слушает, уведомление уже висит.
-        startAsForeground()
-        return START_STICKY
+        return if (foregroundStarted) START_STICKY else START_NOT_STICKY
     }
 
     override fun onTimeout(startId: Int) {
@@ -143,7 +148,7 @@ class PushService : Service(), KoinComponent {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /**
-     * Страховка от «тихой смерти» сокета: раз в три минуты делаем обычный проход синка.
+     * Страховка от «тихой смерти» сокета: раз в пять минут делаем обычный проход синка.
      * Без него пропущенное событие всплывало только при следующем открытии приложения.
      */
     private fun startWatchdog() {
@@ -151,13 +156,7 @@ class PushService : Service(), KoinComponent {
             while (isActive) {
                 delay(WATCHDOG_SYNC_MS)
                 if (client?.isRunning != true) client?.restart()
-                try {
-                    controller.syncNow()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    // Сеть недоступна — следующий тик попробует снова.
-                }
+                syncRequests.trySend(Unit)
             }
         }
     }

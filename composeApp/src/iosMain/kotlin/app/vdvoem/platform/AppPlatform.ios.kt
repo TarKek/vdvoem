@@ -20,10 +20,15 @@ import platform.Foundation.NSUUID
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.create
 import platform.Foundation.writeToURL
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerMode
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIViewController
+import platform.UserNotifications.UNAuthorizationStatusDenied
+import platform.UserNotifications.UNAuthorizationStatusNotDetermined
+import platform.UserNotifications.UNUserNotificationCenter
 import platform.darwin.NSObject
 import platform.posix.memcpy
 import kotlin.coroutines.resume
@@ -46,6 +51,19 @@ private class IosAppPlatform(private val documents: IosDocuments) : AppPlatform 
     override suspend fun downloadAndInstall(info: UpdateInfo): Boolean = false
     override suspend fun exportBackup(json: String): Boolean? = documents.export(json)
     override suspend fun importBackup(): String? = documents.import()
+    override suspend fun partnerNotificationsAllowed(): Boolean = suspendCancellableCoroutine { continuation ->
+        UNUserNotificationCenter.currentNotificationCenter().getNotificationSettingsWithCompletionHandler { settings ->
+            val status = settings?.authorizationStatus
+            continuation.resume(status != null && status != UNAuthorizationStatusDenied &&
+                status != UNAuthorizationStatusNotDetermined)
+        }
+    }
+
+    override fun openNotificationSettings() {
+        val url = NSURL(string = UIApplicationOpenSettingsURLString) ?: return
+        UIApplication.sharedApplication.openURL(url, options = emptyMap<Any?, Any?>(), completionHandler = null)
+    }
+
     override fun backgroundNotificationsSupported(): Boolean = false
     override fun backgroundNotificationsEnabled(): Boolean = false
     override fun requestBackgroundNotifications() = Unit

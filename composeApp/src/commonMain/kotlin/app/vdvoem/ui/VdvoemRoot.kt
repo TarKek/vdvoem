@@ -566,6 +566,17 @@ fun VdvoemRoot(
                     onCreatePair = connectViewModel::createPair,
                     onJoin = { code -> connectViewModel.join(code) },
                     onSyncNow = connectViewModel::syncNow,
+                    onEnableSync = {
+                        scope.launch {
+                            try {
+                                syncController.setEnabled(true)
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                snackbarHostState.showSnackbar(getString(R.string.connect_enable_sync_failed))
+                            }
+                        }
+                    },
                     onLeavePair = connectViewModel::leavePair,
                     onCancel = { navController.popBackStack() },
                     modifier = Modifier.fillMaxSize()

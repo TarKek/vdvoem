@@ -45,7 +45,8 @@ sealed interface ConnectState {
         val lastSyncMillis: Long = 0L,
         val error: String? = null,
         val leaving: Boolean = false,
-        val leaveFailure: LeaveFailure? = null
+        val leaveFailure: LeaveFailure? = null,
+        val syncEnabled: Boolean = true
     ) : ConnectState
 
     companion object {
